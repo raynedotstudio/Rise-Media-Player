@@ -12,7 +12,7 @@ namespace RMP.App.UserControls
         }
 
         public static readonly DependencyProperty IsPointerOverProperty =
-            DependencyProperty.Register("IsPointerOver", typeof(bool), typeof(FullSongListItem),
+            DependencyProperty.Register("IsPointerOver", typeof(bool), typeof(AlbumSongListItem),
                 new PropertyMetadata(false));
 
         public bool IsPointerOver
