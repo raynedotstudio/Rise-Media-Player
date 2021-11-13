@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Rise.Repository.SQL
 {
-    public class SQLArtistRepository : IArtistRepository
+    public class SQLArtistRepository : ISQLRepository<Artist>
     {
         private static Context _db;
         private readonly DbContextOptions<Context> _dbOptions;
@@ -57,9 +57,9 @@ namespace Rise.Repository.SQL
             }
         }
 
-        public async Task QueueUpsertAsync(Artist artist)
+        public async Task QueueUpsertAsync(Artist item)
         {
-            _artists.Add(artist);
+            _artists.Add(item);
             if (_artists.Count >= 200)
             {
                 await UpsertQueuedAsync();
@@ -75,13 +75,13 @@ namespace Rise.Repository.SQL
             }
         }
 
-        public async Task DeleteAsync(Artist artist)
+        public async Task DeleteAsync(Artist item)
         {
             using (_db = new Context(_dbOptions))
             {
-                if (null != artist)
+                if (null != item)
                 {
-                    _ = _db.Artists.Remove(artist);
+                    _ = _db.Artists.Remove(item);
                     _ = await _db.SaveChangesAsync().ConfigureAwait(false);
                 }
             }
