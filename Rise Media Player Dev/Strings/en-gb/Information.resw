@@ -117,11 +117,14 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Accounts.Text" xml:space="preserve">
+    <value>Add an account</value>
+  </data>
   <data name="Add.Label" xml:space="preserve">
     <value>Add to</value>
   </data>
   <data name="Added.Title" xml:space="preserve">
-    <value>New media added</value>
+    <value>Added new media</value>
   </data>
   <data name="AddRemove.Description" xml:space="preserve">
     <value>Let us find music and videos by adding folders and files on your device.</value>
@@ -154,7 +157,7 @@
     <value>Search all media on this device</value>
   </data>
   <data name="Check.Title" xml:space="preserve">
-    <value>Checking for new media in your library...</value>
+    <value>Looking for new media in your library...</value>
   </data>
   <data name="ClickFeatureH.Text" xml:space="preserve">
     <value>Click a feature to read more</value>
@@ -225,6 +228,9 @@
   <data name="NoNew.Title" xml:space="preserve">
     <value>No new media found in your library</value>
   </data>
+  <data name="Notif.Text" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
   <data name="Play.ToolTipService.ToolTip" xml:space="preserve">
     <value>Play</value>
   </data>
@@ -259,7 +265,7 @@
     <value>App settings</value>
   </data>
   <data name="SetupFinalise.Text" xml:space="preserve">
-    <value>We’re just making sure all of your changes are saved.</value>
+    <value>We’re making sure all of your changes are saved.</value>
   </data>
   <data name="SetupFinalise.Title" xml:space="preserve">
     <value>Applying settings</value>

@@ -154,7 +154,7 @@
     <value>We already look for your media files in your default user folders. You can add additional folders that we can use to populate your library.</value>
   </data>
   <data name="Folders" xml:space="preserve">
-    <value>Folders</value>
+    <value>Media sources</value>
   </data>
   <data name="OnlineH.Text" xml:space="preserve">
     <value>Online media &amp; services</value>
