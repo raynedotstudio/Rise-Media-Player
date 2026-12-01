@@ -9,7 +9,6 @@ using Rise.Data.ViewModels;
 using Rise.Models;
 using System;
 using System.IO;
-using System.Text;
 using System.Threading.Tasks;
 using Windows.Media.Playback;
 using Windows.Storage;
@@ -274,51 +273,22 @@ namespace Rise.App.ViewModels
         }
 
         /// <summary>
-        /// Fetches lyrics for the song.
+        /// Fetches lyrics for the song from its file metadata.
         /// </summary>
-        /// <param name="fromOnlineService">Specifies whether to fetch lyrics from [redacted] or from file metadata.</param>
         /// <returns>A string with the song lyrics.</returns>
-        public async Task<string> GetLyricsAsync(bool fromOnlineService = true)
+        public async Task<string> GetLyricsAsync()
         {
-            if (fromOnlineService)
+            try
             {
-                try
-                {
-                    var lyrics = await [redacted]Helper.GetLyricsAsync(Title, Artist);
+                var file = await StorageFile.GetFileFromPathAsync(Location);
+                var taglibFile = await Task.Run(() => TagLib.File.Create(new UwpStorageFileAbstraction(file)));
 
-                    if (lyrics == null)
-                        return string.Empty;
-
-                    var builder = new StringBuilder(lyrics.Message.Body.Lyrics.LyricsBody);
-                    _ = builder.Append("\n\n");
-                    _ = builder.Append(lyrics.Message.Body.Lyrics.LyricsCopyright);
-                    _ = builder.Append("\n");
-
-                    var crForm = ResourceHelper.GetString("PoweredBy");
-                    _ = builder.Append(string.Format(crForm, "[redacted]"));
-
-                    return builder.ToString();
-                }
-                catch (Exception e)
-                {
-                    e.WriteToOutput();
-                    return string.Empty;
-                }
+                return (await Task.Run(() => taglibFile.Tag)).Lyrics;
             }
-            else
+            catch (Exception e)
             {
-                try
-                {
-                    var file = await StorageFile.GetFileFromPathAsync(Location);
-                    var taglibFile = await Task.Run(() => TagLib.File.Create(new UwpStorageFileAbstraction(file)));
-
-                    return (await Task.Run(() => taglibFile.Tag)).Lyrics;
-                }
-                catch (Exception e)
-                {
-                    e.WriteToOutput();
-                    return string.Empty;
-                }
+                e.WriteToOutput();
+                return string.Empty;
             }
         }
         #endregion

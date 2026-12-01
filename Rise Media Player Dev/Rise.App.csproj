@@ -152,7 +152,6 @@
     <Compile Include="Helpers\AddToPlaylistHelper.cs" />
     <Compile Include="Helpers\CollectionViewDelegates.cs" />
     <Compile Include="Helpers\GroupingLabelComparer.cs" />
-    <Compile Include="Helpers\[redacted]Helper.cs" />
     <Compile Include="Settings\MediaLibraryPages\MediaSourcesListsPage.xaml.cs">
       <DependentUpon>MediaSourcesListsPage.xaml</DependentUpon>
     </Compile>

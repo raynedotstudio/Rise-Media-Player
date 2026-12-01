@@ -8,7 +8,6 @@
     xmlns:markup="using:Rise.Common.Extensions.Markup"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:media="using:Microsoft.Toolkit.Uwp.UI.Media"
-    xmlns:models="using:Rise.Models"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:skuc="using:SimpleKit.WindowsRuntime.UI.Controls"
     xmlns:triggers="using:Microsoft.Toolkit.Uwp.UI.Triggers"
@@ -138,8 +137,6 @@
                     IsEqualizerButtonEnabled="True"
                     IsEqualizerButtonVisible="True"
                     IsFullWindowButtonVisible="True"
-                    IsLyricsButtonVisible="True"
-                    IsLyricsEnabled="True"
                     IsNextTrackButtonVisible="True"
                     IsPreviousTrackButtonVisible="True"
                     IsQueueButtonEnabled="True"
@@ -262,50 +259,6 @@
                 BorderBrush="{ThemeResource ControlElevationBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="8">
-                <Grid x:Name="LyricsGrid" Visibility="Collapsed">
-                    <muxc:ProgressRing
-                        x:Name="LyricsLoadingRing"
-                        Padding="0,0,0,24"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        IsActive="False" />
-
-                    <ListView
-                        x:Name="LyricsList"
-                        Padding="4,16,8,16"
-                        ItemContainerStyle="{StaticResource StretchedListViewItemStyle}"
-                        Loaded="OnLyricsListLoaded"
-                        SelectionMode="None">
-                        <ListView.Foreground>
-                            <LinearGradientBrush>
-                                <GradientStop Offset="0.2" Color="{ThemeResource ListViewItemPointerOverBackgroundThemeBrush}" />
-                                <GradientStop Offset="0.5" Color="{ThemeResource ApplicationForegroundThemeBrush}" />
-                                <GradientStop Offset="0.8" Color="{ThemeResource ListViewItemPointerOverBackgroundThemeBrush}" />
-                            </LinearGradientBrush>
-                        </ListView.Foreground>
-
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="models:SyncedLyricItem">
-                                <uc:LyricItem
-                                    DoubleTapped="LyricItem_DoubleTapped"
-                                    IsDoubleTapEnabled="True"
-                                    IsSelected="{x:Bind IsSelected, Mode=OneWay}"
-                                    Text="{x:Bind Text}" />
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-
-                        <ListView.Footer>
-                            <TextBlock
-                                Padding="0,8"
-                                HorizontalAlignment="Center"
-                                Foreground="{ThemeResource ApplicationForegroundThemeBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="Licensed and provided by [redacted]."
-                                TextAlignment="Center" />
-                        </ListView.Footer>
-                    </ListView>
-                </Grid>
-
                 <Grid x:Name="QueueGrid" Visibility="Collapsed">
                     <uc:DefaultQueueFlyout Margin="4,8,4,0" />
                 </Grid>
@@ -313,32 +266,8 @@
         </Border>
 
         <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="LyricsAvailabilityStates">
-                <VisualState x:Name="LyricsLoadingState">
-                    <VisualState.Setters>
-                        <Setter Target="PlayerControls.IsLyricsEnabled" Value="False" />
-                        <Setter Target="LyricsLoadingRing.IsActive" Value="True" />
-                    </VisualState.Setters>
-                </VisualState>
-
-                <VisualState x:Name="LyricsAvailableState" />
-                <VisualState x:Name="LyricsUnavailableState">
-                    <VisualState.Setters>
-                        <Setter Target="PlayerControls.IsLyricsButtonChecked" Value="False" />
-                        <Setter Target="PlayerControls.IsLyricsButtonVisible" Value="False" />
-                        <Setter Target="PlayerControls.IsLyricsEnabled" Value="False" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-
             <VisualStateGroup x:Name="SidebarStates">
                 <VisualState x:Name="SidebarHiddenState" />
-                <VisualState x:Name="SidebarLyricsState">
-                    <VisualState.Setters>
-                        <Setter Target="SidebarArea.Width" Value="Auto" />
-                        <Setter Target="LyricsGrid.Visibility" Value="Visible" />
-                    </VisualState.Setters>
-                </VisualState>
 
                 <VisualState x:Name="SidebarQueueState">
                     <VisualState.Setters>
