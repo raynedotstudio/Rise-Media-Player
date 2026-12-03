@@ -1,108 +1,72 @@
-<p align="center">
-    <a href='https://github.com/Rise-Software/Rise-Media-Player'>
-      <img src="https://github.com/Rise-Software/Rise-Media-Player/assets/74561130/67a1ea8f-1d0f-4c1d-9688-1912ec20f779" alt="RiseMP" />
-    </a>
-</p>
+<div align="center">
+    <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icon_player.png"
+        title="Rise Media Player" alt="Rise Media Player logo" width="128" />
+    <h1>Rise Media Player</h1>
+    <p>
+        <b>Bring your media to a whole new level.</b>
+        <br/>
+        <div align="center">
+    <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/screenshot_banner.png"
+        title="Rise Media Player" alt="Rise Media Player logo" width="512" />
+</div>
+        Part of the Rise Media suite of applications
+    </p>
+    <!-- <a href="https://rayne.studio/rise">
+        rise @ rayne.studio
+    </a> -->
+</div>
 
-<h1 align="center">Bring your media to a whole new level.</h1>
 
-<p align="center">
-    <a href='https://github.com/Rise-Software/Rise-Media-Player/releases/latest'>
-      <img src='https://github.com/Rise-Software/Rise-Media-Player/assets/74561130/60deb402-0c8e-4579-80e6-69cb7b19cd43'alt='Get it from GitHub' />
-    </a>
-</p>
 
-## Development Hiatus
 
-Rise Media Player has been in development hiatus for over 2 years at this point. We're making a comeback soon. Microsoft Store versions have been removed for now. 
 
-* To install the latest version, Alpha 3.1 hotfix, please uninstall your current version first as this new build uses a new Windows 11 SDK and certificate, as both had either expired or had been deprecated.
-
-## Features
-
-* **Music and video playback**: Play music and videos from any source across your device and the internet in high quality
-* **Sorting for songs, albums and videos**: Sort and find any track
-* **Now Playing bar**: Stunningly designed "now playing" experience
-* **Fullscreen music experience**: Comes complete with a beautiful fullscreen listening interface
-* **`last.fm` integration**: Find your favourite tracks from last.fm in Rise
-* **Internet based artist images**: Carefully curated artist images
-* **Playlists**: Sort all your music into playlists
-* **Modern Settings UI**: Customise your experience in RiseMP with themes, change the layout and modify your connected services
-* **OneDrive support**: Browse music from your favourite cloud provider
-* **Properties window**: View metadata attached to your songs
-* **Colourful icons setting**: Customise your experience with icons with a Windows 11 style
-* **Casting to devices, repeat, shuffle**: Cast music with ease anywhere in your home
-* **Insider exclusives**: Exclusive wallpapers and feature sneak peeks for those enlisted in the programme
-* **Pick up where you left off support**: Support for history and remembering exactly where you were when you last opened the app
+> [!NOTE]
+> This repo contains the core media player component of the Rise Media suite of applications. Other parts of the suite can be found under Rise Media repos.
 
 ## Downloads
+> [!NOTE]
+> While Rise Media Player is in a stable beta release, features are subject to change and bugs may occur. 
+> Components, other apps within the Rise Media suite, .risepack and .risex extensions are in very early versions and will contain bugs and may cause crashes.
 
-**If you are an Insider already, just click the Download button and you'll be taken to a page to download **
-In order to learn how to build RiseMP from source, check out [the documentation](./BUILD.md).
+First downloads coming Saturday, 5th December at 6PM GMT
 
-[![Download](https://user-images.githubusercontent.com/74561130/137598555-649c77c7-1719-4aa3-8017-8b41283de730.png)](https://github.com/Rise-Software/Rise-Media-Player/releases)    ![divide](https://user-images.githubusercontent.com/74561130/137599566-866fef7d-967e-4ad1-91da-8014d1752b93.png)    [![JoinInsider](https://user-images.githubusercontent.com/74561130/137585885-7f98b4de-5067-41ee-bdb4-2a04fea4b90a.png)](http://www.bit.ly/risesoftinsider)
+## Rise Media Repositories
 
-### Building from source
+### Apps
+#### Available on 5th December
+- [Rise Media Player - risems_core (current repo)](https://github.com/raynedotstudio/rise-media-player)
+- [Equaliser - risems_app_equaliser](https://github.com/raynedotstudio/risems_app_equaliser)
 
-#### Prerequisites
+#### Coming very soon
+- [Content hub - add full media organisation to RiseMP](https://github.com/raynedotstudio/risems_app_contenthub)
 
-- [Visual Studio 2026](https://visualstudio.microsoft.com/vs/) with the following individual components:
-  - Windows SDK version 26100 or later.
-  - Windows app development workload
-- Git for Windows
+### Extensions (.risex)
+.risex extensions are installable addons that provide additional functionality to Rise Media apps. These can include online functionality, support for legacy media types and devices and so on. These are only currently available from ourselves, but developers will soon be able to create their own .risex extensions.
 
-```sh
-git clone https://github.com/Rise-Software/Rise-Media-Player.git
-```
+These can be installed from supported apps, or imported manually from local storage.
 
-#### Prepare credentials
+#### Available on release day for Rise Media Player
+- [CD and DVD support extension](https://github.com/raynedotstudio/risems_core_extensions/cd_dvd)
+- [Live lyrics, LRC and enhanced LRC support via LRCLIB and ](https://github.com/raynedotstudio/risems_core_extensions/lyrics)
+- [Manage properties and convert between file types extension - Advanced Media Manager](https://github.com/raynedotstudio/risems_core_extensions/amm)
 
-Create a file called `LastFM.cs` in `Rise.Common.Constants`, and paste the following contents:
+#### Coming later
 
-```cs
-namespace Rise.Common.Constants
-{
-    /// <summary>
-    /// Contains last.fm related constants.
-    /// </summary>
-    public class LastFM
-    {
-        public const string Key = "YourAPIKey";
-        public const string Secret = "YourSecret";
+Stay tuned!
 
-        public const string VaultResource = "RiseMP - LastFM account";
-    }
-}
-```
+### Content packs (.risepack)
+.risepacks will contain additional content for existing features of Rise Media Player and will be used for adding visualisers and more.
 
-This will be enough to build the app, but if you want last.fm support, you should [get a last.fm API key](https://www.last.fm/api#getting-started). After doing this, replace the value of the `Key` and `Secret` constants with your own API key and secret key respectively. After doing this, last.fm functionality should be enabled.
-
-#### Build the project
-
-To build Rise Media Player for development, open the `RiseMP.sln` item in Visual Studio. Right-click on the `Rise.App` packaging project in solution explorer and select ‘Set as Startup item’. Then press <kbd>F5</kbd> or your selected build & deploy keybind to build the app and launch it.
-
-## Contributing
-
-Want to contribute to this project? Let us know with an [issue](https://github.com/Rise-Software/Rise-Media-Player/issues) that communicates your intent to create a [pull request](https://github.com/Rise-Software/Rise-Media-Player/pulls).
+#### Available on release day for Rise Media Player
+- [Stock visualisers](https://github.com/raynedotstudio/risems_core_packs/stock_visualisers)
 
 ## Credits
 
-When I started this work, had very little experience, couldn't have even gotten off the ground properly without these wonderful people: 
-* [**Omar Salas (@YourOrdinaryCat)**](https://github.com/yourordinarycat):
-* [**SimpleBear (@itsWindows11)**](https://github.com/itswindows11):
+### MPV Media Player and libmpv
+[libmpv](https://github.com/mpv-player/mpv) is used for the base of Rise Media Player, and helps provide all our support for as many codecs and file extensions as possible. 
+### VLC Media Player and libvlc
+[vlc](https://github.com/videolan/vlc) is vital for our advanced media manager and conversion backend. Really important.
 
-And most recently, we've had the wonderful [**Lamparter (@itsWindows11)**](https://github.com/lamparter): doing some great work in getting the project up and running during its development hiatus.
 
-# Follow my other projects
-<table style="width: 100%; border: 0;">
-    <tr>
-        <td style="width: 30%; padding-right: 20px; vertical-align: top; border: 0;">
-            <img src="https://github.com/user-attachments/assets/4ce798b2-2e3e-4352-87c0-9859269c2521" width="512" height="512" alt="Descriptive Alt Text" style="width: 100%; border-radius: 8px;">
-        </td>
-        <td style="width: 70%; vertical-align: top;">
-            <h2>Hey! I'm Joseph.</h2>
-            <p>I started work on this app many years ago and hope to restart development soon! Check out  <a href="https://github.com/theimpactfulcompany">THE IMPACTFUL COMPANY</a> for more stuff like this, and feel free to <a href="https://github.com/josephbeattie">give me a follow</a> if you'd like to see what I'm working on privately.</p>
-        </td>
-    </tr>
-</table>
-
+### LRCLIB - Open source LRC library*
+[lrclib](https://github.com/tranxuanthang/lrclib) acts as a secondary option for pulling LRC files using our lyrics extension.
