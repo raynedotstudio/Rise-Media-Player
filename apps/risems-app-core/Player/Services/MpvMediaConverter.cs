@@ -1,0 +1,105 @@
+using Rise.Amm;
+using System;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Rise.App.Player;
+
+internal sealed class MpvMediaConverter : IMediaConverter
+{
+    private const int EventShutdown = 1;
+    private const int EventEndFile = 7;
+    private const int EndReasonError = 4;
+
+    public Task ConvertAsync(MediaConvertRequest request, IProgress<double> progress, CancellationToken cancellationToken) =>
+        Task.Run(() => ConvertCore(request, progress, cancellationToken), cancellationToken);
+
+    private static void ConvertCore(MediaConvertRequest request, IProgress<double> progress, CancellationToken cancellationToken)
+    {
+        var handle = MpvNative.mpv_create();
+        if (handle == IntPtr.Zero)
+            throw new InvalidOperationException("Unable to allocate libmpv converter instance.");
+
+        try
+        {
+            SetOption(handle, "config", "no");
+            SetOption(handle, "terminal", "no");
+            SetOption(handle, "vo", "null");
+            SetOption(handle, "ao", "null");
+            SetOption(handle, "o", request.DestinationPath);
+            SetOption(handle, "of", request.Profile.ContainerFormat);
+
+            if (request.Profile.IsVideoOutput)
+            {
+                SetOption(handle, "ovc", request.Profile.VideoCodec);
+                var crf = request.Profile.VideoCodec == "libvpx-vp9"
+                    ? (int)Math.Round(42 - request.QualityPercent * 0.24)
+                    : (int)Math.Round(34 - request.QualityPercent * 0.20);
+                var vopts = request.Profile.VideoCodec == "libvpx-vp9"
+                    ? $"crf={crf},b=0"
+                    : $"crf={crf},preset=medium";
+                SetOption(handle, "ovcopts", vopts);
+                if (request.Deinterlace)
+                    SetOption(handle, "vf", "yadif");
+            }
+            else
+            {
+                SetOption(handle, "vid", "no");
+            }
+
+            SetOption(handle, "oac", request.Profile.AudioCodec);
+            if (!request.Profile.IsLossless)
+            {
+                var kbps = (int)Math.Round(96 + request.QualityPercent * 2.24);
+                SetOption(handle, "oacopts", $"b={kbps}k");
+            }
+
+            var init = MpvNative.mpv_initialize(handle);
+            if (init < 0)
+                throw new InvalidOperationException($"Unable to initialize converter: {MpvNative.ErrorMessage(init)}");
+
+            var load = MpvNative.Command(handle, "loadfile", request.SourcePath, "replace");
+            if (load < 0)
+                throw new InvalidOperationException($"Unable to load source media: {MpvNative.ErrorMessage(load)}");
+
+            while (true)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    MpvNative.Command(handle, "quit");
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                var eventPtr = MpvNative.mpv_wait_event(handle, 0.15);
+                if (eventPtr == IntPtr.Zero) continue;
+
+                var ev = Marshal.PtrToStructure<MpvNative.Event>(eventPtr);
+                if (ev.Id == EventShutdown) break;
+                if (ev.Id == EventEndFile)
+                {
+                    var end = Marshal.PtrToStructure<MpvNative.EndFileEvent>(ev.Data);
+                    if (end.Reason == EndReasonError)
+                        throw new InvalidOperationException($"Conversion failed: {MpvNative.ErrorMessage(end.Error)}");
+                    break;
+                }
+
+                var pctText = MpvNative.GetProperty(handle, "percent-pos");
+                if (double.TryParse(pctText, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
+                    progress.Report(pct);
+            }
+        }
+        finally
+        {
+            MpvNative.mpv_terminate_destroy(handle);
+        }
+    }
+
+    private static void SetOption(IntPtr handle, string name, string value)
+    {
+        var err = MpvNative.mpv_set_option_string(handle, name, value);
+        if (err < 0)
+            throw new InvalidOperationException($"Unable to set '{name}': {MpvNative.ErrorMessage(err)}");
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "risems-app-flyouts (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "risems-app-flyouts (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

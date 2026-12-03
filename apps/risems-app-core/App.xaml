@@ -1,0 +1,16 @@
+<Application
+    x:Class="Rise.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI Variable</FontFamily>
+            <FontFamily x:Key="ControlContentThemeFontFamily">Segoe UI Variable</FontFamily>
+            <FontFamily x:Key="TextControlThemeFontFamily">Segoe UI Variable</FontFamily>
+            <FontFamily x:Key="MediaPlayerIcons">ms-appx:///Assets/App/MediaPlayerIcons.ttf#Media Player Fluent Icons</FontFamily>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

@@ -1,11 +1,11 @@
-project_id_env: CROWDIN_PROJECT_ID
+﻿project_id_env: CROWDIN_PROJECT_ID
 api_token_env: CROWDIN_PERSONAL_TOKEN
 
 commit_message: 'fix: new translations in %original_file_name% (%original_file_name%) from Crowdin'
 append_commit_message: false
 files:
-  - source: /Rise Media Player Dev/Strings/en-GB/*.resw
-    translation: /Rise Media Player Dev/Strings/%locale%/%original_file_name%
+  - source: /apps/risems-app-core/Strings/en-GB/*.resw
+    translation: /apps/risems-app-core/Strings/%locale%/%original_file_name%
     languages_mapping:
       locale:
         af: af
@@ -20,3 +20,4 @@ files:
         zh-TW: zh-Hant
         vi: vi
         ta: ta
+

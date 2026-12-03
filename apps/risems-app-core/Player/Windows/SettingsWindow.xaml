@@ -1,0 +1,36 @@
+<Window x:Class="Rise.App.Player.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Rise.App.Player"
+    Title="Settings">
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="Base" />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TitleBar
+            x:Name="SettingsTitleBar"
+            Title="Rise Media Player"
+            Height="48"
+            FontFamily="{ThemeResource ContentControlThemeFontFamily}">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/App/App.ico" />
+            </TitleBar.IconSource>
+        </TitleBar>
+
+        <Grid Grid.Row="1" Padding="36,8,36,12">
+            <TextBlock
+                Text="Settings"
+                Style="{StaticResource TitleLargeTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level1" />
+        </Grid>
+
+        <ContentPresenter x:Name="SettingsHost" Grid.Row="2" />
+    </Grid>
+</Window>

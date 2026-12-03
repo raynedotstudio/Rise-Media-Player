@@ -1,0 +1,300 @@
+<UserControl x:Class="Rise.App.Player.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <Grid x:Name="RootGrid">
+        <Grid.Resources>
+            <Style x:Key="SettingsSectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,24,0,8" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+            </Style>
+        </Grid.Resources>
+
+        <ScrollViewer Padding="36,0,36,0" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="2" MaxWidth="880" HorizontalAlignment="Center" Padding="0,0,0,28">
+
+                <TextBlock Margin="0,24,0,4" Style="{StaticResource TitleLargeTextBlockStyle}" Text="Settings" AutomationProperties.HeadingLevel="Level1" />
+
+                <!-- Components -->
+                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Components" />
+                <TextBlock Margin="0,0,0,8"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextWrapping="Wrap"
+                           Text="Optional Rise Media Suite modules. Remove a module to disable it, and install it again at any time." />
+
+                <controls:SettingsCard Header="Rise Media Player" Description="Core playback engine and player UI">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE768;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <TextBlock Text="Installed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </controls:SettingsCard>
+                        <controls:SettingsCard Header="Rise Equaliser" Description="System-wide audio processing and sound profiles">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE9E9;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock x:Name="EqualiserComponentStatus" VerticalAlignment="Center" Text="Checking..." Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button x:Name="EqualiserComponentToggleButton" Tag="Equaliser" Content="Remove" Click="OnToggleComponentClick" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard Header="Advanced Media Management" Description="Metadata editor, media properties, and format converter">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE946;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock x:Name="AmmComponentStatus" VerticalAlignment="Center" Text="Installed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button x:Name="AmmComponentToggleButton" Tag="Amm" Content="Remove" Click="OnToggleComponentClick" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <!-- Personalization -->
+                        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Personalization" />
+
+                <controls:SettingsCard Header="App theme" Description="Choose the application color theme">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="ThemeCombo" MinWidth="180" SelectionChanged="OnThemeSelectionChanged">
+                        <ComboBoxItem Content="Use system setting" Tag="Default" />
+                        <ComboBoxItem Content="Light" Tag="Light" />
+                        <ComboBoxItem Content="Dark" Tag="Dark" />
+                    </ComboBox>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="Player layout" Description="Choose the player interface style">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE74C;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="LayoutCombo" MinWidth="180" SelectionChanged="OnLayoutSelectionChanged">
+                        <ComboBoxItem Content="Default" Tag="Default" />
+                        <ComboBoxItem Content="Windows Media Player" Tag="WindowsMediaPlayer" />
+                    </ComboBox>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="Now playing background" Description="Window backdrop when no visualisers or videos are playing">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="BackdropCombo" MinWidth="180" SelectionChanged="OnBackdropSelectionChanged">
+                        <ComboBoxItem Content="Acrylic" Tag="Acrylic" />
+                        <ComboBoxItem Content="Mica" Tag="Mica" />
+                        <ComboBoxItem Content="Tabbed" Tag="Tabbed" />
+                    </ComboBox>
+                </controls:SettingsCard>
+
+                <!-- Player -->
+                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Player" />
+
+                <controls:SettingsCard Header="Audio visualisation" Description="Visual effect shown while playing audio">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="VisualisationCombo" MinWidth="180" SelectionChanged="OnVisualisationSelectionChanged">
+                        <ComboBoxItem Content="Album art" Tag="AlbumArt" />
+                        <ComboBoxItem Content="Bars" Tag="Bars" />
+                        <ComboBoxItem Content="Waves" Tag="Ambience" />
+                        <ComboBoxItem Content="Alchemy" Tag="Alchemy" />
+                        <ComboBoxItem Content="Panoptic" Tag="Plenoptic" />
+                    </ComboBox>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="Immersive visualiser backdrop" Description="Use a dark backdrop instead of translucent acrylic for visualisers">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE708;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="VisualiserModeToggle" Toggled="OnVisualiserModeToggled" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="Use album art colours in visualisers" Description="Tint audio visualisers using colours from the current album art">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="UseAlbumArtColorsToggle" Toggled="OnUseAlbumArtColorsToggled" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="Preserve audio pitch" Description="Keep vocal and instrument pitch unchanged when changing speed">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D6;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="PreservePitchToggle" Toggled="OnPreservePitchToggled" />
+                </controls:SettingsCard>
+
+                <!-- Equaliser -->
+                <StackPanel x:Name="EqualiserSection" Spacing="4">
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Audio processing" />
+
+                    <controls:SettingsCard Header="Sound profile" Description="Built-in equaliser preset applied during playback">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE9E9;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ComboBox x:Name="SoundProfileCombo" MinWidth="180" SelectionChanged="OnSoundProfileSelectionChanged">
+                            <ComboBoxItem Content="Off" Tag="Off" />
+                            <ComboBoxItem Content="Flat (Default)" Tag="Flat" />
+                            <ComboBoxItem Content="Bass boost" Tag="BassBoost" />
+                            <ComboBoxItem Content="Vocal clarity" Tag="Vocal" />
+                            <ComboBoxItem Content="Treble boost" Tag="TrebleBoost" />
+                            <ComboBoxItem Content="Night mode" Tag="NightMode" />
+                            <ComboBoxItem Content="Cinema" Tag="Cinema" />
+                        </ComboBox>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard
+                        Header="Open Equaliser"
+                        Description="Open the 9-band graphic equaliser window"
+                        IsClickEnabled="True"
+                        Command="{x:Bind ViewModel.OpenEqualiserCommand}">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE9E9;" />
+                        </controls:SettingsCard.HeaderIcon>
+                    </controls:SettingsCard>
+                </StackPanel>
+
+                <!-- Advanced -->
+                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Advanced" />
+
+                <controls:SettingsExpander Header="Advanced mode" Description="Enable advanced playback tools, custom libmpv plugins, and diagnostics">
+                    <controls:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE90F;" />
+                    </controls:SettingsExpander.HeaderIcon>
+                    <ToggleSwitch x:Name="AdvancedModeToggle" Toggled="OnAdvancedModeToggled" />
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard
+                            Header="Add mpv plugin..."
+                            Description="Import a .lua, .js, or .dll plugin"
+                            IsClickEnabled="True"
+                            Command="{x:Bind ViewModel.AddMpvPluginCommand}">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE710;" />
+                            </controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            Header="Open plugins folder"
+                            Description="Browse the mpv scripts folder in File Explorer"
+                            IsClickEnabled="True"
+                            Command="{x:Bind ViewModel.OpenMpvPluginsFolderCommand}">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE838;" />
+                            </controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            Header="Command and property console"
+                            Description="Run mpv commands or inspect runtime properties"
+                            IsClickEnabled="True"
+                            Command="{x:Bind ViewModel.RequestAdvancedConsoleCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanUseAdvanced, Mode=OneWay}">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE756;" />
+                            </controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                </controls:SettingsExpander>
+
+                <!-- Lyrics -->
+                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Lyrics" />
+
+                <controls:SettingsExpander Header="Get lyrics from the internet when none available" Description="Look up lyrics for tracks that have none locally">
+                    <controls:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D6;" />
+                    </controls:SettingsExpander.HeaderIcon>
+                    <ToggleSwitch x:Name="LyricsInternetToggle" Toggled="OnLyricsInternetToggled" />
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard
+                            Header="Unison"
+                            Description="Community-synced lyrics from unison.betterlyrics.org"
+                            IsEnabled="{x:Bind LyricsInternetToggle.IsOn, Mode=OneWay}">
+                            <CheckBox x:Name="LyricsUnisonCheck" Checked="OnLyricsUnisonChecked" Unchecked="OnLyricsUnisonChecked" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            Header="LRCLIB"
+                            Description="Synced lyrics from lrclib.net"
+                            IsEnabled="{x:Bind LyricsInternetToggle.IsOn, Mode=OneWay}">
+                            <CheckBox x:Name="LyricsLrclibCheck" Checked="OnLyricsLrclibChecked" Unchecked="OnLyricsLrclibChecked" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            Header="Embed found lyrics into files"
+                            Description="Save lyrics into the file's tags when the format supports it (MP3, FLAC, OGG, Opus, M4A, MP4). Files with existing lyrics are not changed."
+                            IsEnabled="{x:Bind LyricsInternetToggle.IsOn, Mode=OneWay}">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8F1;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch x:Name="LyricsEmbedToggle" Toggled="OnLyricsEmbedToggled" />
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                </controls:SettingsExpander>
+
+                <!-- AMM -->
+                <StackPanel x:Name="AmmSection" Spacing="4">
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Advanced Media Manager" />
+
+                    <controls:SettingsExpander
+                        x:Name="AmmContextMenuExpander"
+                        Header="Show AMM in Windows context menu"
+                        Description="Add Rise Media Suite actions to the File Explorer right-click menu for supported media">
+                        <controls:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE8A5;" />
+                        </controls:SettingsExpander.HeaderIcon>
+                        <ToggleSwitch x:Name="AmmShowMenuToggle" Toggled="OnAmmContextMenuToggled" />
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard
+                                Header="Properties"
+                                Description="Show AMM Properties in the Windows context menu">
+                                <controls:SettingsCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE946;" />
+                                </controls:SettingsCard.HeaderIcon>
+                                <ToggleSwitch x:Name="AmmShowPropertiesToggle" Toggled="OnAmmContextMenuToggled" IsEnabled="{x:Bind AmmShowMenuToggle.IsOn, Mode=OneWay}" />
+                            </controls:SettingsCard>
+                            <controls:SettingsCard
+                                Header="Convert"
+                                Description="Show AMM Convert in the Windows context menu">
+                                <controls:SettingsCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE8AB;" />
+                                </controls:SettingsCard.HeaderIcon>
+                                <ToggleSwitch x:Name="AmmShowConvertToggle" Toggled="OnAmmContextMenuToggled" IsEnabled="{x:Bind AmmShowMenuToggle.IsOn, Mode=OneWay}" />
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
+                </StackPanel>
+
+                <!-- Default app -->
+                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Default app" />
+
+                <controls:SettingsCard
+                    Header="Set as default media player"
+                    Description="Choose Rise Media Player for audio and video files in Windows Default apps">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D6;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <Button Content="Open Default apps" Click="OnOpenDefaultAppsClick" />
+                </controls:SettingsCard>
+
+                <!-- About -->
+                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="About" />
+
+                <controls:SettingsExpander Header="Rise Media Player" Description="Version 1.0.0.0">
+                    <controls:SettingsExpander.HeaderIcon>
+                        <ImageIcon Source="ms-appx:///Assets/App/StoreLogo.scale-400.png" />
+                    </controls:SettingsExpander.HeaderIcon>
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard Header="Playback engine" Description="libmpv + FFmpeg (shinchiro 20261111)">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE714;" />
+                            </controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard Header="Reset settings" Description="Restore appearance and playback preferences to defaults">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE777;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <Button MinWidth="120" Content="Reset" Click="OnResetSettingsClick" />
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                </controls:SettingsExpander>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

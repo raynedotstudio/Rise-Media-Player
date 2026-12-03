@@ -1,0 +1,638 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Rise.App.Player;
+
+public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackService, IPlaybackCompletionSource, IAdvancedPlaybackService, IPlaybackTrackService
+{
+    private const int EventShutdown = 1;
+    private const int EventEndFile = 7;
+    private const int EventFileLoaded = 8;
+    private const int EventVideoReconfig = 17;
+    private const int EndReasonEof = 0;
+    private const int EndReasonError = 4;
+    private readonly object gate = new();
+    private readonly object renderGate = new();
+    private readonly SemaphoreSlim openGate = new(1, 1);
+    private volatile int renderWidth = 640;
+    private volatile int renderHeight = 480;
+    internal AudioVisualisation RenderVisualisation { get; private set; }
+    private IntPtr player;
+    private IntPtr renderContext;
+    private Thread? eventThread;
+    private TaskCompletionSource<bool>? loadCompletion;
+    private MidiPlayer? midi;
+    private Timer? midiCompletionTimer;
+    private string currentPath = "";
+    private volatile bool disposed;
+    private volatile bool stopping;
+    private bool midiCompletionRaised;
+    private bool midiWasPlaying;
+    private int volume = 100;
+    private long parsedDuration;
+
+    public event EventHandler<string>? Failed;
+    public event EventHandler? Completed;
+
+    internal bool IsDisposed => disposed;
+
+    internal void ReportVideoRendererFailure(Exception exception) =>
+        RaiseFailed($"mpv video renderer failed: {exception.Message}");
+
+    public bool CanSetVolume { get { lock (gate) return midi == null; } }
+
+    public int Volume
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (player == IntPtr.Zero || midi != null || disposed) return volume;
+                return double.TryParse(ReadProperty("volume"), NumberStyles.Float, CultureInfo.InvariantCulture, out var current)
+                    ? (int)Math.Clamp(Math.Round(current), 0, 100)
+                    : volume;
+            }
+        }
+        set
+        {
+            lock (gate)
+            {
+                ThrowIfDisposed();
+                volume = Math.Clamp(value, 0, 100);
+                if (player != IntPtr.Zero && midi == null)
+                    Check(MpvNative.mpv_set_property_string(player, "volume", volume.ToString(CultureInfo.InvariantCulture)), "set volume");
+            }
+        }
+    }
+
+    internal void InitializeRenderer()
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            EnsurePlayer();
+        }
+    }
+
+    internal bool Render(MpvNative.RenderParam[] parameters)
+    {
+        lock (renderGate)
+        {
+            if (renderContext == IntPtr.Zero || (MpvNative.mpv_render_context_update(renderContext) & 1) == 0) return false;
+            var error = MpvNative.mpv_render_context_render(renderContext, parameters);
+            if (error < 0)
+                throw new InvalidOperationException($"mpv software rendering failed: {MpvNative.ErrorMessage(error)} (mpv error {error}).");
+            return true;
+        }
+    }
+
+    internal void GetRenderSize(out int width, out int height)
+    {
+        width = renderWidth;
+        height = renderHeight;
+    }
+
+    private void UpdateRenderSize()
+    {
+        if (!int.TryParse(MpvNative.GetProperty(player, "dwidth"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var sourceWidth)
+            || !int.TryParse(MpvNative.GetProperty(player, "dheight"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var sourceHeight)
+            || sourceWidth <= 0 || sourceHeight <= 0) return;
+        var rotation = GetDouble("video-out-params/rotate");
+        if (rotation is 90 or 270) (sourceWidth, sourceHeight) = (sourceHeight, sourceWidth);
+        var scale = Math.Min(1d, Math.Min(1920d / sourceWidth, 1080d / sourceHeight));
+        renderWidth = Math.Max(1, (int)Math.Round(sourceWidth * scale));
+        renderHeight = Math.Max(1, (int)Math.Round(sourceHeight * scale));
+    }
+
+    public Task<MediaProperties> OpenAsync(string path) => OpenAsync(path, AudioVisualisation.AlbumArt);
+
+    public async Task<MediaProperties> OpenAsync(string path, AudioVisualisation visualisation, long position = 0, bool paused = false)
+    {
+        if (!Enum.IsDefined(visualisation)) throw new ArgumentOutOfRangeException(nameof(visualisation));
+        if (!MediaSource.IsSupported(path)) throw new NotSupportedException("Unsupported media source.");
+        if (MediaSource.IsStream(path)) path = MediaSource.ValidateStream(path);
+        var (props, error) = await Task.Run(() => TryOpenCore(path, visualisation, position, paused)).ConfigureAwait(false);
+        if (error != null) throw error;
+        return props!;
+    }
+
+    private (MediaProperties? Props, Exception? Error) TryOpenCore(string path, AudioVisualisation visualisation, long position, bool paused)
+    {
+        try { return (OpenCore(path, visualisation, position, paused), null); }
+        catch (Exception ex) { return (null, ex); }
+    }
+
+    private MediaProperties OpenCore(string path, AudioVisualisation visualisation, long position, bool paused)
+    {
+        openGate.Wait();
+        try
+        {
+            var stream = MediaSource.IsStream(path);
+            var disc = MediaSource.IsDisc(path);
+            FileInfo? file = null;
+            if (!stream && !disc)
+            {
+                file = new FileInfo(path);
+                if (!file.Exists) throw new FileNotFoundException("The media file no longer exists.", path);
+                using (file.OpenRead()) { }
+            }
+            var fullPath = file?.FullName ?? path;
+            var displayName = MediaSource.DisplayName(fullPath);
+            string? referer = null;
+            string? discDevice = null;
+            if (stream)
+            {
+                var resolved = HtmlStreamResolver.ResolveAsync(fullPath).GetAwaiter().GetResult();
+                if (resolved.Error != null) throw new InvalidOperationException(resolved.Error);
+                fullPath = resolved.MediaUrl;
+                referer = resolved.RefererUrl;
+            }
+            else if (disc)
+            {
+                (fullPath, discDevice) = DiscHelper.ParseDiscUri(fullPath);
+            }
+            else if (Path.GetExtension(fullPath).Equals(".iso", StringComparison.OrdinalIgnoreCase))
+            {
+                disc = true;
+                discDevice = fullPath;
+                fullPath = "dvd://";
+            }
+            var artwork = stream || disc ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(fullPath);
+            var isVideo = disc
+                ? fullPath.StartsWith("dvd", StringComparison.OrdinalIgnoreCase)
+                : !stream && (artwork.IsVideo ?? IsVideoPath(fullPath));
+            TaskCompletionSource<bool> completion;
+
+            lock (gate)
+            {
+                ThrowIfDisposed();
+                if (MediaSource.IsMidi(fullPath))
+                {
+                    StopCurrent();
+                    currentPath = fullPath;
+                    midi = new MidiPlayer();
+                    midi.Open(fullPath);
+                    midiCompletionRaised = false;
+                    midiWasPlaying = true;
+                    midiCompletionTimer = new Timer(CheckMidiCompletion, null, 200, 200);
+                    return new MediaProperties(fullPath, displayName, "", "", file?.Length ?? 0, "MIDI (Windows sequencer)");
+                }
+                if (midi != null) StopCurrent();
+                currentPath = fullPath;
+
+                EnsurePlayer();
+                if (!string.IsNullOrEmpty(referer))
+                    MpvNative.mpv_set_property_string(player, "referrer", referer);
+                else
+                    MpvNative.mpv_set_property_string(player, "referrer", "");
+                if (disc && !string.IsNullOrEmpty(discDevice))
+                    MpvNative.mpv_set_property_string(player, isVideo ? "dvd-device" : "cdrom-device", discDevice);
+                var effect = stream || isVideo ? AudioVisualisation.AlbumArt : visualisation;
+                RenderVisualisation = effect;
+                SetLavfiGraph(effect);
+                Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "yes" : "no"), "set pause state");
+                completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                loadCompletion = completion;
+                Check(MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
+            }
+
+            if (Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(45))).GetAwaiter().GetResult() != completion.Task)
+                throw new TimeoutException($"mpv did not finish loading '{displayName}' within 45 seconds.");
+            completion.Task.GetAwaiter().GetResult();
+
+            lock (gate)
+            {
+                ThrowIfDisposed();
+                if (stream)
+                {
+                    isVideo = (GetAvailableFeatures() & PlaybackRequirement.Video) != 0;
+                    if (!isVideo && visualisation != AudioVisualisation.AlbumArt)
+                    {
+                        RenderVisualisation = visualisation;
+                        SetLavfiGraph(visualisation);
+                    }
+                }
+                if (position > 0 && IsTrue(MpvNative.GetProperty(player, "seekable"))) SetDouble("time-pos", position / 1000d);
+                Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "yes" : "no"), "set pause state");
+                parsedDuration = ToMilliseconds(GetDouble("duration"));
+                var title = FirstNonEmpty(MpvNative.GetProperty(player, "metadata/title"),
+                    stream ? "" : MpvNative.GetProperty(player, "media-title"), displayName);
+                var artist = MpvNative.GetProperty(player, "metadata/artist");
+                var album = MpvNative.GetProperty(player, "metadata/album");
+                var tracks = ReadTracks();
+                return new MediaProperties(fullPath, title, artist, album, file?.Length ?? 0, tracks)
+                {
+                    IsVideo = isVideo,
+                    IsStream = stream,
+                    AlbumArt = isVideo ? null : artwork.Data,
+                    ArtworkError = artwork.Error
+                };
+            }
+        }
+        catch
+        {
+            lock (gate)
+            {
+                if (!disposed) StopCurrent();
+            }
+            throw;
+        }
+        finally { openGate.Release(); }
+    }
+
+    private void EnsurePlayer()
+    {
+        if (player != IntPtr.Zero) return;
+        player = MpvNative.mpv_create();
+        if (player == IntPtr.Zero) throw new InvalidOperationException("mpv_create failed to allocate a player instance.");
+
+        try
+        {
+            SetOption("config", "no");
+            SetOption("terminal", "no");
+            SetOption("vo", "libmpv");
+            SetOption("hwdec", "no");
+            SetOption("input-default-bindings", "no");
+            SetOption("input-vo-keyboard", "no");
+            SetOption("osc", "no");
+            SetOption("network-timeout", "15");
+            SetOption("video-timing-offset", "0");
+            SetOption("hls-bitrate", "max");
+            SetOption("demuxer-max-bytes", "67108864");
+            SetOption("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiseMediaPlayer/1.0");
+            SetOption("ytdl", "yes");
+            Check(MpvNative.mpv_initialize(player), "initialize libmpv");
+            foreach (var script in MpvPluginStore.ListPlugins())
+            {
+                try { MpvNative.Command(player, "load-script", script); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Failed to load mpv plugin '{script}': {ex.Message}"); }
+            }
+            lock (renderGate)
+            {
+                var error = MpvNative.CreateRenderContext(player, out renderContext);
+                Check(error, "create software render context");
+            }
+            Check(MpvNative.mpv_set_property_string(player, "volume", volume.ToString(CultureInfo.InvariantCulture)), "set volume");
+            eventThread = new Thread(EventLoop) { IsBackground = true, Name = "Rise libmpv events" };
+            eventThread.Start();
+        }
+        catch
+        {
+            lock (renderGate)
+            {
+                if (renderContext != IntPtr.Zero)
+                {
+                    MpvNative.mpv_render_context_free(renderContext);
+                    renderContext = IntPtr.Zero;
+                }
+            }
+            MpvNative.mpv_terminate_destroy(player);
+            player = IntPtr.Zero;
+            throw;
+        }
+    }
+
+    public void ExecuteCommand(string command)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(command);
+        lock (gate)
+        {
+            EnsureAdvancedPlayer();
+            Check(MpvNative.mpv_command_string(player, command), "execute mpv command");
+        }
+    }
+
+    public string ReadProperty(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        lock (gate)
+        {
+            EnsureAdvancedPlayer();
+            Check(MpvNative.mpv_get_property(player, name, 1, out var data), $"read mpv property '{name}'");
+            try { return MpvNative.Utf8(data); }
+            finally { MpvNative.mpv_free(data); }
+        }
+    }
+
+    public void WriteProperty(string name, string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(value);
+        lock (gate)
+        {
+            EnsureAdvancedPlayer();
+            Check(MpvNative.mpv_set_property_string(player, name, value), $"set mpv property '{name}'");
+        }
+    }
+
+    public PlaybackRequirement GetAvailableFeatures()
+    {
+        lock (gate)
+        {
+            if (disposed || midi != null || player == IntPtr.Zero) return PlaybackRequirement.None;
+            var audio = 0;
+            var video = 0;
+            var subtitles = 0;
+            var count = (int)GetDouble("track-list/count");
+            for (var index = 0; index < count; index++)
+            {
+                var prefix = $"track-list/{index}/";
+                switch (MpvNative.GetProperty(player, prefix + "type"))
+                {
+                    case "audio": audio++; break;
+                    case "video" when !IsTrue(MpvNative.GetProperty(player, prefix + "albumart")): video++; break;
+                    case "sub": subtitles++; break;
+                }
+            }
+            var features = PlaybackRequirement.None;
+            if (audio > 0) features |= PlaybackRequirement.Audio;
+            if (video > 0) features |= PlaybackRequirement.Video;
+            if (subtitles > 0) features |= PlaybackRequirement.Subtitles;
+            if (audio > 1) features |= PlaybackRequirement.MultipleAudio;
+            if (video > 1) features |= PlaybackRequirement.MultipleVideo;
+            if (subtitles > 1) features |= PlaybackRequirement.MultipleSubtitles;
+            if (GetDouble("chapter-list/count") > 0) features |= PlaybackRequirement.Chapters;
+            if (IsTrue(MpvNative.GetProperty(player, "seekable"))) features |= PlaybackRequirement.Seekable;
+            return features;
+        }
+    }
+
+    public IReadOnlyList<PlaybackTrack> GetTracks()
+    {
+        lock (gate)
+        {
+            if (disposed || midi != null || player == IntPtr.Zero) return Array.Empty<PlaybackTrack>();
+            var tracks = new List<PlaybackTrack>();
+            var count = (int)GetDouble("track-list/count");
+            for (var index = 0; index < count; index++)
+            {
+                var prefix = $"track-list/{index}/";
+                var type = MpvNative.GetProperty(player, prefix + "type") switch
+                {
+                    "audio" => PlaybackTrackType.Audio,
+                    "sub" => PlaybackTrackType.Subtitle,
+                    "video" when !IsTrue(MpvNative.GetProperty(player, prefix + "albumart")) => PlaybackTrackType.Video,
+                    _ => (PlaybackTrackType?)null
+                };
+                if (type == null || !int.TryParse(MpvNative.GetProperty(player, prefix + "id"),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) continue;
+                var w = (int)GetDouble(prefix + "demux-w");
+                var h = (int)GetDouble(prefix + "demux-h");
+                var bitrate = (long)GetDouble(prefix + "demux-bitrate");
+                tracks.Add(new PlaybackTrack(type.Value, id, MpvNative.GetProperty(player, prefix + "title"),
+                    MpvNative.GetProperty(player, prefix + "lang"), MpvNative.GetProperty(player, prefix + "codec"),
+                    IsTrue(MpvNative.GetProperty(player, prefix + "selected")), w, h, bitrate));
+            }
+            return tracks;
+        }
+    }
+
+    private void EnsureAdvancedPlayer()
+    {
+        ThrowIfDisposed();
+        if (midi != null) throw new NotSupportedException("mpv advanced controls are unavailable for Windows MIDI playback.");
+        EnsurePlayer();
+    }
+
+    private void SetOption(string name, string value) =>
+        Check(MpvNative.mpv_set_option_string(player, name, value), $"set mpv option '{name}'");
+
+    private void SetLavfiGraph(AudioVisualisation visualisation)
+    {
+        var graph = visualisation != AudioVisualisation.AlbumArt
+            ? "[aid1]asplit=2[audio][viz];[audio]anull[ao];[viz]showfreqs=s=80x64:r=30:mode=bar:fscale=log:ascale=log:colors=white[vo]"
+            : "";
+        Check(MpvNative.mpv_set_property_string(player, "lavfi-complex", graph), "configure audio visualization");
+    }
+
+    private string ReadTracks()
+    {
+        if (!long.TryParse(MpvNative.GetProperty(player, "track-list/count"), NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var count) || count <= 0)
+            return "mpv audio/video tracks";
+
+        var result = new StringBuilder();
+        for (long index = 0; index < count; index++)
+        {
+            var prefix = $"track-list/{index}/";
+            var type = MpvNative.GetProperty(player, prefix + "type");
+            var codec = MpvNative.GetProperty(player, prefix + "codec");
+            if (type.Length == 0) continue;
+            if (result.Length > 0) result.Append(Environment.NewLine);
+            result.Append(type);
+            if (codec.Length > 0) result.Append(": ").Append(codec);
+        }
+        return result.Length == 0 ? "mpv audio/video tracks" : result.ToString();
+    }
+
+    private void EventLoop()
+    {
+        var handle = player;
+        while (!stopping)
+        {
+            var eventPointer = MpvNative.mpv_wait_event(handle, 0.2);
+            if (eventPointer == IntPtr.Zero) continue;
+            var current = Marshal.PtrToStructure<MpvNative.Event>(eventPointer);
+            if (current.Id == EventShutdown) break;
+            if (current.Id == EventFileLoaded || current.Id == EventVideoReconfig)
+            {
+                lock (gate)
+                {
+                    if (disposed) return;
+                    UpdateRenderSize();
+                    if (current.Id == EventFileLoaded) loadCompletion?.TrySetResult(true);
+                }
+            }
+            else if (current.Id == EventEndFile)
+            {
+                var ended = Marshal.PtrToStructure<MpvNative.EndFileEvent>(current.Data);
+                if (ended.Reason == EndReasonEof) RaiseCompleted();
+                else if (ended.Reason == EndReasonError)
+                {
+                    var message = $"Unable to play '{MediaSource.DisplayName(currentPath)}': {MpvNative.ErrorMessage(ended.Error)}";
+                    lock (gate) loadCompletion?.TrySetException(new InvalidOperationException(message));
+                    RaiseFailed(message);
+                }
+            }
+        }
+    }
+
+    private void CheckMidiCompletion(object? state)
+    {
+        try
+        {
+            lock (gate)
+            {
+                if (disposed || midi == null || midiCompletionRaised) return;
+                var playback = midi.GetState();
+                if (playback.IsPlaying)
+                {
+                    midiWasPlaying = true;
+                    return;
+                }
+                var tolerance = Math.Min(1500, Math.Max(100, playback.Duration / 10));
+                if (midiWasPlaying && playback.Duration > 0 && playback.Position >= playback.Duration - tolerance)
+                {
+                    midiCompletionRaised = true;
+                    RaiseCompleted();
+                }
+            }
+        }
+        catch (Exception ex) { RaiseFailed($"MIDI playback status failed: {ex.Message}"); }
+    }
+
+    public PlaybackState GetState()
+    {
+        lock (gate)
+        {
+            if (midi != null) return midi.GetState();
+            if (player == IntPtr.Zero || disposed) return default;
+            var position = ToMilliseconds(GetDouble("time-pos"));
+            var duration = Math.Max(parsedDuration, ToMilliseconds(GetDouble("duration")));
+            return new(!IsTrue(MpvNative.GetProperty(player, "pause"))
+                    && !IsTrue(MpvNative.GetProperty(player, "idle-active")),
+                IsTrue(MpvNative.GetProperty(player, "seekable")), position, duration);
+        }
+    }
+
+    public Task TogglePauseAsync() => Task.Run(() =>
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (midi != null) { midi.TogglePause(); return; }
+            EnsurePlayer();
+            if (IsTrue(MpvNative.GetProperty(player, "idle-active")) && currentPath.Length > 0)
+            {
+                Check(MpvNative.Command(player, "loadfile", currentPath, "replace"), "restart media");
+                Check(MpvNative.mpv_set_property_string(player, "pause", "no"), "resume playback");
+                return;
+            }
+            var paused = IsTrue(MpvNative.GetProperty(player, "pause"));
+            Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "no" : "yes"), "toggle pause");
+        }
+    });
+
+    public Task StopAsync() => Task.Run(() =>
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (midi != null) { midi.Stop(); return; }
+            if (player != IntPtr.Zero) Check(MpvNative.Command(player, "stop"), "stop playback");
+        }
+    });
+
+    public void Seek(long milliseconds)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (midi != null) { midi.Seek(milliseconds); return; }
+            if (player != IntPtr.Zero && IsTrue(MpvNative.GetProperty(player, "seekable")))
+                SetDouble("time-pos", Math.Max(0, milliseconds) / 1000d);
+        }
+    }
+
+    private void StopCurrent()
+    {
+        midiCompletionTimer?.Dispose();
+        midiCompletionTimer = null;
+        midi?.Dispose();
+        midi = null;
+        midiCompletionRaised = false;
+        midiWasPlaying = false;
+        if (player != IntPtr.Zero)
+        {
+            Check(MpvNative.Command(player, "stop"), "stop current media");
+            loadCompletion = null;
+        }
+        parsedDuration = 0;
+    }
+
+    private void SetDouble(string property, double value) =>
+        Check(MpvNative.mpv_set_property_string(player, property, value.ToString("R", CultureInfo.InvariantCulture)), $"set {property}");
+
+    private double GetDouble(string property) =>
+        double.TryParse(MpvNative.GetProperty(player, property), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : 0;
+
+    private static long ToMilliseconds(double seconds) =>
+        seconds <= 0 ? 0 : (long)Math.Min(long.MaxValue, seconds * 1000d);
+
+    private static bool IsTrue(string value) => value.Equals("yes", StringComparison.OrdinalIgnoreCase)
+        || value.Equals("true", StringComparison.OrdinalIgnoreCase) || value == "1";
+
+    private static bool IsVideoPath(string path) => Path.GetExtension(path).ToLowerInvariant() is
+        ".3g2" or ".3gp" or ".asf" or ".avi" or ".avchd" or ".divx" or ".dv" or ".flv" or
+        ".h261" or ".h263" or ".h264" or ".m1v" or ".m2t" or ".m2ts" or ".m2v" or ".m4v" or
+        ".mjpeg" or ".mjpg" or ".mkv" or ".mov" or ".mp4" or ".mpeg" or ".mpg" or ".mts" or
+        ".mxf" or ".ogm" or ".ogv" or ".qt" or ".rm" or ".rmvb" or ".ts" or ".vob" or ".webm" or ".wmv";
+
+    private static string FirstNonEmpty(params string[] values)
+    {
+        foreach (var value in values)
+            if (!string.IsNullOrWhiteSpace(value)) return value;
+        return "";
+    }
+
+    private void Check(int error, string operation)
+    {
+        if (error >= 0) return;
+        throw new InvalidOperationException($"Unable to {operation}: {MpvNative.ErrorMessage(error)} (mpv error {error}).");
+    }
+
+    private void RaiseFailed(string message)
+    {
+        try { Failed?.Invoke(this, message); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+    }
+
+    private void RaiseCompleted()
+    {
+        try { Completed?.Invoke(this, EventArgs.Empty); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+    }
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);
+
+    public void Dispose()
+    {
+        Thread? worker;
+        lock (gate)
+        {
+            if (disposed) return;
+            disposed = true;
+            stopping = true;
+            loadCompletion?.TrySetException(new ObjectDisposedException(nameof(MpvPlaybackService)));
+            midiCompletionTimer?.Dispose();
+            midiCompletionTimer = null;
+            midi?.Dispose();
+            midi = null;
+            lock (renderGate)
+            {
+                if (renderContext != IntPtr.Zero)
+                {
+                    MpvNative.mpv_render_context_free(renderContext);
+                    renderContext = IntPtr.Zero;
+                }
+            }
+            worker = eventThread;
+        }
+        worker?.Join();
+        lock (gate)
+        {
+            if (player != IntPtr.Zero)
+            {
+                MpvNative.mpv_terminate_destroy(player);
+                player = IntPtr.Zero;
+            }
+        }
+    }
+}

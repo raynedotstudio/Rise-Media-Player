@@ -1,0 +1,7 @@
+{
+  "profiles": {
+    "risems-app-core (Package)": {
+      "commandName": "MsixPackage"
+    }
+  }
+}

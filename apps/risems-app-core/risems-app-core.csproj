@@ -1,0 +1,43 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets\App\App.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>Rise.App</RootNamespace>
+    <AssemblyName>Rise Media Player</AssemblyName>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
+    <PackageCertificateKeyFile>Rise.App_TemporaryKey.pfx</PackageCertificateKeyFile>
+    <AppxBundle>Always</AppxBundle>
+    <AppxBundlePlatforms>x86|x64|arm64</AppxBundlePlatforms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <OutputPath>bin\Player\$(Platform)\$(Configuration)\</OutputPath>
+    <PackageCertificateThumbprint>AA6E4251EA8E8FDFD7DBB4C8DCFCA24D2E169A27</PackageCertificateThumbprint>
+    <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="App.xaml.cs;ShellWindow.xaml.cs;Player\**\*.cs" />
+    <Page Remove="**\*.xaml" />
+    <Page Include="ShellWindow.xaml;Player\Controls\NowPlayingBar.xaml;Player\Controls\PlayerTransportBar.xaml;Player\Pages\HomePage.xaml;Player\Pages\PlayerPage.xaml;Player\Pages\SettingsView.xaml;Player\Windows\SettingsWindow.xaml" />
+    <Content Remove="Assets\**;Strings\**" />
+    <Content Include="Assets\App\**" />
+    <Content Include="Assets\Fonts\**" />
+    <Content Include="Native\$(Platform)\libmpv-2.dll" Condition="Exists('Native\$(Platform)\libmpv-2.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Native\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rise.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\extensions\risems-ex-amm\risems-ex-amm.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="TagLibSharp" />
+  </ItemGroup>
+</Project>
+
+

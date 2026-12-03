@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap uap3 uap5 uap10 mp rescap desktop4 desktop5 com">
+
+	<Identity
+	  Name="rayne.studio.risems.player"
+	  Publisher="CN=rayne.studio"
+	  Version="1.0.0.0" />
+
+	<mp:PhoneIdentity PhoneProductId="44593a67-33b6-429d-a5f8-1a555e798a45" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+
+	<Properties>
+		<DisplayName>Rise Media Player</DisplayName>
+		<PublisherDisplayName>rayne.studio</PublisherDisplayName>
+		<Logo>Assets\App\StoreLogo.png</Logo>
+	</Properties>
+
+	<Dependencies>
+		<TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
+	</Dependencies>
+
+	<Resources>
+		<Resource Language="x-generate"/>
+	</Resources>
+
+	<Applications>
+		<Application Id="App"
+		  Executable="$targetnametoken$.exe"
+		  EntryPoint="Windows.FullTrustApplication"
+		  uap10:TrustLevel="mediumIL"
+		  uap10:RuntimeBehavior="packagedClassicApp">
+			<uap:VisualElements
+			  DisplayName="Rise Media Player"
+			  Square150x150Logo="Assets\App\Square150x150Logo.png"
+			  Square44x44Logo="Assets\App\Square44x44Logo.png"
+			  Description="Rise Media Player preview."
+			  BackgroundColor="transparent">
+				<uap:DefaultTile Wide310x150Logo="Assets\App\Wide310x150Logo.png" Square71x71Logo="Assets\App\SmallTile.png" Square310x310Logo="Assets\App\LargeTile.png" ShortName="Rise Media Player">
+					<uap:ShowNameOnTiles>
+						<uap:ShowOn Tile="square150x150Logo"/>
+						<uap:ShowOn Tile="wide310x150Logo"/>
+						<uap:ShowOn Tile="square310x310Logo"/>
+					</uap:ShowNameOnTiles>
+				</uap:DefaultTile >
+				<uap:SplashScreen Image="Assets\App\SplashScreen.png" uap5:Optional="true" />
+			</uap:VisualElements>
+				<Extensions>
+          <uap:Extension Category="windows.fileTypeAssociation">
+            <uap:FileTypeAssociation Name="media">
+              <uap:SupportedFileTypes>
+                <uap:FileType>.3g2</uap:FileType>
+                <uap:FileType>.3gp</uap:FileType>
+                <uap:FileType>.aac</uap:FileType>
+                <uap:FileType>.ac3</uap:FileType>
+                <uap:FileType>.aif</uap:FileType>
+                <uap:FileType>.aiff</uap:FileType>
+                <uap:FileType>.alac</uap:FileType>
+                <uap:FileType>.amr</uap:FileType>
+                <uap:FileType>.ape</uap:FileType>
+                <uap:FileType>.asf</uap:FileType>
+                <uap:FileType>.au</uap:FileType>
+                <uap:FileType>.avi</uap:FileType>
+                <uap:FileType>.avchd</uap:FileType>
+                <uap:FileType>.cda</uap:FileType>
+                <uap:FileType>.divx</uap:FileType>
+                <uap:FileType>.drc</uap:FileType>
+                <uap:FileType>.dts</uap:FileType>
+                <uap:FileType>.dv</uap:FileType>
+                <uap:FileType>.eac3</uap:FileType>
+                <uap:FileType>.flac</uap:FileType>
+                <uap:FileType>.flv</uap:FileType>
+                <uap:FileType>.h261</uap:FileType>
+                <uap:FileType>.h263</uap:FileType>
+                <uap:FileType>.h264</uap:FileType>
+                <uap:FileType>.iso</uap:FileType>
+                <uap:FileType>.kar</uap:FileType>
+                <uap:FileType>.m1v</uap:FileType>
+                <uap:FileType>.m2t</uap:FileType>
+                <uap:FileType>.m2ts</uap:FileType>
+                <uap:FileType>.m2v</uap:FileType>
+                <uap:FileType>.m4a</uap:FileType>
+                <uap:FileType>.m4v</uap:FileType>
+                <uap:FileType>.mid</uap:FileType>
+                <uap:FileType>.midi</uap:FileType>
+                <uap:FileType>.mjpeg</uap:FileType>
+                <uap:FileType>.mjpg</uap:FileType>
+                <uap:FileType>.mka</uap:FileType>
+                <uap:FileType>.mkv</uap:FileType>
+                <uap:FileType>.mlp</uap:FileType>
+                <uap:FileType>.mod</uap:FileType>
+                <uap:FileType>.mov</uap:FileType>
+                <uap:FileType>.mp1</uap:FileType>
+                <uap:FileType>.mp2</uap:FileType>
+                <uap:FileType>.mp3</uap:FileType>
+                <uap:FileType>.mp4</uap:FileType>
+                <uap:FileType>.mpa</uap:FileType>
+                <uap:FileType>.mpc</uap:FileType>
+                <uap:FileType>.mpeg</uap:FileType>
+                <uap:FileType>.mpg</uap:FileType>
+                <uap:FileType>.mts</uap:FileType>
+                <uap:FileType>.mxf</uap:FileType>
+                <uap:FileType>.oga</uap:FileType>
+                <uap:FileType>.ogg</uap:FileType>
+                <uap:FileType>.ogm</uap:FileType>
+                <uap:FileType>.ogv</uap:FileType>
+                <uap:FileType>.opus</uap:FileType>
+                <uap:FileType>.qt</uap:FileType>
+                <uap:FileType>.ra</uap:FileType>
+                <uap:FileType>.ram</uap:FileType>
+                <uap:FileType>.rm</uap:FileType>
+                <uap:FileType>.rmi</uap:FileType>
+                <uap:FileType>.rmvb</uap:FileType>
+                <uap:FileType>.s3m</uap:FileType>
+                <uap:FileType>.snd</uap:FileType>
+                <uap:FileType>.spx</uap:FileType>
+                <uap:FileType>.tak</uap:FileType>
+                <uap:FileType>.thd</uap:FileType>
+                <uap:FileType>.ts</uap:FileType>
+                <uap:FileType>.tta</uap:FileType>
+                <uap:FileType>.vob</uap:FileType>
+                <uap:FileType>.voc</uap:FileType>
+                <uap:FileType>.w64</uap:FileType>
+                <uap:FileType>.wav</uap:FileType>
+                <uap:FileType>.webm</uap:FileType>
+                <uap:FileType>.wma</uap:FileType>
+                <uap:FileType>.wmv</uap:FileType>
+                <uap:FileType>.wv</uap:FileType>
+                <uap:FileType>.xm</uap:FileType>
+                <uap:FileType>.it</uap:FileType>
+              </uap:SupportedFileTypes>
+            </uap:FileTypeAssociation>
+          </uap:Extension>
+          <com:Extension Category="windows.comServer">
+            <com:ComServer>
+              <com:ExeServer Executable="Rise Media Player.exe" Arguments="--com-server" DisplayName="Rise Media Suite Context Menu">
+                <com:Class Id="7E6A4C2B-9D31-4F8B-A1E2-8C4D5F6A7B80" />
+              </com:ExeServer>
+            </com:ComServer>
+          </com:Extension>
+          <desktop4:Extension Category="windows.fileExplorerContextMenus">
+            <desktop4:FileExplorerContextMenus>
+              <desktop5:ItemType Type="*">
+                <desktop5:Verb Id="RiseMediaSuite" Clsid="7E6A4C2B-9D31-4F8B-A1E2-8C4D5F6A7B80" />
+              </desktop5:ItemType>
+            </desktop4:FileExplorerContextMenus>
+          </desktop4:Extension>
+          <uap:Extension Category="windows.protocol">
+            <uap:Protocol Name="risems-settings">
+              <uap:DisplayName>Rise Media Suite Settings</uap:DisplayName>
+            </uap:Protocol>
+          </uap:Extension>
+        </Extensions>
+		</Application>
+	</Applications>
+
+	<Capabilities><Capability Name="internetClient" />
+		<rescap:Capability Name="runFullTrust" />
+		<uap3:Capability Name="backgroundMediaPlayback" />
+		<uap:Capability Name="removableStorage"/>
+		<uap:Capability Name="musicLibrary"/>
+		<uap:Capability Name="videosLibrary"/>
+		<uap:Capability Name="picturesLibrary"/>
+	</Capabilities>
+
+	<Extensions>
+		<Extension Category="windows.publisherCacheFolders">
+			<PublisherCacheFolders>
+				<Folder Name="RiseEqualiser" />
+			</PublisherCacheFolders>
+		</Extension>
+	</Extensions>
+</Package>

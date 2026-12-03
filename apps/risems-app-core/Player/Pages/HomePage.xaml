@@ -1,0 +1,174 @@
+<UserControl x:Class="Rise.App.Player.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="{ThemeResource ContentControlThemeFontFamily}">
+
+    <UserControl.Resources>
+        <Style x:Key="HomeActionCardButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="{ThemeResource ButtonBorderThemeThickness}" />
+            <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer
+        x:Name="RootScroll"
+        AllowDrop="True"
+        DragOver="OnDragOver"
+        Drop="OnDrop"
+        VerticalScrollBarVisibility="Auto">
+        <Grid
+            x:Name="LayoutRoot"
+            Padding="24,20,24,24"
+            HorizontalAlignment="Stretch"
+            MaxWidth="960">
+            <StackPanel Spacing="24">
+                <ProgressBar
+                    IsIndeterminate="True"
+                    Visibility="{x:Bind ViewModel.BusyVisibility, Mode=OneWay}" />
+
+                <StackPanel Spacing="4">
+                    <TextBlock
+                        Text="Home"
+                        Style="{ThemeResource TitleLargeTextBlockStyle}" />
+                    <TextBlock
+                        Text="Open local media, a folder, a disc, or a web stream to start playing."
+                        Style="{ThemeResource BodyTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource OverlayCornerRadius}"
+                    Padding="20,16">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Grid.Column="0"
+                            Glyph="&#xE898;"
+                            FontSize="24"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Drop media to play" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock
+                                Text="Drag audio or video files from File Explorer anywhere on this page"
+                                Style="{ThemeResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <StackPanel Spacing="12">
+                    <TextBlock
+                        Text="Open"
+                        Style="{ThemeResource SubtitleTextBlockStyle}" />
+
+                    <Grid x:Name="CardsGrid" ColumnSpacing="12" RowSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="Col0" Width="*" />
+                            <ColumnDefinition x:Name="Col1" Width="*" />
+                            <ColumnDefinition x:Name="Col2" Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="FilesCard"
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Command="{x:Bind ViewModel.OpenFilesCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}"
+                            Style="{StaticResource HomeActionCardButtonStyle}">
+                            <StackPanel Spacing="12">
+                                <FontIcon FontSize="20" Glyph="&#xEA69;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Left" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Open files" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Browse for local audio or video files" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="FolderCard"
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            Command="{x:Bind ViewModel.OpenFolderCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}"
+                            Style="{StaticResource HomeActionCardButtonStyle}">
+                            <StackPanel Spacing="12">
+                                <FontIcon FontSize="20" Glyph="&#xE838;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Left" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Open folder" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Queue and play all supported media in a folder" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="UrlCard"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            Command="{x:Bind ViewModel.RequestStreamCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}"
+                            Style="{StaticResource HomeActionCardButtonStyle}">
+                            <StackPanel Spacing="12">
+                                <FontIcon FontSize="20" Glyph="&#xE774;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Left" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Open URL" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Stream HLS, DASH, HTTP, RTSP, or web video" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="AudioCdCard"
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            Command="{x:Bind ViewModel.OpenAudioCdCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}"
+                            Style="{StaticResource HomeActionCardButtonStyle}"
+                            Visibility="{x:Bind ViewModel.HasAudioCd, Mode=OneWay}">
+                            <StackPanel Spacing="12">
+                                <FontIcon FontSize="20" Glyph="&#xE958;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Left" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Audio CD" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Play tracks from an Audio CD in your disc drive" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="DvdCard"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Command="{x:Bind ViewModel.OpenDvdCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}"
+                            Style="{StaticResource HomeActionCardButtonStyle}"
+                            Visibility="{x:Bind ViewModel.HasDvd, Mode=OneWay}">
+                            <StackPanel Spacing="12">
+                                <FontIcon FontSize="20" Glyph="&#xE958;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Left" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="DVD" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Play a DVD from your disc drive or .iso image" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>
