@@ -9,6 +9,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
+using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
@@ -57,27 +58,27 @@ internal sealed class PlayerMenus : IDisposable
     private void Compose(IList<MenuFlyoutItemBase> items, bool context)
     {
         // Open >
-        var openSub = Submenu(items, "Open", "\uE8E5", () => model.CanOpenSource);
-        Add(openSub.Items, "Open file(s)...", "\uE8E5", model.OpenFilesCommand, enabled: () => model.CanOpenSource);
-        Add(openSub.Items, "Open folder...", "\uE8B7", model.OpenFolderCommand, enabled: () => model.CanOpenSource);
-        Add(openSub.Items, "Open URL / stream...", "\uE774", model.RequestStreamCommand, enabled: () => model.CanOpenSource);
-        Add(openSub.Items, "Open Audio CD", "\uE958", model.OpenAudioCdCommand,
+        var openSub = Submenu(items, Strings.Get("Menu_Open.Text"), "\uE8E5", () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Files.Text"), "\uE8E5", model.OpenFilesCommand, enabled: () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Folder.Text"), "\uE8B7", model.OpenFolderCommand, enabled: () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Url.Text"), "\uE774", model.RequestStreamCommand, enabled: () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Audio_Cd.Text"), "\uE958", model.OpenAudioCdCommand,
             enabled: () => model.CanOpenSource, visible: () => model.HasAudioCd);
-        Add(openSub.Items, "Open DVD", "\uE958", model.OpenDvdCommand,
+        Add(openSub.Items, Strings.Get("Menu_Open_Dvd.Text"), "\uE958", model.OpenDvdCommand,
             enabled: () => model.CanOpenSource, visible: () => model.HasDvd);
 
         items.Add(new MenuFlyoutSeparator());
 
         // Queue, Lyrics, Playback speed >
-        AddToggle(items, "Queue", "\uE90B", model.ToggleQueueCommand, () => model.ShowQueue,
+        AddToggle(items, Strings.Get("Menu_Queue.Text"), "\uE90B", model.ToggleQueueCommand, () => model.ShowQueue,
             () => model.HasMultipleFiles, () => true);
-        AddToggle(items, "Lyrics", "\uE720", model.ToggleLyricsCommand, () => model.ShowLyrics,
-            () => model.IsMusic, () => true);
+        AddToggle(items, Strings.Get("Menu_Lyrics.Text"), "\uE720", model.ToggleLyricsCommand, () => model.ShowLyrics,
+            () => model.CanShowLyrics, () => model.LyricsExtensionLoaded);
 
-        var speedMenu = Submenu(items, "Playback speed", "\uEC57", () => model.CanUseAdvanced);
+        var speedMenu = Submenu(items, Strings.Get("Menu_Playback_Speed.Text"), "\uEC57", () => model.CanUseAdvanced);
         foreach (var (label, value) in new[]
         {
-            ("0.25x", 0.25), ("0.5x", 0.5), ("0.75x", 0.75), ("Normal (1x)", 1.0),
+            ("0.25x", 0.25), ("0.5x", 0.5), ("0.75x", 0.75), (Strings.Get("Menu_Speed_Normal.Text"), 1.0),
             ("1.25x", 1.25), ("1.5x", 1.5), ("2x", 2.0)
         })
         {
@@ -86,41 +87,42 @@ internal sealed class PlayerMenus : IDisposable
                 () => Math.Abs(model.PlaybackSpeed - target) < 0.01);
         }
         speedMenu.Items.Add(new MenuFlyoutSeparator());
-        AddToggle(speedMenu.Items, "Preserve audio pitch", "\uE8D6", model.TogglePreservePitchCommand,
+        AddToggle(speedMenu.Items, Strings.Get("Menu_Preserve_Pitch.Text"), "\uE8D6", model.TogglePreservePitchCommand,
             () => model.IsPitchPreserved, () => model.CanUseAdvanced, () => true);
 
         items.Add(new MenuFlyoutSeparator());
 
         // Share, Cast
-        Add(items, "Share", "\uE72D", new RelayCommand(ShareCurrentMedia), enabled: () => model.CanOpenFileLocation);
-        Add(items, "Cast", "\uEC15", new RelayCommand(() =>
+        Add(items, Strings.Get("Menu_Share.Text"), "\uE72D", new RelayCommand(ShareCurrentMedia), enabled: () => model.CanOpenFileLocation);
+        Add(items, Strings.Get("Menu_Cast.Text"), "\uEC15", new RelayCommand(() =>
             CastFlyoutHelper.ShowCastFlyout(Options.Target ?? Context.Target, model)),
             enabled: () => model.HasMedia);
 
         items.Add(new MenuFlyoutSeparator());
 
         // Open file location, Properties
-        Add(items, "Open file location", "\uEC50", model.OpenFileLocationCommand, enabled: () => model.CanOpenFileLocation);
-        Add(items, "Properties", "\uE8A5", model.TogglePropertiesCommand, enabled: () => model.HasMedia);
+        Add(items, Strings.Get("Menu_Open_File_Location.Text"), "\uEC50", model.OpenFileLocationCommand, enabled: () => model.CanOpenFileLocation);
+        Add(items, Strings.Get("Menu_Properties.Text"), "\uE8A5", model.TogglePropertiesCommand, enabled: () => model.HasMedia,
+            visible: () => model.AmmExtensionLoaded);
 
         items.Add(new MenuFlyoutSeparator());
 
         // Show more options >
-        var moreSub = Submenu(items, "Show more options", "\uE712", () => true);
+        var moreSub = Submenu(items, Strings.Get("Menu_Show_More.Text"), "\uE712", () => true);
 
         // Visuals >
-        var visuals = Submenu(moreSub.Items, "Visuals", "\uE9D9", () => model.CanVisualise,
+        var visuals = Submenu(moreSub.Items, Strings.Get("Menu_Visuals.Text"), "\uE9D9", () => model.CanVisualise,
             () => model.CanVisualise && model.Properties?.IsVideo != true);
-        AddToggle(visuals.Items, "Visualiser mode", null, model.ToggleVisualiserModeCommand,
+        AddToggle(visuals.Items, Strings.Get("Menu_Visualiser_Mode.Text"), null, model.ToggleVisualiserModeCommand,
             () => model.VisualiserMode, () => model.CanVisualise, () => true);
         visuals.Items.Add(new MenuFlyoutSeparator());
         foreach (var (label, effect) in new[]
         {
-            ("No visualiser", AudioVisualisation.AlbumArt),
-            ("Bars", AudioVisualisation.Bars),
-            ("Waves", AudioVisualisation.Ambience),
-            ("Alchemy", AudioVisualisation.Alchemy),
-            ("Panoptic", AudioVisualisation.Plenoptic)
+            (Strings.Get("Menu_No_Visualiser.Text"), AudioVisualisation.AlbumArt),
+            (Strings.Get("Menu_Bars.Text"), AudioVisualisation.Bars),
+            (Strings.Get("Menu_Waves.Text"), AudioVisualisation.Ambience),
+            (Strings.Get("Menu_Alchemy.Text"), AudioVisualisation.Alchemy),
+            (Strings.Get("Menu_Panoptic.Text"), AudioVisualisation.Plenoptic)
         })
             Radio(visuals.Items, label, null, model.ChangeVisualisationCommand, effect.ToString(),
                 () => model.Visualisation == effect);
@@ -145,81 +147,81 @@ internal sealed class PlayerMenus : IDisposable
 
             visuals.Items.Add(new MenuFlyoutItem
             {
-                Text = "Add visualiser (.milk, .avs)...",
+                Text = Strings.Get("Menu_Add_Visualiser.Text"),
                 Command = model.AddCustomVisualiserCommand
             });
         });
 
         // Player layout >
-        var layoutMenu = Submenu(moreSub.Items, "Player layout", "\uE74C", () => model.HasMedia);
-        Radio(layoutMenu.Items, "Default", null, model.SelectPlayerLayoutCommand, PlayerLayoutMode.Default.ToString(),
+        var layoutMenu = Submenu(moreSub.Items, Strings.Get("Menu_Player_Layout.Text"), "\uE74C", () => model.HasMedia);
+        Radio(layoutMenu.Items, Strings.Get("Menu_Layout_Default.Text"), null, model.SelectPlayerLayoutCommand, PlayerLayoutMode.Default.ToString(),
             () => model.LayoutMode == PlayerLayoutMode.Default);
-        Radio(layoutMenu.Items, "Windows Media Player", null, model.SelectPlayerLayoutCommand, PlayerLayoutMode.WindowsMediaPlayer.ToString(),
+        Radio(layoutMenu.Items, Strings.Get("Menu_Layout_Wmp.Text"), null, model.SelectPlayerLayoutCommand, PlayerLayoutMode.WindowsMediaPlayer.ToString(),
             () => model.LayoutMode == PlayerLayoutMode.WindowsMediaPlayer);
 
         // Subtitles > & Audio tracks >
-        var subtitles = Submenu(moreSub.Items, "Subtitles", "\uE7F0", () => model.CanShowTracks, () => model.CanSetVideoFit);
+        var subtitles = Submenu(moreSub.Items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanShowTracks, () => model.CanSetVideoFit);
         AddSubtitleMenu(subtitles.Items);
 
-        var audioTracks = Submenu(moreSub.Items, "Audio tracks", "\uE8D6", () => model.CanShowTracks, () => model.CanSetVideoFit);
+        var audioTracks = Submenu(moreSub.Items, Strings.Get("Menu_Audio_Tracks.Text"), "\uE8D6", () => model.CanShowTracks, () => model.CanSetVideoFit);
         AddAudioTrackMenu(audioTracks.Items);
 
         // Sound profile >
-        var soundProfile = Submenu(moreSub.Items, "Sound profile", "\uE9E9", () => model.CanUseAdvanced);
+        var soundProfile = Submenu(moreSub.Items, Strings.Get("Menu_Sound_Profile.Text"), "\uE9E9", () => model.CanUseAdvanced);
         foreach (var (label, profile) in new[]
         {
-            ("Off", SoundProfile.Off), ("Flat (Default)", SoundProfile.Flat), ("Bass boost", SoundProfile.BassBoost),
-            ("Vocal clarity", SoundProfile.Vocal), ("Treble boost", SoundProfile.TrebleBoost),
-            ("Night mode", SoundProfile.NightMode), ("Cinema", SoundProfile.Cinema)
+            (Strings.Get("Menu_Profile_Off.Text"), SoundProfile.Off), (Strings.Get("Menu_Profile_Flat.Text"), SoundProfile.Flat), (Strings.Get("Menu_Profile_Bass.Text"), SoundProfile.BassBoost),
+            (Strings.Get("Menu_Profile_Vocal.Text"), SoundProfile.Vocal), (Strings.Get("Menu_Profile_Treble.Text"), SoundProfile.TrebleBoost),
+            (Strings.Get("Menu_Profile_Night.Text"), SoundProfile.NightMode), (Strings.Get("Menu_Profile_Cinema.Text"), SoundProfile.Cinema)
         })
             Radio(soundProfile.Items, label, null, model.SelectSoundProfileCommand, profile.ToString(),
                 () => model.SoundProfile == profile);
         var eqSep = new MenuFlyoutSeparator();
         soundProfile.Items.Add(eqSep);
         updates.Add(() => eqSep.Visibility = model.IsEqualiserInstalled ? Visibility.Visible : Visibility.Collapsed);
-        Add(soundProfile.Items, "Equaliser...", "\uE9E9", model.OpenEqualiserCommand,
+        Add(soundProfile.Items, Strings.Get("Menu_Equaliser.Text"), "\uE9E9", model.OpenEqualiserCommand,
             enabled: () => model.IsEqualiserInstalled, visible: () => model.IsEqualiserInstalled);
 
         // Take snapshot > & Convert...
-        var snapshotSub = Submenu(moreSub.Items, "Take snapshot", "\uE722", () => model.CanSetVideoFit && model.CanUseAdvanced);
-        Add(snapshotSub.Items, "Copy to clipboard", "\uE8C8", model.CopySnapshotCommand,
+        var snapshotSub = Submenu(moreSub.Items, Strings.Get("Menu_Take_Snapshot.Text"), "\uE722", () => model.CanSetVideoFit && model.CanUseAdvanced);
+        Add(snapshotSub.Items, Strings.Get("Menu_Copy_Clipboard.Text"), "\uE8C8", model.CopySnapshotCommand,
             enabled: () => model.CanSetVideoFit && model.CanUseAdvanced);
-        Add(snapshotSub.Items, "Save as...", "\uE74E", model.SaveSnapshotAsCommand,
+        Add(snapshotSub.Items, Strings.Get("Menu_Save_As.Text"), "\uE74E", model.SaveSnapshotAsCommand,
             enabled: () => model.CanSetVideoFit && model.CanUseAdvanced);
-        Add(moreSub.Items, "Convert...", "\uE8AB", model.OpenConvertCommand, enabled: () => model.CanOpenFileLocation);
+        Add(moreSub.Items, Strings.Get("Menu_Convert.Text"), "\uE8AB", model.OpenConvertCommand, enabled: () => model.CanOpenFileLocation);
 
         // MPV tools > (includes mpv plugins >)
-        var mpvTools = Submenu(moreSub.Items, "MPV tools", "\uE90F", () => model.CanUseAdvanced, () => PlayerSettings.LoadAdvancedMode());
-        var pluginsMenu = Submenu(mpvTools.Items, "mpv plugins", "\uE74C", () => true);
-        Add(pluginsMenu.Items, "Add mpv plugin (.lua, .js, .dll)...", "\uE710", model.AddMpvPluginCommand);
-        Add(pluginsMenu.Items, "Open plugins folder", "\uE838", model.OpenMpvPluginsFolderCommand);
-        var videoSettings = Submenu(mpvTools.Items, "Video settings", "\uE714", () => model.CanSetVideoFit);
-        var qualitySub = Submenu(videoSettings.Items, "Quality", "\uE714", () => model.CanSelectVideoTracks);
+        var mpvTools = Submenu(moreSub.Items, Strings.Get("Menu_Mpv_Tools.Text"), "\uE90F", () => model.CanUseAdvanced, () => PlayerSettings.LoadAdvancedMode());
+        var pluginsMenu = Submenu(mpvTools.Items, Strings.Get("Menu_Mpv_Plugins.Text"), "\uE74C", () => true);
+        Add(pluginsMenu.Items, Strings.Get("Menu_Add_Mpv_Plugin.Text"), "\uE710", model.AddMpvPluginCommand);
+        Add(pluginsMenu.Items, Strings.Get("Menu_Open_Plugins_Folder.Text"), "\uE838", model.OpenMpvPluginsFolderCommand);
+        var videoSettings = Submenu(mpvTools.Items, Strings.Get("Menu_Video_Settings.Text"), "\uE714", () => model.CanSetVideoFit);
+        var qualitySub = Submenu(videoSettings.Items, Strings.Get("Menu_Quality.Text"), "\uE714", () => model.CanSelectVideoTracks);
         AddVideoTrackMenu(qualitySub.Items);
-        var fitSub = Submenu(videoSettings.Items, "Video fit", "\uE799", () => model.CanSetVideoFit);
+        var fitSub = Submenu(videoSettings.Items, Strings.Get("Menu_Video_Fit.Text"), "\uE799", () => model.CanSetVideoFit);
         AddFit(fitSub.Items);
         foreach (var action in AdvancedPlaybackActions.All.Where(a => a.Group == "Video adjustments"))
-            Add(videoSettings.Items, action.Label, action.Glyph, model.RunAdvancedActionCommand, action,
+            Add(videoSettings.Items, Strings.Get(action.Label + ".Text"), action.Glyph, model.RunAdvancedActionCommand, action,
                 () => model.CanRunAdvancedAction(action));
-        Add(videoSettings.Items, "Fullscreen", "\uE740", model.ToggleFullScreenCommand,
+        Add(videoSettings.Items, Strings.Get("Menu_Fullscreen.Text"), "\uE740", model.ToggleFullScreenCommand,
             enabled: () => model.CanFullScreen,
             update: item => { item.Text = model.FullScreenText; ((FontIcon)item.Icon).Glyph = model.FullScreenGlyph; });
         foreach (var group in AdvancedPlaybackActions.All.Where(IsMpvToolAction).GroupBy(action => action.Group))
         {
-            var submenu = Submenu(mpvTools.Items, group.Key, group.First().Glyph,
+            var submenu = Submenu(mpvTools.Items, GroupTitle(group.Key), group.First().Glyph,
                 () => group.Any(a => model.CanRunAdvancedAction(a)));
             foreach (var action in group)
-                Add(submenu.Items, action.Label, action.Glyph, model.RunAdvancedActionCommand, action,
+                Add(submenu.Items, Strings.Get(action.Label + ".Text"), action.Glyph, model.RunAdvancedActionCommand, action,
                     () => model.CanRunAdvancedAction(action));
             if (group.Key == "Frames and repeat")
-                Add(submenu.Items, "Clear A / B loop", "\uE8EE", model.ClearAbLoopCommand,
+                Add(submenu.Items, Strings.Get("Menu_Clear_Ab_Loop.Text"), "\uE8EE", model.ClearAbLoopCommand,
                     enabled: () => model.CanUseAdvanced);
         }
-        Add(mpvTools.Items, "Command and property console...", "\uE756", model.RequestAdvancedConsoleCommand,
+        Add(mpvTools.Items, Strings.Get("Menu_Console.Text"), "\uE756", model.RequestAdvancedConsoleCommand,
             enabled: () => model.CanUseAdvanced);
 
         moreSub.Items.Add(new MenuFlyoutSeparator());
-        Add(moreSub.Items, "Settings", "\uE713", model.OpenSettingsCommand);
+        Add(moreSub.Items, Strings.Get("Menu_Settings.Text"), "\uE713", model.OpenSettingsCommand);
     }
 
     private async void ShareCurrentMedia()
@@ -251,6 +253,15 @@ internal sealed class PlayerMenus : IDisposable
         }
     }
 
+    private static string GroupTitle(string group) => group switch
+    {
+        "Tracks and chapters" => Strings.Get("Menu_Group_Tracks.Text"),
+        "Subtitles and audio" => Strings.Get("Menu_Group_Subs_Audio.Text"),
+        "Video adjustments" => Strings.Get("Menu_Group_Video.Text"),
+        "Frames and repeat" => Strings.Get("Menu_Group_Frames.Text"),
+        _ => group
+    };
+
     private static bool IsMpvToolAction(AdvancedPlaybackAction action) =>
         action.Group != "Video adjustments" &&
         action.Command is not ("cycle mute" or "set loop-file inf" or "set loop-file no" or "cycle aid" or "cycle sid" or "set sid auto" or "set sid no");
@@ -268,7 +279,7 @@ internal sealed class PlayerMenus : IDisposable
             }
             var load = new MenuFlyoutItem
             {
-                Text = "Load external subtitle...",
+                Text = Strings.Get("Menu_Load_Subtitle.Text"),
                 Icon = Icon("\uE8B7"),
                 Command = model.LoadExternalSubtitleCommand
             };
@@ -313,8 +324,8 @@ internal sealed class PlayerMenus : IDisposable
 
     private void AddTracks(IList<MenuFlyoutItemBase> items)
     {
-        var audio = Submenu(items, "Audio track", "\uE8D6", () => model.CanSelectAudioTracks);
-        var subtitles = Submenu(items, "Subtitles", "\uE7F0", () => model.CanUseAdvanced);
+        var audio = Submenu(items, Strings.Get("Menu_Audio_Track.Text"), "\uE8D6", () => model.CanSelectAudioTracks);
+        var subtitles = Submenu(items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanUseAdvanced);
         AddAudioTrackMenu(audio.Items);
         AddSubtitleMenu(subtitles.Items);
     }
@@ -327,7 +338,7 @@ internal sealed class PlayerMenus : IDisposable
         {
             items.Add(new RadioMenuFlyoutItem
             {
-                Text = "Off", Icon = Icon("\uE711"), IsChecked = !tracks.Any(track => track.IsSelected),
+                Text = Strings.Get("Menu_Off.Text"), Icon = Icon("\uE711"), IsChecked = !tracks.Any(track => track.IsSelected),
                 Command = command, CommandParameter = "no", GroupName = group
             });
         }
@@ -344,9 +355,9 @@ internal sealed class PlayerMenus : IDisposable
     {
         foreach (var (label, glyph, mode) in new[]
         {
-            ("Fit to window", "\uE799", VideoFitMode.Fit), ("Zoom to fill", "\uE740", VideoFitMode.Fill),
-            ("Zoom for height", "\uE74A", VideoFitMode.Height), ("Zoom for width", "\uE746", VideoFitMode.Width),
-            ("Stretch to window", "\uE9A6", VideoFitMode.Stretch), ("100% rendered size", "\uE1D9", VideoFitMode.Original)
+            (Strings.Get("Menu_Fit_Window.Text"), "\uE799", VideoFitMode.Fit), (Strings.Get("Menu_Zoom_Fill.Text"), "\uE740", VideoFitMode.Fill),
+            (Strings.Get("Menu_Zoom_Height.Text"), "\uE74A", VideoFitMode.Height), (Strings.Get("Menu_Zoom_Width.Text"), "\uE746", VideoFitMode.Width),
+            (Strings.Get("Menu_Stretch.Text"), "\uE9A6", VideoFitMode.Stretch), (Strings.Get("Menu_Rendered_Size.Text"), "\uE1D9", VideoFitMode.Original)
         })
             Radio(items, label, glyph, model.SelectVideoFitCommand, mode.ToString(), () => model.FitMode == mode);
     }

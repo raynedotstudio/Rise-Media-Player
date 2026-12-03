@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Windows.Devices.Enumeration;
 using Windows.Media.Casting;
 using Windows.Media.Core;
+using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
@@ -30,7 +31,7 @@ internal static class CastFlyoutHelper
         var statusRing = new ProgressRing { Width = 16, Height = 16, IsActive = true };
         var statusText = new TextBlock
         {
-            Text = activeConnection != null ? "Casting active" : "Looking for devices...",
+            Text = activeConnection != null ? Strings.Get("Cast_Casting_Active.Text") : Strings.Get("Cast_Looking.Text"),
             VerticalAlignment = VerticalAlignment.Center,
             FontSize = 13,
             Opacity = 0.85
@@ -45,7 +46,7 @@ internal static class CastFlyoutHelper
 
         var emptyText = new TextBlock
         {
-            Text = "No casting devices found nearby.",
+            Text = Strings.Get("Cast_No_Devices.Text"),
             FontSize = 12,
             Opacity = 0.65,
             Margin = new Thickness(0, 6, 0, 6),
@@ -121,7 +122,7 @@ internal static class CastFlyoutHelper
                 {
                     statusRing.IsActive = false;
                     statusRing.Visibility = Visibility.Collapsed;
-                    statusText.Text = devices.Count > 0 ? "Cast to device" : "Cast";
+                    statusText.Text = devices.Count > 0 ? Strings.Get("Cast_To_Device.Text") : Strings.Get("Cast_Title.Text");
                     emptyText.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 });
             };
@@ -133,7 +134,7 @@ internal static class CastFlyoutHelper
             statusRing.IsActive = false;
             statusRing.Visibility = Visibility.Collapsed;
             statusText.Text = "Cast";
-            emptyText.Text = "Device discovery unavailable.";
+            emptyText.Text = Strings.Get("Cast_Discovery_Unavailable.Text");
             emptyText.Visibility = Visibility.Visible;
         }
 
@@ -146,7 +147,7 @@ internal static class CastFlyoutHelper
             castButton.IsEnabled = false;
             statusRing.IsActive = true;
             statusRing.Visibility = Visibility.Visible;
-            statusText.Text = $"Connecting to {entry.Name}...";
+            statusText.Text = Strings.Format("Cast_Connecting.Text", entry.Name);
 
             try
             {
@@ -154,7 +155,7 @@ internal static class CastFlyoutHelper
                 var device = await CastingDevice.FromIdAsync(entry.Id);
                 if (device == null)
                 {
-                    statusText.Text = "Device unavailable.";
+                    statusText.Text = Strings.Get("Cast_Device_Unavailable.Text");
                     return;
                 }
 
@@ -168,18 +169,18 @@ internal static class CastFlyoutHelper
                 var result = await activeConnection.RequestStartCastingAsync(castingMediaPlayer.GetAsCastingSource());
                 if (result == CastingConnectionErrorStatus.Succeeded)
                 {
-                    statusText.Text = $"Casting to {entry.Name}";
+                    statusText.Text = Strings.Format("Cast_Casting_To.Text", entry.Name);
                     disconnectButton.Visibility = Visibility.Visible;
                 }
                 else
                 {
-                    statusText.Text = $"Cast failed: {result}";
+                    statusText.Text = Strings.Format("Cast_Failed.Text", result);
                     await DisconnectAsync();
                 }
             }
             catch (Exception ex)
             {
-                statusText.Text = $"Cast failed: {ex.Message}";
+                statusText.Text = Strings.Format("Cast_Failed.Text", ex.Message);
                 await DisconnectAsync();
             }
             finally

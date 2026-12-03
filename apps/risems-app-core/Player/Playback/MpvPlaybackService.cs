@@ -36,9 +36,34 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     private bool midiWasPlaying;
     private int volume = 100;
     private long parsedDuration;
+    private int crossfadeSeconds;
+    private double fadeGain = 1;
+    private bool fadeOutStarted;
+    private Timer? fadeTimer;
+    private long fadeStartTicks;
+    private double fadeFrom;
+    private double fadeTo;
+    private int fadeDurationMs;
+    private IntPtr overlapPlayer;
+    private string nextPath = "";
+    private bool overlapActive;
+    private bool overlapSwapped;
+    private bool suppressCompleted;
+    private bool awaitingSwapLoad;
+    private bool overlapFinishing;
+    private string overlapPath = "";
+    private Timer? overlapSwapTimer;
+    private const int OverlapFinishMs = 250;
+    private const int GaplessFallbackMs = 1000;
+    // Next local file appended to mpv's playlist so it plays on without a reload (gapless).
+    private string queuedPath = "";
+    private bool queuedPending;
+    private bool gaplessEofPending;
+    private Timer? gaplessFallbackTimer;
 
     public event EventHandler<string>? Failed;
     public event EventHandler? Completed;
+    public event EventHandler<string>? TrackAdvanced;
 
     internal bool IsDisposed => disposed;
 
@@ -51,13 +76,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     {
         get
         {
-            lock (gate)
-            {
-                if (player == IntPtr.Zero || midi != null || disposed) return volume;
-                return double.TryParse(ReadProperty("volume"), NumberStyles.Float, CultureInfo.InvariantCulture, out var current)
-                    ? (int)Math.Clamp(Math.Round(current), 0, 100)
-                    : volume;
-            }
+            lock (gate) return volume;
         }
         set
         {
@@ -65,10 +84,239 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             {
                 ThrowIfDisposed();
                 volume = Math.Clamp(value, 0, 100);
-                if (player != IntPtr.Zero && midi == null)
-                    Check(MpvNative.mpv_set_property_string(player, "volume", volume.ToString(CultureInfo.InvariantCulture)), "set volume");
+                ApplyEffectiveVolume();
             }
         }
+    }
+
+    public int CrossfadeSeconds
+    {
+        get { lock (gate) return crossfadeSeconds; }
+        set { lock (gate) crossfadeSeconds = Math.Clamp(value, 0, PlayerSettings.MaxCrossfadeSeconds); }
+    }
+
+    private void ApplyEffectiveVolume()
+    {
+        if (player == IntPtr.Zero || midi != null) return;
+        var effective = Math.Clamp(Math.Round(volume * fadeGain), 0, 100);
+        Check(MpvNative.mpv_set_property_string(player, "volume", effective.ToString(CultureInfo.InvariantCulture)), "set volume");
+        if (overlapActive && overlapPlayer != IntPtr.Zero)
+        {
+            var incoming = Math.Clamp(Math.Round(volume * (1 - fadeGain)), 0, 100);
+            MpvNative.mpv_set_property_string(overlapPlayer, "volume", incoming.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    private void StartFade(double from, double to, int durationMs)
+    {
+        StopFade();
+        fadeFrom = from;
+        fadeTo = to;
+        fadeDurationMs = Math.Max(1, durationMs);
+        fadeGain = from;
+        fadeStartTicks = Environment.TickCount64;
+        ApplyEffectiveVolume();
+        fadeTimer = new Timer(_ => TickFade(), null, 0, 50);
+    }
+
+    private void StopFade()
+    {
+        fadeTimer?.Dispose();
+        fadeTimer = null;
+    }
+
+    private void TickFade()
+    {
+        lock (gate)
+        {
+            if (disposed || fadeTimer == null) return;
+            var t = Math.Clamp((Environment.TickCount64 - fadeStartTicks) / (double)fadeDurationMs, 0, 1);
+            fadeGain = fadeFrom + (fadeTo - fadeFrom) * t;
+            try { ApplyEffectiveVolume(); } catch { }
+            if (t >= 1)
+            {
+                StopFade();
+                if (overlapFinishing) FinishOverlap();
+            }
+        }
+    }
+
+    // Fade-out: ramp to silence over the last crossfadeSeconds of the current track.
+    // Fade-in: ramp up from silence after a new track is loaded.
+    private void MaybeStartFadeOut(long positionMs, long durationMs)
+    {
+        if (crossfadeSeconds <= 0 || fadeOutStarted || fadeTimer != null || durationMs <= 0 || midi != null) return;
+        var remaining = durationMs - positionMs;
+        if (remaining <= 0 || remaining > crossfadeSeconds * 1000L) return;
+        fadeOutStarted = true;
+        if (TryStartOverlap((int)remaining)) return;
+        StartFade(fadeGain, 0, (int)remaining);
+    }
+
+    public void SetNextPath(string? path)
+    {
+        lock (gate)
+        {
+            nextPath = path ?? "";
+            queuedPending = !string.IsNullOrEmpty(nextPath) && crossfadeSeconds <= 0 && IsGaplessCandidate(nextPath);
+            // The current track is usually already loaded by now, so EventFileLoaded will not run again.
+            if (queuedPending && player != IntPtr.Zero && !IsTrue(MpvNative.GetProperty(player, "idle-active")))
+                QueueGaplessNext();
+        }
+    }
+
+    private static bool IsGaplessCandidate(string path) =>
+        File.Exists(path) && !MediaSource.IsStream(path) && !MediaSource.IsDisc(path)
+        && !MediaSource.IsMidi(path) && !IsVideoPath(path);
+
+    // Appends the pending next track to mpv's playlist while the current track plays.
+    private void QueueGaplessNext()
+    {
+        if (!queuedPending || player == IntPtr.Zero || midi != null || overlapActive || disposed) return;
+        queuedPending = false;
+        if (nextPath == queuedPath) return;
+        // playlist-clear keeps the playing entry and drops any earlier queued one.
+        MpvNative.Command(player, "playlist-clear");
+        queuedPath = MpvNative.Command(player, "loadfile", nextPath, "append") < 0 ? "" : nextPath;
+    }
+
+    // Plays the incoming track on a secondary audio-only handle while the primary fades out.
+    // At the end of the fade the primary takes over the incoming track and the outgoing EOF is
+    // suppressed, so the queue advances once through TrackAdvanced.
+    private bool TryStartOverlap(int durationMs)
+    {
+        if (string.IsNullOrEmpty(nextPath) || !File.Exists(nextPath) || MediaSource.IsStream(nextPath)
+            || MediaSource.IsDisc(nextPath) || MediaSource.IsMidi(nextPath) || IsVideoPath(nextPath)) return false;
+        try
+        {
+            var handle = MpvNative.mpv_create();
+            if (handle == IntPtr.Zero) return false;
+            overlapPlayer = handle;
+            SetOverlapOption("config", "no");
+            SetOverlapOption("terminal", "no");
+            SetOverlapOption("video", "no");
+            SetOverlapOption("input-default-bindings", "no");
+            SetOverlapOption("osc", "no");
+            SetOverlapOption("ytdl", "no");
+            if (MpvNative.mpv_initialize(handle) < 0) throw new InvalidOperationException("overlap init");
+            MpvNative.mpv_set_property_string(handle, "volume", "0");
+            MpvNative.mpv_set_property_string(handle, "pause", "yes");
+            if (MpvNative.Command(handle, "loadfile", nextPath, "replace") < 0) throw new InvalidOperationException("overlap load");
+            MpvNative.mpv_set_property_string(handle, "pause", "no");
+            overlapPath = nextPath;
+            overlapActive = true;
+            overlapSwapped = false;
+            suppressCompleted = true;
+            StartFade(fadeGain, 0, durationMs);
+            overlapSwapTimer = new Timer(_ => SwapToOverlap(), null, durationMs, Timeout.Infinite);
+            return true;
+        }
+        catch
+        {
+            DestroyOverlap();
+            return false;
+        }
+    }
+
+    private void SetOverlapOption(string name, string value) =>
+        MpvNative.mpv_set_option_string(overlapPlayer, name, value);
+
+    private void SwapToOverlap()
+    {
+        lock (gate)
+        {
+            if (disposed || !overlapActive || overlapSwapped) return;
+            overlapSwapped = true;
+            var position = overlapPlayer == IntPtr.Zero ? 0 : GetDouble2(overlapPlayer, "time-pos");
+            try
+            {
+                // The primary reloads the incoming track silently at the secondary's position.
+                // The fade-in after load ramps it up while the secondary ramps down.
+                StopFade();
+                fadeGain = 0;
+                ApplyEffectiveVolume();
+                currentPath = overlapPath;
+                awaitingSwapLoad = true;
+                var start = "start=" + position.ToString("F3", CultureInfo.InvariantCulture);
+                Check(MpvNative.Command(player, "loadfile", overlapPath, "replace", "-1", start), "hand off crossfade");
+            }
+            catch (Exception ex)
+            {
+                CancelOverlap();
+                RaiseFailed($"Crossfade hand-off failed: {ex.Message}");
+            }
+        }
+    }
+
+    private void FinishOverlap()
+    {
+        overlapFinishing = false;
+        DestroyOverlap();
+        nextPath = "";
+        fadeOutStarted = false;
+        fadeGain = 1;
+        ApplyEffectiveVolume();
+    }
+
+    // Abandons an in-progress overlap and restores normal playback on the primary.
+    private void CancelOverlap()
+    {
+        if (!overlapActive) return;
+        StopFade();
+        DestroyOverlap();
+        suppressCompleted = false;
+        fadeGain = 1;
+        ApplyEffectiveVolume();
+    }
+
+    private double GetDouble2(IntPtr handle, string property) =>
+        double.TryParse(MpvNative.GetProperty(handle, property), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : 0;
+
+    private void DestroyOverlap()
+    {
+        overlapSwapTimer?.Dispose();
+        overlapSwapTimer = null;
+        if (overlapPlayer != IntPtr.Zero)
+        {
+            MpvNative.mpv_terminate_destroy(overlapPlayer);
+            overlapPlayer = IntPtr.Zero;
+        }
+        overlapActive = false;
+        overlapSwapped = false;
+        awaitingSwapLoad = false;
+        overlapFinishing = false;
+    }
+
+    // Builds MediaProperties for the track the primary already has loaded, without reopening it.
+    public MediaProperties CurrentProperties(string path)
+    {
+        // Only the mpv reads need the lock. File and artwork I/O happens outside it so playback is not blocked.
+        string mpvTitle, mpvArtist, mpvAlbum, tracks;
+        lock (gate)
+        {
+            mpvTitle = FirstNonEmpty(MpvNative.GetProperty(player, "metadata/title"),
+                MpvNative.GetProperty(player, "media-title"));
+            mpvArtist = MpvNative.GetProperty(player, "metadata/artist");
+            mpvAlbum = MpvNative.GetProperty(player, "metadata/album");
+            tracks = ReadTracks();
+        }
+        var file = new FileInfo(path);
+        var title = FirstNonEmpty(mpvTitle, MediaSource.DisplayName(path));
+        var artwork = EmbeddedArtwork.Read(path);
+        return new MediaProperties(path, title, mpvArtist, mpvAlbum, file.Exists ? file.Length : 0, tracks)
+        {
+            IsVideo = false,
+            IsStream = false,
+            AlbumArt = artwork.Data,
+            ArtworkError = artwork.Error
+        };
+    }
+
+    private void RaiseTrackAdvanced(string path)
+    {
+        try { TrackAdvanced?.Invoke(this, path); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
     }
 
     internal void InitializeRenderer()
@@ -199,7 +447,13 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "yes" : "no"), "set pause state");
                 completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 loadCompletion = completion;
+                StopFade();
+                fadeGain = 1;
+                fadeOutStarted = false;
+                ApplyEffectiveVolume();
+                ClearGapless();
                 Check(MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
+                if (crossfadeSeconds > 0 && !stream && !disc) StartFade(0, 1, crossfadeSeconds * 1000);
             }
 
             if (Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(45))).GetAwaiter().GetResult() != completion.Task)
@@ -267,6 +521,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             SetOption("demuxer-max-bytes", "67108864");
             SetOption("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiseMediaPlayer/1.0");
             SetOption("ytdl", "yes");
+            // Keep the audio device open between files and pre-open the next playlist entry,
+            // so a same-format track change does not drop the output. Unsupported options are ignored.
+            MpvNative.mpv_set_option_string(player, "gapless-audio", "yes");
+            MpvNative.mpv_set_option_string(player, "prefetch-playlist", "yes");
+            // Smaller audio output buffer, so the device has less queued audio to drain at a track change.
+            MpvNative.mpv_set_option_string(player, "audio-buffer", "0.05");
             Check(MpvNative.mpv_initialize(player), "initialize libmpv");
             foreach (var script in MpvPluginStore.ListPlugins())
             {
@@ -446,13 +706,27 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 {
                     if (disposed) return;
                     UpdateRenderSize();
-                    if (current.Id == EventFileLoaded) loadCompletion?.TrySetResult(true);
+                    if (current.Id == EventFileLoaded)
+                    {
+                        suppressCompleted = false;
+                        if (awaitingSwapLoad)
+                        {
+                            awaitingSwapLoad = false;
+                            overlapFinishing = true;
+                            StartFade(0, 1, OverlapFinishMs);
+                            RaiseTrackAdvanced(currentPath);
+                        }
+                        loadCompletion?.TrySetResult(true);
+                        ConfirmGaplessAdvance();
+                        QueueGaplessNext();
+                    }
                 }
             }
             else if (current.Id == EventEndFile)
             {
                 var ended = Marshal.PtrToStructure<MpvNative.EndFileEvent>(current.Data);
-                if (ended.Reason == EndReasonEof) RaiseCompleted();
+                if (ended.Reason == EndReasonEof && TryBeginGaplessAdvance()) { }
+                else if (ended.Reason == EndReasonEof) RaiseCompleted();
                 else if (ended.Reason == EndReasonError)
                 {
                     var message = $"Unable to play '{MediaSource.DisplayName(currentPath)}': {MpvNative.ErrorMessage(ended.Error)}";
@@ -461,6 +735,57 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 }
             }
         }
+    }
+
+    // At EOF mpv moves to the appended entry, but its index may not be updated yet, so the
+    // advance is confirmed by the next file-loaded event instead. A short timer falls back to Completed.
+    private bool TryBeginGaplessAdvance()
+    {
+        lock (gate)
+        {
+            if (disposed || string.IsNullOrEmpty(queuedPath)) return false;
+            gaplessEofPending = true;
+            gaplessFallbackTimer?.Dispose();
+            gaplessFallbackTimer = new Timer(_ => GaplessFallback(), null, GaplessFallbackMs, Timeout.Infinite);
+            return true;
+        }
+    }
+
+    private void ConfirmGaplessAdvance()
+    {
+        if (!gaplessEofPending) return;
+        gaplessEofPending = false;
+        gaplessFallbackTimer?.Dispose();
+        gaplessFallbackTimer = null;
+        var incoming = queuedPath;
+        queuedPath = "";
+        currentPath = incoming;
+        nextPath = "";
+        suppressCompleted = false;
+        RaiseTrackAdvanced(incoming);
+    }
+
+    private void GaplessFallback()
+    {
+        bool fallback;
+        lock (gate)
+        {
+            fallback = gaplessEofPending && !disposed;
+            gaplessEofPending = false;
+            queuedPath = "";
+            gaplessFallbackTimer?.Dispose();
+            gaplessFallbackTimer = null;
+        }
+        if (fallback) RaiseCompleted();
+    }
+
+    private void ClearGapless()
+    {
+        queuedPath = "";
+        queuedPending = false;
+        gaplessEofPending = false;
+        gaplessFallbackTimer?.Dispose();
+        gaplessFallbackTimer = null;
     }
 
     private void CheckMidiCompletion(object? state)
@@ -495,6 +820,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             if (player == IntPtr.Zero || disposed) return default;
             var position = ToMilliseconds(GetDouble("time-pos"));
             var duration = Math.Max(parsedDuration, ToMilliseconds(GetDouble("duration")));
+            MaybeStartFadeOut(position, duration);
             return new(!IsTrue(MpvNative.GetProperty(player, "pause"))
                     && !IsTrue(MpvNative.GetProperty(player, "idle-active")),
                 IsTrue(MpvNative.GetProperty(player, "seekable")), position, duration);
@@ -507,6 +833,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         {
             ThrowIfDisposed();
             if (midi != null) { midi.TogglePause(); return; }
+            CancelOverlap();
             EnsurePlayer();
             if (IsTrue(MpvNative.GetProperty(player, "idle-active")) && currentPath.Length > 0)
             {
@@ -525,6 +852,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         {
             ThrowIfDisposed();
             if (midi != null) { midi.Stop(); return; }
+            CancelOverlap();
             if (player != IntPtr.Zero) Check(MpvNative.Command(player, "stop"), "stop playback");
         }
     });
@@ -542,12 +870,17 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
 
     private void StopCurrent()
     {
+        ClearGapless();
         midiCompletionTimer?.Dispose();
         midiCompletionTimer = null;
         midi?.Dispose();
         midi = null;
         midiCompletionRaised = false;
         midiWasPlaying = false;
+        StopFade();
+        DestroyOverlap();
+        fadeGain = 1;
+        fadeOutStarted = false;
         if (player != IntPtr.Zero)
         {
             Check(MpvNative.Command(player, "stop"), "stop current media");
@@ -596,6 +929,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
 
     private void RaiseCompleted()
     {
+        if (suppressCompleted) return;
         try { Completed?.Invoke(this, EventArgs.Empty); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
     }
@@ -611,6 +945,8 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             disposed = true;
             stopping = true;
             loadCompletion?.TrySetException(new ObjectDisposedException(nameof(MpvPlaybackService)));
+            StopFade();
+            DestroyOverlap();
             midiCompletionTimer?.Dispose();
             midiCompletionTimer = null;
             midi?.Dispose();

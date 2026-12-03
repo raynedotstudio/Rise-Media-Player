@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.Storage.Pickers;
+using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
@@ -92,8 +93,8 @@ internal sealed class WindowsMediaPropertyStorage(IntPtr owner) : IMediaProperty
             SuggestedFileName = suggestedName
         };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, owner);
-        picker.FileTypeChoices.Add("PNG Image", new List<string> { ".png" });
-        picker.FileTypeChoices.Add("JPEG Image", new List<string> { ".jpg" });
+        picker.FileTypeChoices.Add(Strings.Get("Picker_Png.Text"), new List<string> { ".png" });
+        picker.FileTypeChoices.Add(Strings.Get("Picker_Jpeg.Text"), new List<string> { ".jpg" });
         var target = await picker.PickSaveFileAsync();
         if (target != null)
             await System.IO.File.WriteAllBytesAsync(target.Path, artwork);
@@ -125,14 +126,14 @@ internal sealed class WindowsMediaPropertyStorage(IntPtr owner) : IMediaProperty
     public string GetDefaultAppName(string extensionOrPath)
     {
         var ext = System.IO.Path.GetExtension(extensionOrPath);
-        if (string.IsNullOrWhiteSpace(ext)) return "Unknown";
+        if (string.IsNullOrWhiteSpace(ext)) return Strings.Get("Picker_Unknown_App.Text");
         uint length = 0;
         const uint ASSOCSTR_FRIENDLYAPPNAME = 4;
         AssocQueryString(0, ASSOCSTR_FRIENDLYAPPNAME, ext, null, null, ref length);
-        if (length == 0) return "Unknown";
+        if (length == 0) return Strings.Get("Picker_Unknown_App.Text");
         var sb = new System.Text.StringBuilder((int)length);
         var hr = AssocQueryString(0, ASSOCSTR_FRIENDLYAPPNAME, ext, null, sb, ref length);
-        return hr == 0 && sb.Length > 0 ? sb.ToString() : "Unknown";
+        return hr == 0 && sb.Length > 0 ? sb.ToString() : Strings.Get("Picker_Unknown_App.Text");
     }
 
     public void OpenFileLocation(string path)

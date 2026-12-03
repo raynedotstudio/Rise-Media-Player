@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Rise.App.Player.Services;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -50,9 +51,9 @@ public sealed class AlbumArtView : UserControl
 
     public AlbumArtView()
     {
-        AutomationProperties.SetName(image, "Album art");
+        AutomationProperties.SetName(image, Strings.Get("Ui_Album_Art_Name.Text"));
         placeholder.Children.Add(new SymbolIcon(Symbol.Audio) { Width = 96, Height = 96 });
-        placeholder.Children.Add(new TextBlock { Text = "No album art", HorizontalAlignment = HorizontalAlignment.Center });
+        placeholder.Children.Add(new TextBlock { Text = Strings.Get("Ui_No_Album_Art.Text"), HorizontalAlignment = HorizontalAlignment.Center });
         var grid = new Grid();
         grid.Children.Add(image);
         grid.Children.Add(placeholder);
@@ -73,7 +74,7 @@ public sealed class AlbumArtView : UserControl
         var version = ++request;
         image.Source = null;
         placeholder.Visibility = Visibility.Visible;
-        ((TextBlock)placeholder.Children[1]).Text = "No album art";
+        ((TextBlock)placeholder.Children[1]).Text = Strings.Get("Ui_No_Album_Art.Text");
         if (data == null || data.Length == 0) return;
         try
         {
@@ -95,7 +96,7 @@ public sealed class AlbumArtView : UserControl
         {
             Debug.WriteLine(ex);
             if (version != request) return;
-            ((TextBlock)placeholder.Children[1]).Text = "Album art could not be displayed";
+            ((TextBlock)placeholder.Children[1]).Text = Strings.Get("Ui_Album_Art_Failed.Text");
         }
     }
 }

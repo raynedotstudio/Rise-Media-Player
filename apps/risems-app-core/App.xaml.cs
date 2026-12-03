@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
-using Rise.Amm;
 using Rise.App.Player;
+using Rise.App.Player.Extensions;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,6 +14,9 @@ namespace Rise.App;
 public sealed partial class App : Application
 {
     private ShellWindow? window;
+
+    internal static IntPtr CurrentWindowHandle =>
+        Current is App app && app.window != null ? WinRT.Interop.WindowNative.GetWindowHandle(app.window) : IntPtr.Zero;
     private Window? standaloneAmmWindow;
 
     public App()
@@ -44,6 +47,9 @@ public sealed partial class App : Application
         _ = System.Threading.Tasks.Task.Run(DiscHelper.RegisterWindowsShellVerbs);
         _ = System.Threading.Tasks.Task.Run(ShellContextMenuRegistrar.Register);
 
+        // The override only applies on the next launch; the window's strings are resolved when it is created.
+        Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = PlayerSettings.LoadLanguage();
+
         var cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();
         var launchArgs = args.Arguments ?? string.Empty;
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
@@ -53,28 +59,21 @@ public sealed partial class App : Application
                           launchArgs.Contains("--self-test", StringComparison.OrdinalIgnoreCase) ||
                           protoUri.Contains("--self-test", StringComparison.OrdinalIgnoreCase);
 
+        var risexFiles = GetRisexActivationPaths(activation);
+        if (risexFiles.Count > 0)
+        {
+            foreach (var risex in risexFiles)
+            {
+                try { ExtensionStore.Install(risex); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            }
+        }
+
+        // Load before handling AMM launches: a cold start from Explorer needs AmmExtensionHost.Provider.
+        ExtensionStore.LoadInstalled();
+
         if (!isSelfTest && TryHandleAmmLaunch(cmdArgs)) return;
         if (!isSelfTest && await TryHandleSettingsLaunchAsync(cmdArgs)) return;
-
-        if (!isSelfTest)
-        {
-            var mainInstance = AppInstance.FindOrRegisterForKey("RiseMediaPlayerMain");
-            if (!mainInstance.IsCurrent)
-            {
-                try
-                {
-                    await mainInstance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine(ex);
-                }
-                Exit();
-                return;
-            }
-
-            mainInstance.Activated += OnMainInstanceActivated;
-        }
 
         try
         {
@@ -95,14 +94,30 @@ public sealed partial class App : Application
         window.Activate();
         if (isSelfTest)
         {
+            window.CompleteStartup();
             _ = RunSelfTestAsync(window);
             return;
         }
+
+        // Start opening open-with media before completing startup, so the homepage is never shown first.
+        System.Threading.Tasks.Task? opening = null;
         try
         {
             var targets = ExtractActivationTargets(AppInstance.GetCurrent().GetActivatedEventArgs(), cmdArgs);
             if (targets.Count > 0)
-                await window.ViewModel.OpenAsync(targets.Distinct(StringComparer.OrdinalIgnoreCase));
+                opening = window.ViewModel.OpenAsync(targets.Distinct(StringComparer.OrdinalIgnoreCase));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            window.ViewModel.Error = $"Unable to open the requested media: {ex.Message}";
+        }
+
+        window.CompleteStartup();
+        if (opening == null) return;
+        try
+        {
+            await opening;
         }
         catch (Exception ex)
         {
@@ -111,23 +126,16 @@ public sealed partial class App : Application
         }
     }
 
-    private void OnMainInstanceActivated(object? sender, AppActivationArguments e)
+    private static List<string> GetRisexActivationPaths(AppActivationArguments activation)
     {
-        if (window == null) return;
-        window.DispatcherQueue.TryEnqueue(async () =>
+        var paths = new List<string>();
+        if (activation.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
         {
-            window.Activate();
-            try
-            {
-                var targets = ExtractActivationTargets(e, Array.Empty<string>());
-                if (targets.Count > 0)
-                    await window.ViewModel.OpenAsync(targets.Distinct(StringComparer.OrdinalIgnoreCase));
-            }
-            catch (Exception ex)
-            {
-                window.ViewModel.Error = $"Unable to open the requested media: {ex.Message}";
-            }
-        });
+            foreach (var file in files.Files.OfType<StorageFile>())
+                if (string.Equals(Path.GetExtension(file.Path), ".risex", StringComparison.OrdinalIgnoreCase))
+                    paths.Add(file.Path);
+        }
+        return paths;
     }
 
     private static List<string> ExtractActivationTargets(AppActivationArguments activation, string[] cmdArgs)
@@ -236,26 +244,29 @@ public sealed partial class App : Application
         var target = cmdArgs[1];
         if (!File.Exists(target)) return false;
 
+        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
+        if (amm == null) return false;
+
         if (string.Equals(mode, "--amm-properties", StringComparison.OrdinalIgnoreCase))
         {
             var art = EmbeddedArtwork.Read(target);
             var isVideo = art.IsVideo ?? false;
             var info = new FileInfo(target);
-            var input = new MediaTagInput(
+            var input = new Rise.Amm.MediaTagInput(
                 target,
                 Path.GetFileNameWithoutExtension(target),
                 "", "", info.Length, isVideo, false,
-                art.Data, $"{info.Length:N0} bytes", "", Array.Empty<MediaTrackSummary>());
-            var data = MediaTagService.Read(input);
-            standaloneAmmWindow = new PropertiesWindow(
+                art.Data, $"{info.Length:N0} bytes", "", Array.Empty<Rise.Amm.MediaTrackSummary>());
+            var data = amm.Read(input);
+            amm.ShowProperties(
                 data,
                 handle => new WindowsMediaPropertyStorage(handle),
                 async update =>
                 {
-                    try { await MediaTagService.SaveAsync(update); return (true, null); }
+                    try { await amm.SaveAsync(update); return (true, null); }
                     catch (Exception ex) { return (false, ex.Message); }
-                });
-            standaloneAmmWindow.Activate();
+                },
+                Rise.App.Player.Extensions.LyricsExtensionHost.Provider);
             return true;
         }
 
@@ -263,12 +274,11 @@ public sealed partial class App : Application
         {
             var art = EmbeddedArtwork.Read(target);
             var isVideo = art.IsVideo ?? false;
-            standaloneAmmWindow = new ConvertWindow(
+            amm.ShowConvert(
                 target,
                 isVideo,
                 handle => new WindowsMediaPropertyStorage(handle),
                 new MpvMediaConverter());
-            standaloneAmmWindow.Activate();
             return true;
         }
 

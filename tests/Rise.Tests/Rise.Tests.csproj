@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <RootNamespace>Rise.Tests</RootNamespace>
+    <AssemblyName>Rise.Tests</AssemblyName>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\apps\risems-app-core\risems-app-core.csproj" />
+  </ItemGroup>
+
+  <Target Name="RunTestsAfterBuild" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(RunTestsOnBuild)' != 'false'">
+    <Exec Command="dotnet test &quot;$(MSBuildProjectFullPath)&quot; --no-build -c $(Configuration) -p:Platform=$(Platform) -p:RunTestsOnBuild=false" />
+  </Target>
+</Project>

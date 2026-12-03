@@ -13,9 +13,13 @@ internal static class ShellContextMenuRegistrar
     [DllImport("shell32.dll")]
     private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
 
+    internal static string PropertiesIconPath => Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), "Assets", "properties.ico");
+
+    internal static string ConvertIconPath => Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), "Assets", "convert.ico");
+
     internal static bool IsAmmInstalled() =>
         PlayerSettings.IsComponentEnabled("Amm") &&
-        File.Exists(Path.Combine(AppContext.BaseDirectory, "risems-ex-amm.dll"));
+        File.Exists(Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), Player.Extensions.ExtensionStore.ManifestName));
 
     internal static void Register()
     {
@@ -36,17 +40,17 @@ internal static class ShellContextMenuRegistrar
 
                 using var parent = Registry.CurrentUser.CreateSubKey($@"{shellPath}\{MenuKeyName}");
                 if (parent == null) continue;
-                parent.SetValue("MUIVerb", "Rise Media Suite");
-                parent.SetValue("Icon", $"\"{exe}\",0");
+                parent.SetValue("MUIVerb", "Advanced Media Manager");
+                parent.SetValue("Icon", $"\"{PropertiesIconPath}\",0");
                 parent.SetValue("SubCommands", "");
 
                 if (showProps)
-                    RegisterSubVerb(parent, "01_AmmProperties", "AMM Properties", $"\"{exe}\" --amm-properties \"%1\"", exe!);
+                    RegisterSubVerb(parent, "01_AmmProperties", "Properties", $"\"{exe}\" --amm-properties \"%1\"", PropertiesIconPath);
                 else
                     parent.DeleteSubKeyTree(@"shell\01_AmmProperties", throwOnMissingSubKey: false);
 
                 if (showConv)
-                    RegisterSubVerb(parent, "02_AmmConvert", "AMM Convert", $"\"{exe}\" --amm-convert \"%1\"", exe!);
+                    RegisterSubVerb(parent, "02_AmmConvert", "Convert...", $"\"{exe}\" --amm-convert \"%1\"", ConvertIconPath);
                 else
                     parent.DeleteSubKeyTree(@"shell\02_AmmConvert", throwOnMissingSubKey: false);
             }
@@ -56,7 +60,7 @@ internal static class ShellContextMenuRegistrar
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Unable to register Rise Media Suite context menu: {ex.Message}");
+            Debug.WriteLine($"Unable to register Advanced Media Manager context menu: {ex.Message}");
         }
     }
 

@@ -29,6 +29,15 @@ public enum PlayerLayoutMode
     WindowsMediaPlayer
 }
 
+public enum TransportCommand
+{
+    Play,
+    Pause,
+    Stop,
+    Next,
+    Previous
+}
+
 public enum AudioVisualisation
 {
     AlbumArt,
@@ -49,25 +58,40 @@ public enum PlaybackTrackType { Audio, Subtitle, Video }
 
 public sealed partial class QueueItem : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
-    public QueueItem(int index, string path, string title, bool isCurrent)
+    public QueueItem(int index, string path, string title, string artist, string album, byte[]? artwork, bool isCurrent)
     {
         Index = index;
         Path = path;
         Title = title;
+        Artist = artist;
+        Album = album;
+        Artwork = artwork;
         _isCurrent = isCurrent;
     }
 
     public int Index { get; }
     public string Path { get; }
     public string Title { get; }
+    public string Artist { get; }
+    public string Album { get; }
+    public byte[]? Artwork { get; }
+    public string ArtistAlbum => string.IsNullOrWhiteSpace(Album) ? Artist : string.IsNullOrWhiteSpace(Artist) ? Album : $"{Artist} \u00B7 {Album}";
+    public bool HasArtwork => Artwork is { Length: > 0 };
+    public bool HasArtistAlbum => !string.IsNullOrEmpty(ArtistAlbum);
 
     private bool _isCurrent;
 
     public bool IsCurrent
     {
         get => _isCurrent;
-        set => SetProperty(ref _isCurrent, value);
+        set
+        {
+            if (SetProperty(ref _isCurrent, value))
+                OnPropertyChanged(nameof(HasArtworkNotCurrent));
+        }
     }
+
+    public bool HasArtworkNotCurrent => HasArtwork && !IsCurrent;
 }
 
 public sealed record PlaybackTrack(PlaybackTrackType Type, int Id, string Title, string Language, string Codec, bool IsSelected,

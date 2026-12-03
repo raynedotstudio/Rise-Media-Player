@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Rise.Amm;
+using Rise.Lyrics;
+using Rise.App.Player.Extensions;
+using Rise.App.Player.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -22,6 +24,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly IUiDispatcher dispatcher;
     private readonly List<string> files = new();
     public ObservableCollection<QueueItem> QueueItems { get; } = new();
+    public ObservableCollection<QueueItem> QueueAlbumItems { get; } = new();
     public ObservableCollection<LyricLine> LyricsLines { get; } = new();
 
     // Display-only rows: a leading "..." when the first lyric starts after 0, and a credits block after the last lyric. Never saved or embedded.
@@ -61,6 +64,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public event EventHandler? VisualisationChanged;
     public event EventHandler? PlaybackEnded;
 
+    public void ApplyCrossfadeSettings()
+    {
+        if (playback is MpvPlaybackService mpvService)
+            mpvService.CrossfadeSeconds = PlayerSettings.LoadCrossfadeEnabled() ? PlayerSettings.LoadCrossfadeSeconds() : 0;
+    }
+
     public PlayerViewModel(IPlaybackService playback, IFilePicker picker, IFolderPicker folderPicker, IUiDispatcher dispatcher)
     {
         this.playback = playback;
@@ -69,6 +78,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         this.dispatcher = dispatcher;
         playback.Failed += OnPlaybackFailed;
         if (playback is IPlaybackCompletionSource completion) completion.Completed += OnPlaybackCompleted;
+        if (playback is MpvPlaybackService mpvOverlap) mpvOverlap.TrackAdvanced += OnOverlapTrackAdvanced;
         var (savedVis, savedVisMode, savedLayout) = PlayerSettings.Load();
         restoringSettings = true;
         try
@@ -80,6 +90,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         finally { restoringSettings = false; }
         ClassicVisualiser.TransparentBackground = !VisualiserMode;
         ClassicVisualiser.UseAlbumArtColors = PlayerSettings.LoadUseAlbumArtVisualiserColors();
+        ApplyCrossfadeSettings();
         _ = RefreshEqualiserStatusAsync();
         RefreshDiscAvailability();
     }
@@ -189,8 +200,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public partial MediaProperties? Properties { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayPauseGlyph))]
-    public partial string PlayPauseText { get; set; } = "Play";
-    [ObservableProperty] public partial bool IsPlaying { get; set; }
+    public partial string PlayPauseText { get; set; } = Strings.Get("Vm_Play.Text");
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayPauseGlyph))]
+    public partial bool IsPlaying { get; set; }
     [ObservableProperty] public partial bool CanSeek { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanMute))]
@@ -229,7 +242,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string AdvancedProperty { get; set; } = "";
     [ObservableProperty] public partial string AdvancedValue { get; set; } = "";
     [ObservableProperty] public partial PlaybackRequirement AvailableFeatures { get; set; }
-    public string FullScreenText => IsFullScreen ? "Exit fullscreen (Esc or F11)" : "Fullscreen (F11)";
+    public string FullScreenText => IsFullScreen ? Strings.Get("Vm_Exit_Fullscreen.Text") : Strings.Get("Vm_Fullscreen.Text");
     public string FullScreenGlyph => IsFullScreen ? "\uE73F" : "\uE740";
     [ObservableProperty] public partial string AdvancedOutput { get; set; } = "";
     [ObservableProperty]
@@ -238,7 +251,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(VideoFitGlyph))]
     public partial VideoFitMode FitMode { get; set; }
     public bool IsZoomedToFill => FitMode == VideoFitMode.Fill;
-    public string VideoFitText => IsZoomedToFill ? "Original fit" : "Zoom to fill";
+    public string VideoFitText => IsZoomedToFill ? Strings.Get("Vm_Original_Fit.Text") : Strings.Get("Vm_Zoom_To_Fill.Text");
     public string VideoFitGlyph => IsZoomedToFill ? "\uE73F" : "\uE799";
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MuteGlyph))]
@@ -278,7 +291,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         <= 66 => "\uE994",
         _ => "\uE995"
     };
-    public string MuteText => IsMuted ? "Unmute" : "Mute";
+    public string MuteText => IsMuted ? Strings.Get("Vm_Unmute.Text") : Strings.Get("Vm_Mute.Text");
     public bool CanUseAdvanced => CanControl && playback is IAdvancedPlaybackService
         && Properties != null && !MediaSource.IsMidi(Properties.Path);
     public bool CanMute => CanUseAdvanced && CanSetVolume;
@@ -291,9 +304,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public string RepeatGlyph => RepeatMode == RepeatMode.One ? "\uE8ED" : "\uE8EE";
     public string RepeatText => RepeatMode switch
     {
-        RepeatMode.All => "Repeat all",
-        RepeatMode.One => "Repeat one",
-        _ => "Repeat off"
+        RepeatMode.All => Strings.Get("Vm_Repeat_All.Text"),
+        RepeatMode.One => Strings.Get("Vm_Repeat_One.Text"),
+        _ => Strings.Get("Vm_Repeat_Off.Text")
     };
     public bool CanSelectAudioTracks => CanUseAdvanced && !IsVisualising && AudioTracks.Count > 0;
     public bool CanSelectSubtitleTracks => CanUseAdvanced && SubtitleTracks.Count > 0;
@@ -314,11 +327,67 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public string WmpLayoutVisibility => LayoutMode == PlayerLayoutMode.WindowsMediaPlayer ? "Visible" : "Collapsed";
     public string WmpSubtitle => Properties == null ? "" : string.Join(" • ", new[] { Properties.Artist, Properties.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
+    public void RefreshVisualiserPalette()
+    {
+        ClassicVisualiser.UseAlbumArtColors = PlayerSettings.LoadUseAlbumArtVisualiserColors();
+        _ = UpdateVisualiserAccentAsync(Properties?.AlbumArt);
+    }
+
+    // Extracts the album-art palette, sorted by how common each colour is (most common first).
+    public static async Task<(byte R, byte G, byte B)[]?> ExtractAlbumArtPaletteAsync(byte[]? albumArt)
+    {
+        if (albumArt == null || albumArt.Length == 0) return null;
+        try
+        {
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            using (var writer = new Windows.Storage.Streams.DataWriter(stream.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(albumArt);
+                await writer.StoreAsync();
+            }
+            stream.Seek(0);
+            var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
+            var transform = new Windows.Graphics.Imaging.BitmapTransform { ScaledWidth = 16, ScaledHeight = 16 };
+            var pixelProvider = await decoder.GetPixelDataAsync(
+                Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+                Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                transform,
+                Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
+                Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
+            var bytes = pixelProvider.DetachPixelData();
+            var samples = new List<(double R, double G, double B)>();
+            for (int i = 0; i + 3 < bytes.Length; i += 4)
+            {
+                byte b = bytes[i], g = bytes[i + 1], r = bytes[i + 2];
+                int max = Math.Max(r, Math.Max(g, b));
+                int min = Math.Min(r, Math.Min(g, b));
+                if (max > 35 && max - min > 20)
+                    samples.Add((r, g, b));
+            }
+            if (samples.Count == 0)
+            {
+                for (int i = 0; i + 3 < bytes.Length; i += 4)
+                    samples.Add((bytes[i + 2], bytes[i + 1], bytes[i]));
+            }
+            return ExtractPalette(samples, ClassicVisualiser.PaletteSize);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static async Task UpdateVisualiserAccentAsync(byte[]? albumArt)
     {
+        var source = PlayerSettings.LoadVisualiserColourSource();
+        if (source != "AlbumArt")
+        {
+            ClassicVisualiser.AlbumArtPalette = ClassicVisualiser.BuildPalette(source, PlayerSettings.LoadCustomVisualiserColours());
+            return;
+        }
         if (albumArt == null || albumArt.Length == 0)
         {
-            ClassicVisualiser.AlbumArtAccentColor = null;
+            ClassicVisualiser.AlbumArtPalette = null;
             return;
         }
         try
@@ -339,32 +408,80 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                 Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
                 Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
             var bytes = pixelProvider.DetachPixelData();
-            long rSum = 0, gSum = 0, bSum = 0, count = 0;
+            var samples = new List<(double R, double G, double B)>();
             for (int i = 0; i + 3 < bytes.Length; i += 4)
             {
                 byte b = bytes[i], g = bytes[i + 1], r = bytes[i + 2];
                 int max = Math.Max(r, Math.Max(g, b));
                 int min = Math.Min(r, Math.Min(g, b));
                 if (max > 35 && max - min > 20)
-                {
-                    rSum += r; gSum += g; bSum += b; count++;
-                }
+                    samples.Add((r, g, b));
             }
-            if (count == 0)
+            if (samples.Count == 0)
             {
                 for (int i = 0; i + 3 < bytes.Length; i += 4)
-                {
-                    bSum += bytes[i]; gSum += bytes[i + 1]; rSum += bytes[i + 2]; count++;
-                }
+                    samples.Add((bytes[i + 2], bytes[i + 1], bytes[i]));
             }
-            ClassicVisualiser.AlbumArtAccentColor = count > 0
-                ? ((byte)(rSum / count), (byte)(gSum / count), (byte)(bSum / count))
-                : null;
+            ClassicVisualiser.AlbumArtPalette = ExtractPalette(samples, ClassicVisualiser.PaletteSize);
         }
         catch
         {
-            ClassicVisualiser.AlbumArtAccentColor = null;
+            ClassicVisualiser.AlbumArtPalette = null;
         }
+    }
+
+    // Simple k-means over RGB samples; returns cluster centres ordered by cluster size.
+    private static (byte R, byte G, byte B)[]? ExtractPalette(List<(double R, double G, double B)> samples, int k)
+    {
+        if (samples.Count == 0) return null;
+        k = Math.Min(k, samples.Count);
+
+        var centres = new (double R, double G, double B)[k];
+        for (int c = 0; c < k; c++)
+            centres[c] = samples[(int)((long)c * samples.Count / k)];
+
+        var assignment = new int[samples.Count];
+        var counts = new int[k];
+        for (int iter = 0; iter < 8; iter++)
+        {
+            for (int s = 0; s < samples.Count; s++)
+            {
+                var p = samples[s];
+                int best = 0;
+                double bestDist = double.MaxValue;
+                for (int c = 0; c < k; c++)
+                {
+                    var dr = p.R - centres[c].R;
+                    var dg = p.G - centres[c].G;
+                    var db = p.B - centres[c].B;
+                    var d = dr * dr + dg * dg + db * db;
+                    if (d < bestDist) { bestDist = d; best = c; }
+                }
+                assignment[s] = best;
+            }
+
+            var sums = new (double R, double G, double B)[k];
+            Array.Clear(counts);
+            for (int s = 0; s < samples.Count; s++)
+            {
+                var a = assignment[s];
+                sums[a].R += samples[s].R;
+                sums[a].G += samples[s].G;
+                sums[a].B += samples[s].B;
+                counts[a]++;
+            }
+            for (int c = 0; c < k; c++)
+            {
+                if (counts[c] == 0) continue;
+                centres[c] = (sums[c].R / counts[c], sums[c].G / counts[c], sums[c].B / counts[c]);
+            }
+        }
+
+        return Enumerable.Range(0, k)
+            .Where(c => counts[c] > 0)
+            .OrderByDescending(c => counts[c])
+            .Select(c => ((byte)centres[c].R, (byte)centres[c].G, (byte)centres[c].B))
+            .ToArray();
     }
 
     [RelayCommand]
@@ -379,6 +496,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(NoLyricsVisibility))]
     public partial LyricLine? ActiveLyricLine { get; set; }
     public bool HasLyrics => LyricsLines.Count > 0;
+    public bool IsLoadingLyrics { get; private set; }
     public string NoLyricsVisibility => LyricsLines.Count == 0 ? "Visible" : "Collapsed";
 
     [RelayCommand]
@@ -436,7 +554,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (!CanRunAdvancedAction(action))
         {
-            Error = "This action is unavailable for the current tracks or stream.";
+            Error = Strings.Get("Vm_Action_Unavailable.Text");
             return;
         }
         RunAdvancedCommand(action.Command);
@@ -454,7 +572,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (!CanSetVideoFit) return;
         if (Enum.TryParse<VideoFitMode>(option, out var selected) && Enum.IsDefined(selected)) FitMode = selected;
-        else Error = $"Unknown video fit: {option}";
+        else Error = Strings.Format("Vm_Unknown_Video_Fit.Text", option);
     }
 
     [RelayCommand]
@@ -567,6 +685,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (!CanShuffle) return;
         IsShuffling = !IsShuffling;
         if (IsShuffling) RebuildShuffleOrder(index);
+        QueueShuffleChanging?.Invoke(this, EventArgs.Empty);
+        RebuildQueueItems();
         NotifyNavigation();
     }
 
@@ -585,7 +705,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (option != "no" && (!int.TryParse(option, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
             || !tracks.Any(track => track.Id == id)))
         {
-            Error = "The selected track is no longer available.";
+            Error = Strings.Get("Vm_Track_No_Longer_Available.Text");
             return;
         }
         UseAdvanced(service =>
@@ -604,7 +724,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public void RunAdvancedCommand(string command) => UseAdvanced(service =>
     {
         service.ExecuteCommand(command);
-        AdvancedOutput = "Command sent to mpv. Playback errors are shown above the controls.";
+        AdvancedOutput = Strings.Get("Vm_Command_Sent.Text");
         Refresh();
     });
 
@@ -621,14 +741,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         service.WriteProperty("ab-loop-a", "no");
         service.WriteProperty("ab-loop-b", "no");
-        AdvancedOutput = "A / B loop cleared.";
+        AdvancedOutput = Strings.Get("Vm_AB_Loop_Cleared.Text");
     });
 
     private void UseAdvanced(Action<IAdvancedPlaybackService> action)
     {
         if (!CanUseAdvanced)
         {
-            Error = "Open non-MIDI media before using mpv controls.";
+            Error = Strings.Get("Vm_Open_Non_Midi.Text");
             return;
         }
         Error = "";
@@ -639,7 +759,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public string VideoVisibility => HasMedia && (Properties?.IsVideo == true || UsesVisualisation) ? "Visible" : "Collapsed";
     public string ArtworkVisibility => HasMedia && Properties?.IsVideo != true && (!UsesVisualisation || !VisualiserMode) ? "Visible" : "Collapsed";
     public string VisualiserBackdropVisibility => HasMedia && Properties?.IsVideo != true && UsesVisualisation && !VisualiserMode ? "Visible" : "Collapsed";
-    public string PlayPauseGlyph => PlayPauseText == "Pause" ? "\uE62E" : "\uF5B0";
+    public string PlayPauseGlyph => IsPlaying ? "\uE62E" : "\uF5B0";
     public bool CanControl => HasMedia && !IsBusy;
     public bool HasMultipleFiles => HasMedia && files.Count > 1;
     public bool CanShuffle => CanControl && files.Count > 1;
@@ -712,7 +832,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (Enum.TryParse<AudioVisualisation>(option, out var selected) && Enum.IsDefined(selected))
             return SelectVisualisationAsync(selected);
-        Error = $"Unknown audio display: {option}";
+        Error = Strings.Format("Vm_Unknown_Audio_Display.Text", option);
         return Task.CompletedTask;
     }
 
@@ -798,7 +918,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (DiscHelper.GetOpticalDrives().Count > 0)
             WaitForDiscRequested?.Invoke(this, dvd);
         else
-            Error = "No optical disc drive was found on this PC.";
+            Error = Strings.Get("Vm_No_Optical_Drive.Text");
         return Task.CompletedTask;
     }
 
@@ -834,7 +954,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            Error = $"Unable to open the folder: {ex.Message}";
+            Error = Strings.Format("Vm_Unable_Open_Folder.Text", ex.Message);
         }
         finally { isPickingFolder = false; }
     }
@@ -844,19 +964,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (disposed) return;
         if (IsBusy)
         {
-            Error = "Another file is still opening. Please try again.";
+            Error = Strings.Get("Vm_Another_File_Opening.Text");
             return;
         }
         var selected = paths.ToArray();
         if (selected.Length == 0)
         {
-            Error = "No media files were supplied.";
+            Error = Strings.Get("Vm_No_Media_Supplied.Text");
             return;
         }
         var unsupported = selected.FirstOrDefault(path => !MediaSource.IsSupported(path));
         if (unsupported != null)
         {
-            Error = "Unsupported media source. Choose a supported file or enter a valid media URL.";
+            Error = Strings.Get("Vm_Unsupported_Source.Text");
             return;
         }
         try
@@ -923,6 +1043,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                 : await playback.OpenAsync(files[index]);
             if (disposed) return;
             HasMedia = true;
+            RecentlyPlayedStore.Record(Properties);
+            RefreshRecentlyPlayed();
             if (!string.IsNullOrEmpty(Properties.ArtworkError)) Error = Properties.ArtworkError;
             CanSetVolume = playback.CanSetVolume;
             if (CanSetVolume) playback.Volume = Volume;
@@ -952,6 +1074,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             IsBusy = false;
             SyncCurrentQueueItem();
             NotifyNavigation();
+            UpdateNextPath();
             Refresh();
         }
     }
@@ -1018,7 +1141,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleProperties()
     {
-        if (HasMedia && Properties != null)
+        if (AmmExtensionLoaded && HasMedia && Properties != null)
             PropertiesRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1035,6 +1158,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public IReadOnlyList<string> QueuePaths => files;
     public int QueueIndex => index;
     public event EventHandler? QueueChanged;
+    public event EventHandler? QueueShuffleChanging;
 
     public async Task SetQueuePathsAsync(IReadOnlyList<string> paths, int startIndex)
     {
@@ -1089,43 +1213,47 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         return RemoveQueueItemAsync(QueueItems[targetIndex]);
     }
 
-    public MediaTagData? CreatePropertiesDataForPath(string path)
+    public Rise.Amm.MediaTagData? CreatePropertiesDataForPath(string path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return null;
+        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
+        if (amm == null || string.IsNullOrWhiteSpace(path)) return null;
         if (Properties != null && string.Equals(Properties.Path, path, StringComparison.OrdinalIgnoreCase))
             return CreatePropertiesData();
         if (!File.Exists(path)) return null;
         var fi = new FileInfo(path);
         var artwork = EmbeddedArtwork.Read(path);
         var isVideo = artwork.IsVideo ?? false;
-        var input = new MediaTagInput(path, Path.GetFileNameWithoutExtension(path), "", "", fi.Length, isVideo, false, artwork.Data, "", "", Array.Empty<MediaTrackSummary>());
-        return MediaTagService.Read(input);
+        var input = new Rise.Amm.MediaTagInput(path, Path.GetFileNameWithoutExtension(path), "", "", fi.Length, isVideo, false, artwork.Data, "", "", Array.Empty<Rise.Amm.MediaTrackSummary>());
+        return amm.Read(input);
     }
 
-    public MediaTagData? CreatePropertiesData()
+    public Rise.Amm.MediaTagData? CreatePropertiesData()
     {
-        if (Properties == null) return null;
+        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
+        if (amm == null || Properties == null) return null;
         var tracks = AudioTracks.Concat(SubtitleTracks).Concat(VideoTracks)
-            .Select(t => new MediaTrackSummary(t.Type.ToString(), t.Label, t.Width, t.Height))
+            .Select(t => new Rise.Amm.MediaTrackSummary(t.Type.ToString(), t.Label, t.Width, t.Height))
             .ToArray();
         var lyricsText = LyricsLines.Count > 0
             ? string.Join(Environment.NewLine, LyricsLines.Select(l => l.Text))
             : "";
-        var input = new MediaTagInput(
+        var input = new Rise.Amm.MediaTagInput(
             Properties.Path, Properties.Title, Properties.Artist, Properties.Album,
             Properties.Size, Properties.IsVideo, Properties.IsStream,
             Properties.AlbumArt, Properties.SizeText, lyricsText, tracks);
-        return MediaTagService.Read(input);
+        return amm.Read(input);
     }
 
-    public async Task<(bool Success, string? Error)> SaveMediaTagsAsync(MediaTagUpdate update)
+    public async Task<(bool Success, string? Error)> SaveMediaTagsAsync(Rise.Amm.MediaTagUpdate update)
     {
+        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
+        if (amm == null) return (false, Strings.Get("Vm_Amm_Not_Installed.Text"));
         var isCurrent = Properties != null && string.Equals(Properties.Path, update.Path, StringComparison.OrdinalIgnoreCase);
         if (!isCurrent)
         {
             try
             {
-                await MediaTagService.SaveAsync(update);
+                await amm.SaveAsync(update);
                 return (true, null);
             }
             catch (Exception ex) { return (false, ex.Message); }
@@ -1135,7 +1263,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         try
         {
             await playback.StopAsync();
-            await MediaTagService.SaveAsync(update);
+            await amm.SaveAsync(update);
             return (true, null);
         }
         catch (Exception ex)
@@ -1157,8 +1285,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                 }
                 Properties = reloaded;
                 IsPlaying = state.IsPlaying;
-                PlayPauseText = state.IsPlaying ? "Pause" : "Play";
-            }
+                    PlayPauseText = state.IsPlaying ? Strings.Get("Vm_Pause.Text") : Strings.Get("Vm_Play.Text");
+                }
             catch (Exception ex) { Report(ex); }
         }
     }
@@ -1173,7 +1301,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleLyrics()
     {
-        if (!IsMusic) return;
+        if (!CanShowLyrics) return;
         ShowLyrics = !ShowLyrics;
         if (ShowLyrics) ShowQueue = false;
     }
@@ -1188,8 +1316,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         foreach (var line in lines) LyricsLines.Add(line);
         RebuildDisplayLyrics();
         ActiveLyricLine = null;
-        OnPropertyChanged(nameof(HasLyrics));
-        OnPropertyChanged(nameof(NoLyricsVisibility));
+        NotifyLyricsGates();
         LyricsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1203,26 +1330,29 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         LyricsSubmitterKeyId = "";
         LyricsVideoId = "";
         ActiveLyricLine = null;
-        OnPropertyChanged(nameof(HasLyrics));
-        OnPropertyChanged(nameof(NoLyricsVisibility));
+        SetLoadingLyrics(true);
+        NotifyLyricsGates();
         LyricsChanged?.Invoke(this, EventArgs.Empty);
 
-        var lines = await Task.Run(() => LrcParser.LoadForMedia(path));
+        var lines = await Task.Run(() => LyricFileLoader.LoadForMedia(path));
         if (disposed || token != lyricsVersion) return;
 
-        if (lines.Count == 0 && Properties?.Path == path && PlayerSettings.LoadLyricsInternetFallback())
+        var current = Properties;
+        var provider = LyricsExtensionHost.Provider;
+        if (provider != null && lines.Count == 0 && current?.Path == path && PlayerSettings.LoadLyricsInternetFallback())
         {
+            var duration = await Task.Run(() => LyricFileLoader.GetDurationSeconds(path));
             if (PlayerSettings.LoadLyricsUnison())
             {
-                var plain = await OnlineLyrics.TryFetchPlainAsync(path, Properties.Title, Properties.Artist, Properties.Album);
+                var plain = await provider.FetchPlainAsync(current.Title, current.Artist, current.Album, duration);
                 if (disposed || token != lyricsVersion) return;
                 var referenceLines = plain?.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
-                var unison = await UnisonLyrics.TryFetchAsync(Properties.Title, Properties.Artist, Properties.Album, referenceLines);
+                var unison = await provider.FetchUnisonAsync(current.Title, current.Artist, current.Album, referenceLines);
                 if (disposed || token != lyricsVersion) return;
                 if (unison != null)
                 {
                     lines = unison.Lines;
-                    LyricsSource = "Lyrics from Unison";
+                    LyricsSource = Strings.Get("Vm_Lyrics_Unison.Text");
                     LyricsSubmitter = unison.Submitter;
                     LyricsSubmitterKeyId = unison.SubmitterKeyId;
                     LyricsVideoId = unison.VideoId;
@@ -1231,17 +1361,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
             if (lines.Count == 0 && PlayerSettings.LoadLyricsLrclib())
             {
-                var online = await OnlineLyrics.TryFetchAsync(path, Properties.Title, Properties.Artist, Properties.Album);
+                var online = await provider.FetchLrclibAsync(current.Title, current.Artist, current.Album, duration);
                 if (disposed || token != lyricsVersion) return;
                 if (online != null)
                 {
                     lines = online.Lines;
-                    LyricsSource = "Lyrics from LRCLIB";
+                    LyricsSource = Strings.Get("Vm_Lyrics_Lrclib.Text");
                     LyricsSubmitter = "";
                     if (PlayerSettings.LoadLyricsEmbed())
                     {
                         var syncedText = online.SyncedText;
-                        _ = Task.Run(() => OnlineLyrics.TryEmbed(path, syncedText));
+                        _ = Task.Run(() => LyricFileLoader.TryEmbed(path, syncedText));
                     }
                 }
             }
@@ -1249,9 +1379,27 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
         foreach (var line in lines) LyricsLines.Add(line);
         RebuildDisplayLyrics();
+        SetLoadingLyrics(false);
+        NotifyLyricsGates();
+        if (!HasLyrics && ShowLyrics) ShowLyrics = false;
+        LyricsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SetLoadingLyrics(bool loading)
+    {
+        if (IsLoadingLyrics == loading) return;
+        IsLoadingLyrics = loading;
+        OnPropertyChanged(nameof(IsLoadingLyrics));
+        OnPropertyChanged(nameof(CanShowLyrics));
+        OnPropertyChanged(nameof(LyricsButtonEnabled));
+    }
+
+    private void NotifyLyricsGates()
+    {
         OnPropertyChanged(nameof(HasLyrics));
         OnPropertyChanged(nameof(NoLyricsVisibility));
-        LyricsChanged?.Invoke(this, EventArgs.Empty);
+        OnPropertyChanged(nameof(CanShowLyrics));
+        OnPropertyChanged(nameof(LyricsButtonEnabled));
     }
 
     public long CurrentPositionMs => HasMedia && !IsBusy && !disposed ? playback.GetState().Position : 0;
@@ -1292,7 +1440,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         {
             using var tagFile = TagLib.File.Create(Properties.Path);
             var writers = tagFile.Tag.Composers?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray() ?? Array.Empty<string>();
-            if (writers.Length > 0) parts.Add("Written by " + string.Join(", ", writers));
+            if (writers.Length > 0) parts.Add(Strings.Format("Vm_Written_By.Text", string.Join(", ", writers)));
         }
         catch { }
         return string.Join(Environment.NewLine, parts);
@@ -1377,7 +1525,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             if (IsShuffling && files.Count > 1) RebuildShuffleOrder(index);
             RebuildQueueItems();
             NotifyNavigation();
-            StatusMessage = $"Added {valid.Length} item(s) to queue.";
+            StatusMessage = Strings.Format("Vm_Added_To_Queue.Text", valid.Length);
         }
         catch (Exception ex) { Report(ex); }
     }
@@ -1432,9 +1580,74 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                     }
                 });
             }
-            StatusMessage = $"Loaded {imported.Count} mpv plugin(s).";
+            StatusMessage = Strings.Format("Vm_Loaded_Plugins.Text", imported.Count);
         }
         catch (Exception ex) { Report(ex); }
+    }
+
+    public bool LyricsExtensionLoaded => LyricsExtensionHost.Provider != null;
+    public bool AmmExtensionLoaded => AmmExtensionHost.Provider != null;
+    public bool CanShowLyrics => LyricsExtensionLoaded && IsMusic && (HasLyrics || IsLoadingLyrics);
+    public bool LyricsButtonEnabled => LyricsExtensionLoaded && IsMusic && (HasLyrics || IsLoadingLyrics);
+    public string LyricsVisibility => LyricsExtensionLoaded ? "Visible" : "Collapsed";
+
+    public async Task<bool> InstallExtensionAsync(IntPtr owner)
+    {
+        try
+        {
+            var manifest = await ExtensionStore.PickAndInstallAsync(owner);
+            if (manifest == null) return false;
+            RaiseExtensionState();
+            RefreshShellMenu();
+            StatusMessage = Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version);
+            return true;
+        }
+        catch (Exception ex) { Report(ex); return false; }
+    }
+
+    public bool RemoveExtension(string id, string displayName)
+    {
+        try
+        {
+            var result = ExtensionStore.Uninstall(id);
+            if (result == ExtensionStore.RemoveResult.NotFound) return false;
+            if (id == ExtensionStore.LyricsExtensionId)
+            {
+                LyricsExtensionHost.Provider = null;
+                LyricsExtensionHost.View = null;
+            }
+            if (id == ExtensionStore.AmmExtensionId)
+            {
+                AmmExtensionHost.Provider = null;
+            }
+            RaiseExtensionState();
+            RefreshShellMenu();
+            StatusMessage = result == ExtensionStore.RemoveResult.PendingRestart
+                ? Strings.Format("Vm_Removed_Pending_Restart.Text", displayName)
+                : Strings.Format("Vm_Removed.Text", displayName);
+            return true;
+        }
+        catch (Exception ex) { Report(ex); return false; }
+    }
+
+    // Extension providers are swapped at runtime, so every value derived from them must notify its bindings.
+    private void RaiseExtensionState()
+    {
+        OnPropertyChanged(nameof(LyricsExtensionLoaded));
+        OnPropertyChanged(nameof(AmmExtensionLoaded));
+        OnPropertyChanged(nameof(LyricsVisibility));
+        OnPropertyChanged(nameof(CanShowLyrics));
+        OnPropertyChanged(nameof(LyricsButtonEnabled));
+        LyricsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static void RefreshShellMenu()
+    {
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            try { ShellContextMenuRegistrar.Register(); }
+            catch { }
+        });
     }
 
     [RelayCommand]
@@ -1450,7 +1663,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             {
                 service.ExecuteCommand($"sub-add \"{escaped}\" select");
                 Refresh();
-                StatusMessage = $"Loaded subtitle: {Path.GetFileName(selected[0])}";
+                StatusMessage = Strings.Format("Vm_Loaded_Subtitle.Text", Path.GetFileName(selected[0]));
             });
         }
         catch (Exception ex) { Report(ex); }
@@ -1483,6 +1696,61 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     private void OnPlaybackCompleted(object? sender, EventArgs args) => dispatcher.Enqueue(AdvanceQueue);
+
+    private void OnOverlapTrackAdvanced(object? sender, string path) => dispatcher.Enqueue(() =>
+    {
+        if (disposed || files.Count == 0) return;
+        var next = FindNextIndex();
+        if (next < 0 || files[next] != path) return;
+        if (IsShuffling && files.Count > 1)
+        {
+            shufflePosition++;
+            index = shuffleOrder[shufflePosition];
+        }
+        else
+        {
+            index = next;
+        }
+        LastNavigationDirection = 1;
+        SyncCurrentQueueItem();
+        NotifyNavigation();
+        UpdateNextPath();
+        HasMedia = true;
+        CanSetVolume = playback.CanSetVolume;
+        if (playback is MpvPlaybackService mpvProps) _ = LoadCurrentPropertiesAsync(mpvProps, path);
+    });
+
+    // Reads artwork and tags off the UI thread so a track change does not stall the controls.
+    private async Task LoadCurrentPropertiesAsync(MpvPlaybackService mpvProps, string path)
+    {
+        var props = await Task.Run(() => mpvProps.CurrentProperties(path));
+        dispatcher.Enqueue(() =>
+        {
+            if (disposed || !HasMedia || index < 0 || index >= files.Count || files[index] != path) return;
+            Properties = props;
+            RecentlyPlayedStore.Record(props);
+            RefreshRecentlyPlayed();
+        });
+    }
+
+    // The index the queue would move to next, or -1 when there is no next track.
+    private int FindNextIndex()
+    {
+        if (IsShuffling && files.Count > 1)
+        {
+            if (shufflePosition + 1 < shuffleOrder.Count) return shuffleOrder[shufflePosition + 1];
+            return -1;
+        }
+        if (index + 1 < files.Count) return index + 1;
+        return RepeatMode == RepeatMode.All && files.Count > 0 ? 0 : -1;
+    }
+
+    private void UpdateNextPath()
+    {
+        if (playback is not MpvPlaybackService mpv) return;
+        var next = RepeatMode == RepeatMode.One ? -1 : FindNextIndex();
+        mpv.SetNextPath(next >= 0 ? files[next] : null);
+    }
 
     private async void AdvanceQueue()
     {
@@ -1533,6 +1801,30 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         Seek(state.Position + deltaMilliseconds);
     }
 
+    public event EventHandler? TransportStateChanged;
+
+    public async Task HandleTransportCommandAsync(TransportCommand command)
+    {
+        switch (command)
+        {
+            case TransportCommand.Play:
+                if (!IsPlaying) await TogglePauseAsync();
+                break;
+            case TransportCommand.Pause:
+                if (IsPlaying) await TogglePauseAsync();
+                break;
+            case TransportCommand.Stop:
+                await StopAsync();
+                break;
+            case TransportCommand.Next:
+                await NextAsync();
+                break;
+            case TransportCommand.Previous:
+                await PreviousAsync();
+                break;
+        }
+    }
+
     public void Refresh()
     {
         if (!HasMedia || IsBusy || disposed) return;
@@ -1541,17 +1833,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             var state = playback.GetState();
             UpdateActiveLyric(state.Position);
             IsPlaying = state.IsPlaying;
-            PlayPauseText = state.IsPlaying ? "Pause" : "Play";
+            PlayPauseText = state.IsPlaying ? Strings.Get("Vm_Pause.Text") : Strings.Get("Vm_Play.Text");
+            TransportStateChanged?.Invoke(this, EventArgs.Empty);
             CanSeek = state.IsSeekable;
             Duration = Math.Max(1, state.Duration);
             Position = Math.Clamp(state.Position, 0, Duration);
             CurrentTimeText = FormatTime(state.Position);
             TotalTimeText = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true)
                 ? FormatTime(state.Duration)
-                : "Live";
+                : Strings.Get("Vm_Live.Text");
             Elapsed = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true)
                 ? $"{CurrentTimeText} / {TotalTimeText}"
-                : $"{CurrentTimeText} / Streaming";
+                : $"{CurrentTimeText} / {Strings.Get("Vm_Streaming.Text")}";
             if (playback is IAdvancedPlaybackService advanced)
             {
                 AvailableFeatures = advanced.GetAvailableFeatures();
@@ -1597,6 +1890,40 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         _ = UpdateVisualiserAccentAsync(value?.AlbumArt);
     }
 
+    public IReadOnlyList<RecentlyPlayedItem> RecentlyPlayed { get; private set; } = Array.Empty<RecentlyPlayedItem>();
+
+    public bool HasRecentlyPlayed => RecentlyPlayed.Count > 0;
+
+    internal void RefreshRecentlyPlayed()
+    {
+        RecentlyPlayed = RecentlyPlayedStore.Load();
+        OnPropertyChanged(nameof(RecentlyPlayed));
+        OnPropertyChanged(nameof(HasRecentlyPlayed));
+    }
+
+    public void ClearRecentlyPlayed()
+    {
+        RecentlyPlayedStore.Clear();
+        RefreshRecentlyPlayed();
+    }
+
+    public void RemoveRecentlyPlayed(RecentlyPlayedItem item)
+    {
+        RecentlyPlayedStore.Remove(item);
+        RefreshRecentlyPlayed();
+    }
+
+    public async Task OpenRecentAsync(RecentlyPlayedItem item)
+    {
+        if (!System.IO.File.Exists(item.Path))
+        {
+            Error = $"'{item.Title}' is no longer at its saved location.";
+            RefreshRecentlyPlayed();
+            return;
+        }
+        await OpenAsync(new[] { item.Path }, scanFolder: true);
+    }
+
     internal static string FormatTime(long milliseconds)
     {
         var time = TimeSpan.FromMilliseconds(Math.Max(0, milliseconds));
@@ -1623,34 +1950,57 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         }
         for (var i = 0; i < QueueItems.Count; i++)
             QueueItems[i].IsCurrent = i == index;
+        RebuildQueueAlbumItems();
         QueueChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RebuildQueueAlbumItems()
+    {
+        QueueAlbumItems.Clear();
+        var album = HasMedia && Properties != null ? Properties.Album : null;
+        if (string.IsNullOrWhiteSpace(album)) return;
+        foreach (var item in QueueItems)
+            if (string.Equals(item.Album, album, StringComparison.OrdinalIgnoreCase))
+                QueueAlbumItems.Add(item);
     }
 
     private void RebuildQueueItems()
     {
         QueueItems.Clear();
-        for (var i = 0; i < files.Count; i++)
+        var order = IsShuffling && shuffleOrder.Count == files.Count
+            ? shuffleOrder
+            : Enumerable.Range(0, files.Count);
+        foreach (var i in order)
         {
+            var tags = ReadQueueTags(files[i]);
             var title = i == index && HasMedia && Properties != null && !string.IsNullOrWhiteSpace(Properties.Title)
                 ? Properties.Title
-                : ReadQueueTitle(files[i]);
-            QueueItems.Add(new QueueItem(i, files[i], title, i == index));
+                : tags.Title;
+            QueueItems.Add(new QueueItem(i, files[i], title, tags.Artist, tags.Album, tags.Artwork, i == index));
         }
+        RebuildQueueAlbumItems();
         QueueChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static string ReadQueueTitle(string path)
+    private static (string Title, string Artist, string Album, byte[]? Artwork) ReadQueueTags(string path)
     {
+        var title = MediaSource.DisplayName(path);
+        var artist = string.Empty;
+        var album = string.Empty;
+        byte[]? artwork = null;
         try
         {
             using var file = TagLib.File.Create(path);
-            var tagTitle = file.Tag.Title;
-            if (!string.IsNullOrWhiteSpace(tagTitle)) return tagTitle.Trim();
+            var tag = file.Tag;
+            if (!string.IsNullOrWhiteSpace(tag.Title)) title = tag.Title.Trim();
+            artist = tag.FirstPerformer?.Trim() ?? string.Empty;
+            album = tag.Album?.Trim() ?? string.Empty;
+            artwork = tag.Pictures.Length > 0 ? tag.Pictures[0].Data.Data : null;
         }
         catch (Exception ex) when (ex is TagLib.UnsupportedFormatException or TagLib.CorruptFileException or IOException or UnauthorizedAccessException)
         {
         }
-        return MediaSource.DisplayName(path);
+        return (title, artist, album, artwork);
     }
 
     private void RebuildShuffleOrder(int current)
@@ -1671,7 +2021,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     private void OnPlaybackFailed(object? sender, string message) => dispatcher.Enqueue(() =>
     {
-        if (!disposed) { Error = message; PlayPauseText = "Play"; }
+        if (!disposed) { Error = message; IsPlaying = false; PlayPauseText = Strings.Get("Vm_Play.Text"); }
     });
 
     private void Report(Exception ex)

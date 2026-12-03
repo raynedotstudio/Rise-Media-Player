@@ -193,19 +193,22 @@
             </StackPanel>
 
             <StackPanel x:Name="TransportControls" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Button x:Name="PlayPauseButton" Style="{ThemeResource AccentButtonStyle}" Padding="0" Command="{x:Bind ViewModel.TogglePauseCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanControl, Mode=OneWay}" Width="52" Height="52" CornerRadius="26" AutomationProperties.Name="{x:Bind ViewModel.PlayPauseText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.PlayPauseText, Mode=OneWay}">
+                <Button x:Name="PlayPauseButton" Style="{ThemeResource AccentButtonStyle}" Padding="0" Command="{x:Bind ViewModel.TogglePauseCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanControl, Mode=OneWay}" Width="52" Height="52" CornerRadius="26" AutomationProperties.Name="{x:Bind ViewModel.PlayPauseText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.PlayPauseText, Mode=OneWay}" RenderTransformOrigin="0.5,0.5" PointerEntered="OnPlayPauseHoverChanged" PointerExited="OnPlayPauseHoverChanged" PointerCanceled="OnPlayPauseHoverChanged">
+                    <Button.RenderTransform>
+                        <ScaleTransform x:Name="PlayPauseScale" />
+                    </Button.RenderTransform>
                     <FontIcon x:Name="PlayPauseGlyphIcon" FontFamily="{StaticResource MediaPlayerIcons}" Glyph="{x:Bind ViewModel.PlayPauseGlyph, Mode=OneWay}" FontSize="22" />
                 </Button>
-                <Button x:Name="SkipBackButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.SeekBackCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSeek, Mode=OneWay}" Width="36" Height="36" AutomationProperties.Name="Seek back 10 seconds" ToolTipService.ToolTip="Seek back 10 seconds">
+                <Button x:Name="SkipBackButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.SeekBackCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSeek, Mode=OneWay}" Width="36" Height="36" x:Uid="Transport_SeekBack">
                     <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3C;" FontSize="15" />
                 </Button>
-                <Button x:Name="PreviousButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.PreviousCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasPrevious, Mode=OneWay}" Width="40" Height="40" CornerRadius="20" AutomationProperties.Name="Previous" ToolTipService.ToolTip="Previous">
+                <Button x:Name="PreviousButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.PreviousCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasPrevious, Mode=OneWay}" Width="40" Height="40" CornerRadius="20" x:Uid="Transport_Previous">
                     <SymbolIcon Symbol="Previous" />
                 </Button>
-                <Button x:Name="NextButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.NextCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasNext, Mode=OneWay}" Width="40" Height="40" CornerRadius="20" AutomationProperties.Name="Next" ToolTipService.ToolTip="Next">
+                <Button x:Name="NextButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.NextCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasNext, Mode=OneWay}" Width="40" Height="40" CornerRadius="20" x:Uid="Transport_Next">
                     <SymbolIcon Symbol="Next" />
                 </Button>
-                <Button x:Name="SkipForwardButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.SeekForwardCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSeek, Mode=OneWay}" Width="36" Height="36" CornerRadius="18" AutomationProperties.Name="Seek forward 30 seconds" ToolTipService.ToolTip="Seek forward 30 seconds">
+                <Button x:Name="SkipForwardButton" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.SeekForwardCommand, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSeek, Mode=OneWay}" Width="36" Height="36" CornerRadius="18" x:Uid="Transport_SeekForward">
                     <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3D;" FontSize="15" />
                 </Button>
                 <StackPanel x:Name="TimeInformation" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -217,7 +220,7 @@
             <ContentPresenter x:Name="DefaultCenterSlot" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
 
             <StackPanel x:Name="SecondaryControls" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Button x:Name="VolumeButton" Style="{StaticResource PlayerControlButtonStyle}" Width="36" Height="36" IsEnabled="{x:Bind ViewModel.CanSetVolume, Mode=OneWay}" AutomationProperties.Name="Volume" ToolTipService.ToolTip="Volume">
+                <Button x:Name="VolumeButton" Style="{StaticResource PlayerControlButtonStyle}" Width="36" Height="36" IsEnabled="{x:Bind ViewModel.CanSetVolume, Mode=OneWay}" x:Uid="Transport_Volume">
                     <Button.Flyout>
                         <Flyout x:Name="VolumeFlyout">
                             <Grid Width="248" ColumnSpacing="12">
@@ -242,16 +245,16 @@
                         <Line x:Name="RepeatStrikeLine" X1="3" Y1="21" X2="21" Y2="3" Stroke="{ThemeResource TextFillColorDisabledBrush}" StrokeThickness="1.8" Visibility="Collapsed" />
                     </Grid>
                 </ToggleButton>
-                <ToggleButton x:Name="QueueButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="36" Height="36" Click="OnQueueButtonClick" IsChecked="{x:Bind ViewModel.ShowQueue, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasMedia, Mode=OneWay}" AutomationProperties.Name="Play queue" ToolTipService.ToolTip="Play queue (Q)">
+                <ToggleButton x:Name="QueueButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="36" Height="36" Click="OnQueueButtonClick" IsChecked="{x:Bind ViewModel.ShowQueue, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasMedia, Mode=OneWay}" x:Uid="Transport_Queue">
                     <FontIcon Glyph="&#xE90B;" />
                 </ToggleButton>
-                <ToggleButton x:Name="ShuffleButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="36" Height="36" Command="{x:Bind ViewModel.ToggleShuffleCommand, Mode=OneWay}" IsChecked="{x:Bind ViewModel.IsShuffling, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanShuffle, Mode=OneWay}" AutomationProperties.Name="Shuffle" ToolTipService.ToolTip="Shuffle">
+                <ToggleButton x:Name="ShuffleButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="36" Height="36" Command="{x:Bind ViewModel.ToggleShuffleCommand, Mode=OneWay}" IsChecked="{x:Bind ViewModel.IsShuffling, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanShuffle, Mode=OneWay}" x:Uid="Transport_Shuffle">
                     <Grid Width="24" Height="24">
                         <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" Glyph="&#xE8B1;" />
                         <Line x:Name="ShuffleStrikeLine" X1="3" Y1="21" X2="21" Y2="3" Stroke="{ThemeResource TextFillColorDisabledBrush}" StrokeThickness="1.8" Visibility="Collapsed" />
                     </Grid>
                 </ToggleButton>
-                <Button x:Name="OptionsButton" Style="{StaticResource PlayerControlButtonStyle}" Width="36" Height="36" Visibility="Collapsed" AutomationProperties.Name="More options" ToolTipService.ToolTip="More options">
+                <Button x:Name="OptionsButton" Style="{StaticResource PlayerControlButtonStyle}" Width="36" Height="36" Visibility="Collapsed" x:Uid="Transport_Options">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                 </Button>
             </StackPanel>

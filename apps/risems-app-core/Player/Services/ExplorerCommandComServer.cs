@@ -109,14 +109,13 @@ internal static class ExplorerCommandComServer
         public int GetTitle(IShellItemArray? psiItemArray, out IntPtr ppszName)
         {
             TouchActivity();
-            ppszName = Marshal.StringToCoTaskMemUni("Rise Media Suite");
+            ppszName = Marshal.StringToCoTaskMemUni("Advanced Media Manager");
             return 0;
         }
 
         public int GetIcon(IShellItemArray? psiItemArray, out IntPtr ppszIcon)
         {
-            var exe = Environment.ProcessPath ?? "";
-            ppszIcon = Marshal.StringToCoTaskMemUni($"{exe},0");
+            ppszIcon = Marshal.StringToCoTaskMemUni($"{ShellContextMenuRegistrar.PropertiesIconPath},0");
             return 0;
         }
 
@@ -157,15 +156,15 @@ internal static class ExplorerCommandComServer
             TouchActivity();
             ppEnum = new SubCommandEnum(new IExplorerCommand[]
             {
-                new AmmSubCommand("AMM Properties", "--amm-properties", PropsCanonicalGuid),
-                new AmmSubCommand("AMM Convert", "--amm-convert", ConvertCanonicalGuid)
+                new AmmSubCommand("Properties", "--amm-properties", PropsCanonicalGuid, ShellContextMenuRegistrar.PropertiesIconPath),
+                new AmmSubCommand("Convert...", "--amm-convert", ConvertCanonicalGuid, ShellContextMenuRegistrar.ConvertIconPath)
             });
             return 0;
         }
     }
 
     [ComVisible(true)]
-    public sealed class AmmSubCommand(string title, string flag, Guid canonicalGuid) : IExplorerCommand
+    public sealed class AmmSubCommand(string title, string flag, Guid canonicalGuid, string iconPath) : IExplorerCommand
     {
         public int GetTitle(IShellItemArray? psiItemArray, out IntPtr ppszName)
         {
@@ -175,8 +174,7 @@ internal static class ExplorerCommandComServer
 
         public int GetIcon(IShellItemArray? psiItemArray, out IntPtr ppszIcon)
         {
-            var exe = Environment.ProcessPath ?? "";
-            ppszIcon = Marshal.StringToCoTaskMemUni($"{exe},0");
+            ppszIcon = Marshal.StringToCoTaskMemUni($"{iconPath},0");
             return 0;
         }
 

@@ -1,0 +1,1222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+	<xsd:element name="root" msdata:IsDataSet="true">
+	  <xsd:complexType>
+		<xsd:choice maxOccurs="unbounded">
+		  <xsd:element name="data">
+			<xsd:complexType>
+			  <xsd:sequence>
+				<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+				<xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+			  </xsd:sequence>
+			  <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+			  <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+			  <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+			  <xsd:attribute ref="xml:space" />
+			</xsd:complexType>
+		  </xsd:element>
+		  <xsd:element name="resheader">
+			<xsd:complexType>
+			  <xsd:sequence>
+				<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+			  </xsd:sequence>
+			  <xsd:attribute name="name" type="xsd:string" use="required" />
+			</xsd:complexType>
+		  </xsd:element>
+		</xsd:choice>
+	  </xsd:complexType>
+	</xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+    <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Settings_Title.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Settings_SectionAppearance.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Settings_Theme.Header" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="Settings_Theme_Default.Content" xml:space="preserve">
+    <value>Use system setting</value>
+  </data>
+  <data name="Settings_Theme_Light.Content" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Settings_Theme_Dark.Content" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Settings_Language.Header" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Settings_Language.Description" xml:space="preserve">
+    <value>Choose the display language. Restart the app to apply.</value>
+  </data>
+  <data name="Settings_Language_EnGB.Content" xml:space="preserve">
+    <value>English (United Kingdom)</value>
+  </data>
+  <data name="Settings_Language_EnUS.Content" xml:space="preserve">
+    <value>English (United States)</value>
+  </data>
+  <data name="Settings_Language_EsES.Content" xml:space="preserve">
+    <value>Spanish (Spain)</value>
+  </data>
+  <data name="Settings_PlayerLayout.Header" xml:space="preserve">
+    <value>Player layout</value>
+  </data>
+  <data name="Settings_PlayerLayout.Description" xml:space="preserve">
+    <value>Choose the player interface style</value>
+  </data>
+  <data name="Settings_PlayerLayout_Rise.Content" xml:space="preserve">
+    <value>Rise Media Player</value>
+  </data>
+  <data name="Settings_PlayerLayout_Wmp.Content" xml:space="preserve">
+    <value>Windows Media Player</value>
+  </data>
+  <data name="Settings_Backdrop.Header" xml:space="preserve">
+    <value>Now playing background</value>
+  </data>
+  <data name="Settings_Backdrop.Description" xml:space="preserve">
+    <value>Window backdrop when no visualizers or videos are playing</value>
+  </data>
+  <data name="Settings_Backdrop_Acrylic.Content" xml:space="preserve">
+    <value>Acrylic</value>
+  </data>
+  <data name="Settings_Backdrop_Mica.Content" xml:space="preserve">
+    <value>Mica</value>
+  </data>
+  <data name="Settings_Backdrop_Tabbed.Content" xml:space="preserve">
+    <value>Tabbed</value>
+  </data>
+  <data name="Settings_SectionPlayback.Text" xml:space="preserve">
+    <value>Playback</value>
+  </data>
+  <data name="Settings_PreservePitch.Header" xml:space="preserve">
+    <value>Preserve audio pitch</value>
+  </data>
+  <data name="Settings_PreservePitch.Description" xml:space="preserve">
+    <value>Keep vocal and instrument pitch unchanged when changing speed</value>
+  </data>
+  <data name="Settings_Crossfade.Header" xml:space="preserve">
+    <value>Crossfade</value>
+  </data>
+  <data name="Settings_Crossfade.Description" xml:space="preserve">
+    <value>Fade out at the end of a track while the next one fades in</value>
+  </data>
+  <data name="Settings_CrossfadeLength.Header" xml:space="preserve">
+    <value>Crossfade length</value>
+  </data>
+  <data name="Settings_CrossfadeLength.Description" xml:space="preserve">
+    <value>Length of the fade in seconds</value>
+  </data>
+  <data name="Settings_Visualisation.Header" xml:space="preserve">
+    <value>Audio visualisation</value>
+  </data>
+  <data name="Settings_Visualisation.Description" xml:space="preserve">
+    <value>Visual effect shown while playing audio</value>
+  </data>
+  <data name="Settings_Visualisation_AlbumArt.Content" xml:space="preserve">
+    <value>Album art</value>
+  </data>
+  <data name="Settings_Visualisation_Bars.Content" xml:space="preserve">
+    <value>Bars</value>
+  </data>
+  <data name="Settings_Visualisation_Waves.Content" xml:space="preserve">
+    <value>Waves</value>
+  </data>
+  <data name="Settings_Visualisation_Alchemy.Content" xml:space="preserve">
+    <value>Alchemy</value>
+  </data>
+  <data name="Settings_Visualisation_Panoptic.Content" xml:space="preserve">
+    <value>Panoptic</value>
+  </data>
+  <data name="Settings_VisualiserMode.Header" xml:space="preserve">
+    <value>Visualizer mode</value>
+  </data>
+  <data name="Settings_VisualiserMode.Description" xml:space="preserve">
+    <value>Show the classic visualizer with a transparent background</value>
+  </data>
+  <data name="Settings_VisualiserColours.Header" xml:space="preserve">
+    <value>Visualizer colors</value>
+  </data>
+  <data name="Settings_VisualiserColours.Description" xml:space="preserve">
+    <value>Choose which colors the audio visualizers use</value>
+  </data>
+  <data name="Settings_ColourSource_AlbumArt.Content" xml:space="preserve">
+    <value>Album art</value>
+  </data>
+  <data name="Settings_ColourSource_SystemAccent.Content" xml:space="preserve">
+    <value>System accent</value>
+  </data>
+  <data name="Settings_ColourSource_BuiltIn.Content" xml:space="preserve">
+    <value>Built-in colors</value>
+  </data>
+  <data name="Settings_ColourSource_Custom.Content" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="Settings_CustomColours.Header" xml:space="preserve">
+    <value>Custom colors</value>
+  </data>
+  <data name="Settings_CustomColours.Description" xml:space="preserve">
+    <value>Between 1 and 8 colors</value>
+  </data>
+  <data name="Settings_CustomColours_Add.Content" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Settings_SectionAudio.Text" xml:space="preserve">
+    <value>Audio processing</value>
+  </data>
+  <data name="Settings_SoundProfile.Header" xml:space="preserve">
+    <value>Sound profile</value>
+  </data>
+  <data name="Settings_SoundProfile.Description" xml:space="preserve">
+    <value>Built-in equalizer preset applied during playback</value>
+  </data>
+  <data name="Settings_SoundProfile_Off.Content" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_SoundProfile_Flat.Content" xml:space="preserve">
+    <value>Flat (Default)</value>
+  </data>
+  <data name="Settings_SoundProfile_BassBoost.Content" xml:space="preserve">
+    <value>Bass boost</value>
+  </data>
+  <data name="Settings_SoundProfile_Vocal.Content" xml:space="preserve">
+    <value>Vocal clarity</value>
+  </data>
+  <data name="Settings_SoundProfile_TrebleBoost.Content" xml:space="preserve">
+    <value>Treble boost</value>
+  </data>
+  <data name="Settings_SoundProfile_NightMode.Content" xml:space="preserve">
+    <value>Night mode</value>
+  </data>
+  <data name="Settings_SoundProfile_Cinema.Content" xml:space="preserve">
+    <value>Cinema</value>
+  </data>
+  <data name="Settings_OpenEqualiser.Header" xml:space="preserve">
+    <value>Open Equalizer</value>
+  </data>
+  <data name="Settings_SectionAdvanced.Text" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="Settings_AdvancedMode.Header" xml:space="preserve">
+    <value>Advanced mode</value>
+  </data>
+  <data name="Settings_AdvancedMode.Description" xml:space="preserve">
+    <value>Enable advanced playback tools, custom libmpv plugins, and diagnostics</value>
+  </data>
+  <data name="Settings_AddPlugin.Header" xml:space="preserve">
+    <value>Add mpv plugin...</value>
+  </data>
+  <data name="Settings_AddPlugin.Description" xml:space="preserve">
+    <value>Import a .lua, .js, or .dll plugin</value>
+  </data>
+  <data name="Settings_OpenPluginsFolder.Header" xml:space="preserve">
+    <value>Open plugins folder</value>
+  </data>
+  <data name="Settings_OpenPluginsFolder.Description" xml:space="preserve">
+    <value>Browse the mpv scripts folder in File Explorer</value>
+  </data>
+  <data name="Settings_Console.Header" xml:space="preserve">
+    <value>Command and property console</value>
+  </data>
+  <data name="Settings_Console.Description" xml:space="preserve">
+    <value>Run mpv commands or inspect runtime properties</value>
+  </data>
+  <data name="Settings_SectionExtensions.Text" xml:space="preserve">
+    <value>Extensions</value>
+  </data>
+  <data name="Settings_Extensions.Header" xml:space="preserve">
+    <value>Installed extensions</value>
+  </data>
+  <data name="Settings_Extensions.Description" xml:space="preserve">
+    <value>Install .risex extensions to add lyrics, Advanced Media Manager and more</value>
+  </data>
+  <data name="Settings_InstallExtension.Content" xml:space="preserve">
+    <value>Install extension...</value>
+  </data>
+  <data name="Settings_RemoveExtension.Content" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Settings_SectionLyrics.Text" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Settings_LyricsInternet.Header" xml:space="preserve">
+    <value>Get lyrics from the internet when none available</value>
+  </data>
+  <data name="Settings_LyricsInternet.Description" xml:space="preserve">
+    <value>Look up lyrics for tracks that have none locally</value>
+  </data>
+  <data name="Settings_LyricsUnison.Header" xml:space="preserve">
+    <value>Unison</value>
+  </data>
+  <data name="Settings_LyricsUnison.Description" xml:space="preserve">
+    <value>Community-synced lyrics from unison.betterlyrics.org</value>
+  </data>
+  <data name="Settings_LyricsLrclib.Header" xml:space="preserve">
+    <value>LRCLIB</value>
+  </data>
+  <data name="Settings_LyricsLrclib.Description" xml:space="preserve">
+    <value>Synced lyrics from lrclib.net</value>
+  </data>
+  <data name="Settings_LyricsEmbed.Header" xml:space="preserve">
+    <value>Embed found lyrics into files</value>
+  </data>
+  <data name="Settings_LyricsEmbed.Description" xml:space="preserve">
+    <value>Save lyrics into the file&apos;s tags when the format supports it (MP3, FLAC, OGG, Opus, M4A, MP4). Files with existing lyrics are not changed.</value>
+  </data>
+  <data name="Settings_SectionAmm.Text" xml:space="preserve">
+    <value>Advanced Media Manager</value>
+  </data>
+  <data name="Settings_AmmMenu.Header" xml:space="preserve">
+    <value>Show AMM in Windows context menu</value>
+  </data>
+  <data name="Settings_AmmMenu.Description" xml:space="preserve">
+    <value>Add Advanced Media Manager actions to the File Explorer right-click menu for supported media</value>
+  </data>
+  <data name="Settings_AmmProperties.Header" xml:space="preserve">
+    <value>Properties</value>
+  </data>
+  <data name="Settings_AmmProperties.Description" xml:space="preserve">
+    <value>Show Properties in the Windows context menu</value>
+  </data>
+  <data name="Settings_AmmConvert.Header" xml:space="preserve">
+    <value>Convert</value>
+  </data>
+  <data name="Settings_AmmConvert.Description" xml:space="preserve">
+    <value>Show Convert in the Windows context menu</value>
+  </data>
+  <data name="Settings_SectionAbout.Text" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Settings_About.Header" xml:space="preserve">
+    <value>Rise Media Player</value>
+  </data>
+  <data name="Settings_About.Description" xml:space="preserve">
+    <value>Version 1.0.0.0</value>
+  </data>
+  <data name="Settings_PlaybackEngine.Header" xml:space="preserve">
+    <value>Playback engine</value>
+  </data>
+  <data name="Settings_PlaybackEngine.Description" xml:space="preserve">
+    <value>libmpv + FFmpeg (shinchiro 20261111)</value>
+  </data>
+  <data name="Settings_DefaultPlayer.Header" xml:space="preserve">
+    <value>Set as default media player</value>
+  </data>
+  <data name="Settings_DefaultPlayer.Description" xml:space="preserve">
+    <value>Choose Rise Media Player for audio and video files in Windows Default apps</value>
+  </data>
+  <data name="Settings_OpenDefaultApps.Content" xml:space="preserve">
+    <value>Open Default apps</value>
+  </data>
+  <data name="Settings_SectionReset.Text" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Settings_Reset.Header" xml:space="preserve">
+    <value>Reset settings</value>
+  </data>
+  <data name="Settings_Reset.Description" xml:space="preserve">
+    <value>Restore appearance and playback preferences to defaults</value>
+  </data>
+  <data name="Settings_ResetButton.Content" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Settings_Language_RestartNote.Text" xml:space="preserve">
+    <value>Restart Rise Media Player to apply the new language.</value>
+  </data>
+  <data name="Welcome_Title.Text" xml:space="preserve">
+    <value>Welcome to Rise Media Player</value>
+  </data>
+  <data name="Welcome_Subtitle.Text" xml:space="preserve">
+    <value>Play your music, videos and streams in one place.</value>
+  </data>
+  <data name="Welcome_GetStarted.Content" xml:space="preserve">
+    <value>Get started</value>
+  </data>
+  <data name="StreamDialog.Title" xml:space="preserve">
+    <value>Open web stream</value>
+  </data>
+  <data name="StreamDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="StreamDialog.SecondaryButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="StreamDialog_Help.Text" xml:space="preserve">
+    <value>Paste a direct media URL, HLS (.m3u8), DASH (.mpd) stream, or an HTML page containing a live or embedded video.</value>
+  </data>
+  <data name="StreamDialog_Url.Header" xml:space="preserve">
+    <value>Media URL</value>
+  </data>
+  <data name="StreamDialog_Url.PlaceholderText" xml:space="preserve">
+    <value>https://example.com/live.m3u8</value>
+  </data>
+  <data name="StreamDialog_Url.AutomationProperties.Name" xml:space="preserve">
+    <value>Media URL</value>
+  </data>
+  <data name="StreamDialog_Protocols.Text" xml:space="preserve">
+    <value>HTTP, HTTPS, RTSP, RTMP and RTMPS</value>
+  </data>
+  <data name="Shell_Back.AutomationProperties.Name" xml:space="preserve">
+    <value>Back to home</value>
+  </data>
+  <data name="Shell_Back.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Back to home</value>
+  </data>
+  <data name="Shell_Open.AutomationProperties.Name" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Shell_Open.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="NowPlaying_Bar.AutomationProperties.Name" xml:space="preserve">
+    <value>Now playing</value>
+  </data>
+  <data name="NowPlaying_Bar.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Now playing</value>
+  </data>
+  <data name="Transport_SeekBack.AutomationProperties.Name" xml:space="preserve">
+    <value>Seek back 10 seconds</value>
+  </data>
+  <data name="Transport_SeekBack.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Seek back 10 seconds</value>
+  </data>
+  <data name="Transport_Previous.AutomationProperties.Name" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Transport_Previous.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Transport_Next.AutomationProperties.Name" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Transport_Next.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Transport_SeekForward.AutomationProperties.Name" xml:space="preserve">
+    <value>Seek forward 30 seconds</value>
+  </data>
+  <data name="Transport_SeekForward.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Seek forward 30 seconds</value>
+  </data>
+  <data name="Transport_Volume.AutomationProperties.Name" xml:space="preserve">
+    <value>Volume</value>
+  </data>
+  <data name="Transport_Volume.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Volume</value>
+  </data>
+  <data name="Transport_Queue.AutomationProperties.Name" xml:space="preserve">
+    <value>Play queue</value>
+  </data>
+  <data name="Transport_Queue.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Play queue (Q)</value>
+  </data>
+  <data name="Transport_Shuffle.AutomationProperties.Name" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="Transport_Shuffle.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="Transport_Settings.AutomationProperties.Name" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Transport_Settings.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Transport_Lyrics.AutomationProperties.Name" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Transport_Lyrics.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Transport_Tracks.AutomationProperties.Name" xml:space="preserve">
+    <value>Tracks</value>
+  </data>
+  <data name="Transport_Tracks.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Tracks</value>
+  </data>
+  <data name="Transport_NowPlayingOptions.AutomationProperties.Name" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="Transport_NowPlayingOptions.ToolTipService.ToolTip" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="Transport_Options.AutomationProperties.Name" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="Transport_Options.ToolTipService.ToolTip" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="Home_OpenMedia.Text" xml:space="preserve">
+    <value>Open media</value>
+  </data>
+  <data name="Home_Files.Header" xml:space="preserve">
+    <value>Open file(s)</value>
+  </data>
+  <data name="Home_FilesDesc.Text" xml:space="preserve">
+    <value>Browse for local audio or video files</value>
+  </data>
+  <data name="Home_Folder.Header" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Home_FolderDesc.Text" xml:space="preserve">
+    <value>Queue and play all supported media in a folder</value>
+  </data>
+  <data name="Home_Url.Header" xml:space="preserve">
+    <value>Open URL</value>
+  </data>
+  <data name="Home_UrlDesc.Text" xml:space="preserve">
+    <value>Stream HLS, DASH, HTTP, RTSP, or web video</value>
+  </data>
+  <data name="Home_AudioCd.Header" xml:space="preserve">
+    <value>Open Audio CD</value>
+  </data>
+  <data name="Home_AudioCdDesc.Text" xml:space="preserve">
+    <value>Play tracks from an Audio CD in your disc drive</value>
+  </data>
+  <data name="Home_Dvd.Header" xml:space="preserve">
+    <value>Open DVD</value>
+  </data>
+  <data name="Home_DvdDesc.Text" xml:space="preserve">
+    <value>Play a DVD from your disc drive or .iso image</value>
+  </data>
+  <data name="Home_RecentlyPlayed.Text" xml:space="preserve">
+    <value>Recently played</value>
+  </data>
+  <data name="Home_Clear.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Home_Settings.Content" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Home_RecentPlay.Text" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Home_RecentProperties.Text" xml:space="preserve">
+    <value>Properties</value>
+  </data>
+  <data name="Home_RecentRemove.Text" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Flyout_OpenFiles.Text" xml:space="preserve">
+    <value>Open files</value>
+  </data>
+  <data name="Flyout_OpenFilesDesc.Text" xml:space="preserve">
+    <value>Browse for files to play</value>
+  </data>
+  <data name="Flyout_OpenFolder.Text" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Flyout_OpenFolderDesc.Text" xml:space="preserve">
+    <value>Choose a folder, and play all the media in that folder</value>
+  </data>
+  <data name="Flyout_OpenUrl.Text" xml:space="preserve">
+    <value>Open URL</value>
+  </data>
+  <data name="Flyout_OpenUrlDesc.Text" xml:space="preserve">
+    <value>Stream from a web address</value>
+  </data>
+  <data name="Flyout_AudioCd.Text" xml:space="preserve">
+    <value>Play audio CD</value>
+  </data>
+  <data name="Flyout_AudioCdDesc.Text" xml:space="preserve">
+    <value>Play an Audio CD from your disc drive</value>
+  </data>
+  <data name="Flyout_Dvd.Text" xml:space="preserve">
+    <value>Play DVD</value>
+  </data>
+  <data name="Flyout_DvdDesc.Text" xml:space="preserve">
+    <value>Play a DVD from your disc drive or .iso image</value>
+  </data>
+  <data name="Advanced_Title.Text" xml:space="preserve">
+    <value>Advanced mpv console</value>
+  </data>
+  <data name="Advanced_Warning.Text" xml:space="preserve">
+    <value>Commands sent here go directly to the mpv engine. Use with care.</value>
+  </data>
+  <data name="Advanced_Command.Header" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="Advanced_Command.PlaceholderText" xml:space="preserve">
+    <value>e.g. show-text "Hello"</value>
+  </data>
+  <data name="Advanced_Run.Text" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="Advanced_Property.Header" xml:space="preserve">
+    <value>Property</value>
+  </data>
+  <data name="Advanced_Value.Header" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="Advanced_Read.Text" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="Advanced_Set.Text" xml:space="preserve">
+    <value>Set</value>
+  </data>
+  <data name="Advanced_Properties.Text" xml:space="preserve">
+    <value>Properties</value>
+  </data>
+  <data name="Advanced_Commands.Text" xml:space="preserve">
+    <value>Commands</value>
+  </data>
+  <data name="Advanced_Options.Text" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="Advanced_Help.Text" xml:space="preserve">
+    <value>Use track-list and chapter-list to inspect available IDs. Filters: vf / af. External subtitles: sub-add "path". Screenshots: screenshot-to-file "path.png". Consult the mpv manual for command arguments and option-info/NAME for option details. Raw loadfile/playlist commands bypass Rise's queue and metadata; use Open files for normal playback.</value>
+  </data>
+  <data name="Advanced_Result.Header" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="Queue_UpNext.Content" xml:space="preserve">
+    <value>Up next</value>
+  </data>
+  <data name="Queue_Album.Content" xml:space="preserve">
+    <value>Album</value>
+  </data>
+  <data name="Queue_PlayPause.AutomationProperties.Name" xml:space="preserve">
+    <value>Play or pause</value>
+  </data>
+  <data name="Queue_PlayPause.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Play or pause</value>
+  </data>
+  <data name="Queue_Remove.AutomationProperties.Name" xml:space="preserve">
+    <value>Remove from queue</value>
+  </data>
+  <data name="Queue_Remove.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove from queue</value>
+  </data>
+  <data name="Queue_Empty.Text" xml:space="preserve">
+    <value>Nothing in the queue yet</value>
+  </data>
+  <data name="Common_Ok.Content" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="SettingsWindow.Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsWindow_Heading.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="Vm_Play.Text" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Vm_Pause.Text" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Vm_Live.Text" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="Vm_Streaming.Text" xml:space="preserve">
+    <value>Streaming</value>
+  </data>
+  <data name="Vm_Exit_Fullscreen.Text" xml:space="preserve">
+    <value>Exit fullscreen (Esc or F11)</value>
+  </data>
+  <data name="Vm_Fullscreen.Text" xml:space="preserve">
+    <value>Fullscreen (F11)</value>
+  </data>
+  <data name="Vm_Original_Fit.Text" xml:space="preserve">
+    <value>Original fit</value>
+  </data>
+  <data name="Vm_Zoom_To_Fill.Text" xml:space="preserve">
+    <value>Zoom to fill</value>
+  </data>
+  <data name="Vm_Unmute.Text" xml:space="preserve">
+    <value>Unmute</value>
+  </data>
+  <data name="Vm_Mute.Text" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="Vm_Repeat_All.Text" xml:space="preserve">
+    <value>Repeat all</value>
+  </data>
+  <data name="Vm_Repeat_One.Text" xml:space="preserve">
+    <value>Repeat one</value>
+  </data>
+  <data name="Vm_Repeat_Off.Text" xml:space="preserve">
+    <value>Repeat off</value>
+  </data>
+  <data name="Vm_Action_Unavailable.Text" xml:space="preserve">
+    <value>This action is unavailable for the current tracks or stream.</value>
+  </data>
+  <data name="Vm_Track_No_Longer_Available.Text" xml:space="preserve">
+    <value>The selected track is no longer available.</value>
+  </data>
+  <data name="Vm_Command_Sent.Text" xml:space="preserve">
+    <value>Command sent to mpv. Playback errors are shown above the controls.</value>
+  </data>
+  <data name="Vm_AB_Loop_Cleared.Text" xml:space="preserve">
+    <value>A / B loop cleared.</value>
+  </data>
+  <data name="Vm_Open_Non_Midi.Text" xml:space="preserve">
+    <value>Open non-MIDI media before using mpv controls.</value>
+  </data>
+  <data name="Vm_No_Optical_Drive.Text" xml:space="preserve">
+    <value>No optical disc drive was found on this PC.</value>
+  </data>
+  <data name="Vm_Another_File_Opening.Text" xml:space="preserve">
+    <value>Another file is still opening. Please try again.</value>
+  </data>
+  <data name="Vm_No_Media_Supplied.Text" xml:space="preserve">
+    <value>No media files were supplied.</value>
+  </data>
+  <data name="Vm_Unsupported_Source.Text" xml:space="preserve">
+    <value>Unsupported media source. Choose a supported file or enter a valid media URL.</value>
+  </data>
+  <data name="Vm_Amm_Not_Installed.Text" xml:space="preserve">
+    <value>The AMM extension is not installed.</value>
+  </data>
+  <data name="Vm_Lyrics_Unison.Text" xml:space="preserve">
+    <value>Lyrics from Unison</value>
+  </data>
+  <data name="Vm_Lyrics_Lrclib.Text" xml:space="preserve">
+    <value>Lyrics from LRCLIB</value>
+  </data>
+  <data name="Vm_Written_By.Text" xml:space="preserve">
+    <value>Written by</value>
+  </data>
+  <data name="Vm_Added_To_Queue.Text" xml:space="preserve">
+    <value>Added {0} item(s) to queue.</value>
+  </data>
+  <data name="Vm_Loaded_Plugins.Text" xml:space="preserve">
+    <value>Loaded {0} mpv plugin(s).</value>
+  </data>
+  <data name="Vm_Installed_Extension.Text" xml:space="preserve">
+    <value>Installed {0} {1}.</value>
+  </data>
+  <data name="Vm_Removed_Pending_Restart.Text" xml:space="preserve">
+    <value>Removed {0}. Some files will be cleared on next start.</value>
+  </data>
+  <data name="Vm_Removed.Text" xml:space="preserve">
+    <value>Removed {0}.</value>
+  </data>
+  <data name="Vm_Loaded_Subtitle.Text" xml:space="preserve">
+    <value>Loaded subtitle: {0}</value>
+  </data>
+  <data name="Vm_No_Longer_At_Location.Text" xml:space="preserve">
+    <value>&apos;{0}&apos; is no longer at its saved location.</value>
+  </data>
+  <data name="Vm_Unknown_Video_Fit.Text" xml:space="preserve">
+    <value>Unknown video fit: {0}</value>
+  </data>
+  <data name="Vm_Unknown_Audio_Display.Text" xml:space="preserve">
+    <value>Unknown audio display: {0}</value>
+  </data>
+  <data name="Vm_Unable_Open_Folder.Text" xml:space="preserve">
+    <value>Unable to open the folder: {0}</value>
+  </data>
+  <data name="Ui_Album_Art_Name.Text" xml:space="preserve">
+    <value>Album art</value>
+  </data>
+  <data name="Ui_No_Album_Art.Text" xml:space="preserve">
+    <value>No album art</value>
+  </data>
+  <data name="Ui_Album_Art_Failed.Text" xml:space="preserve">
+    <value>Album art could not be displayed</value>
+  </data>
+  <data name="Ui_Previous.Text" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Ui_Play.Text" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Ui_Pause.Text" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Ui_Next.Text" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Ui_Unknown.Text" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Ui_Extension_Name_Unknown.Text" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Ui_Files_Filter_Png.Text" xml:space="preserve">
+    <value>PNG Image</value>
+  </data>
+  <data name="Ui_Files_Filter_Jpeg.Text" xml:space="preserve">
+    <value>JPEG Image</value>
+  </data>
+  <data name="Ui_Notice.Text" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="Ui_Error_Title.Text" xml:space="preserve">
+    <value>Something went wrong</value>
+  </data>
+  <data name="Ui_Snapshot_Copied.Text" xml:space="preserve">
+    <value>Snapshot copied to clipboard.</value>
+  </data>
+  <data name="Ui_Snapshot_Saved.Text" xml:space="preserve">
+    <value>Snapshot saved to {0}</value>
+  </data>
+  <data name="Menu_Open.Text" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Menu_Open_Files.Text" xml:space="preserve">
+    <value>Open file(s)...</value>
+  </data>
+  <data name="Menu_Open_Folder.Text" xml:space="preserve">
+    <value>Open folder...</value>
+  </data>
+  <data name="Menu_Open_Url.Text" xml:space="preserve">
+    <value>Open URL / stream...</value>
+  </data>
+  <data name="Menu_Open_Audio_Cd.Text" xml:space="preserve">
+    <value>Open Audio CD</value>
+  </data>
+  <data name="Menu_Open_Dvd.Text" xml:space="preserve">
+    <value>Open DVD</value>
+  </data>
+  <data name="Menu_Queue.Text" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="Menu_Lyrics.Text" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Menu_Playback_Speed.Text" xml:space="preserve">
+    <value>Playback speed</value>
+  </data>
+  <data name="Menu_Speed_Normal.Text" xml:space="preserve">
+    <value>Normal (1x)</value>
+  </data>
+  <data name="Menu_Preserve_Pitch.Text" xml:space="preserve">
+    <value>Preserve audio pitch</value>
+  </data>
+  <data name="Menu_Share.Text" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="Menu_Cast.Text" xml:space="preserve">
+    <value>Cast</value>
+  </data>
+  <data name="Menu_Open_File_Location.Text" xml:space="preserve">
+    <value>Open file location</value>
+  </data>
+  <data name="Menu_Properties.Text" xml:space="preserve">
+    <value>Properties</value>
+  </data>
+  <data name="Menu_Show_More.Text" xml:space="preserve">
+    <value>Show more options</value>
+  </data>
+  <data name="Menu_Visuals.Text" xml:space="preserve">
+    <value>Visuals</value>
+  </data>
+  <data name="Menu_Visualiser_Mode.Text" xml:space="preserve">
+    <value>Visualiser mode</value>
+  </data>
+  <data name="Menu_No_Visualiser.Text" xml:space="preserve">
+    <value>No visualiser</value>
+  </data>
+  <data name="Menu_Bars.Text" xml:space="preserve">
+    <value>Bars</value>
+  </data>
+  <data name="Menu_Waves.Text" xml:space="preserve">
+    <value>Waves</value>
+  </data>
+  <data name="Menu_Alchemy.Text" xml:space="preserve">
+    <value>Alchemy</value>
+  </data>
+  <data name="Menu_Panoptic.Text" xml:space="preserve">
+    <value>Panoptic</value>
+  </data>
+  <data name="Menu_Add_Visualiser.Text" xml:space="preserve">
+    <value>Add visualiser (.milk, .avs)...</value>
+  </data>
+  <data name="Menu_Player_Layout.Text" xml:space="preserve">
+    <value>Player layout</value>
+  </data>
+  <data name="Menu_Layout_Default.Text" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Menu_Layout_Wmp.Text" xml:space="preserve">
+    <value>Windows Media Player</value>
+  </data>
+  <data name="Menu_Subtitles.Text" xml:space="preserve">
+    <value>Subtitles</value>
+  </data>
+  <data name="Menu_Audio_Tracks.Text" xml:space="preserve">
+    <value>Audio tracks</value>
+  </data>
+  <data name="Menu_Audio_Track.Text" xml:space="preserve">
+    <value>Audio track</value>
+  </data>
+  <data name="Menu_Sound_Profile.Text" xml:space="preserve">
+    <value>Sound profile</value>
+  </data>
+  <data name="Menu_Profile_Off.Text" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Menu_Profile_Flat.Text" xml:space="preserve">
+    <value>Flat (Default)</value>
+  </data>
+  <data name="Menu_Profile_Bass.Text" xml:space="preserve">
+    <value>Bass boost</value>
+  </data>
+  <data name="Menu_Profile_Vocal.Text" xml:space="preserve">
+    <value>Vocal clarity</value>
+  </data>
+  <data name="Menu_Profile_Treble.Text" xml:space="preserve">
+    <value>Treble boost</value>
+  </data>
+  <data name="Menu_Profile_Night.Text" xml:space="preserve">
+    <value>Night mode</value>
+  </data>
+  <data name="Menu_Profile_Cinema.Text" xml:space="preserve">
+    <value>Cinema</value>
+  </data>
+  <data name="Menu_Equaliser.Text" xml:space="preserve">
+    <value>Equaliser...</value>
+  </data>
+  <data name="Menu_Take_Snapshot.Text" xml:space="preserve">
+    <value>Take snapshot</value>
+  </data>
+  <data name="Menu_Copy_Clipboard.Text" xml:space="preserve">
+    <value>Copy to clipboard</value>
+  </data>
+  <data name="Menu_Save_As.Text" xml:space="preserve">
+    <value>Save as...</value>
+  </data>
+  <data name="Menu_Convert.Text" xml:space="preserve">
+    <value>Convert...</value>
+  </data>
+  <data name="Menu_Mpv_Tools.Text" xml:space="preserve">
+    <value>MPV tools</value>
+  </data>
+  <data name="Menu_Mpv_Plugins.Text" xml:space="preserve">
+    <value>mpv plugins</value>
+  </data>
+  <data name="Menu_Add_Mpv_Plugin.Text" xml:space="preserve">
+    <value>Add mpv plugin (.lua, .js, .dll)...</value>
+  </data>
+  <data name="Menu_Open_Plugins_Folder.Text" xml:space="preserve">
+    <value>Open plugins folder</value>
+  </data>
+  <data name="Menu_Video_Settings.Text" xml:space="preserve">
+    <value>Video settings</value>
+  </data>
+  <data name="Menu_Quality.Text" xml:space="preserve">
+    <value>Quality</value>
+  </data>
+  <data name="Menu_Video_Fit.Text" xml:space="preserve">
+    <value>Video fit</value>
+  </data>
+  <data name="Menu_Fit_Window.Text" xml:space="preserve">
+    <value>Fit to window</value>
+  </data>
+  <data name="Menu_Zoom_Fill.Text" xml:space="preserve">
+    <value>Zoom to fill</value>
+  </data>
+  <data name="Menu_Zoom_Height.Text" xml:space="preserve">
+    <value>Zoom for height</value>
+  </data>
+  <data name="Menu_Zoom_Width.Text" xml:space="preserve">
+    <value>Zoom for width</value>
+  </data>
+  <data name="Menu_Stretch.Text" xml:space="preserve">
+    <value>Stretch to window</value>
+  </data>
+  <data name="Menu_Rendered_Size.Text" xml:space="preserve">
+    <value>100% rendered size</value>
+  </data>
+  <data name="Menu_Fullscreen.Text" xml:space="preserve">
+    <value>Fullscreen</value>
+  </data>
+  <data name="Menu_Clear_Ab_Loop.Text" xml:space="preserve">
+    <value>Clear A / B loop</value>
+  </data>
+  <data name="Menu_Console.Text" xml:space="preserve">
+    <value>Command and property console...</value>
+  </data>
+  <data name="Menu_Settings.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Menu_Load_Subtitle.Text" xml:space="preserve">
+    <value>Load external subtitle...</value>
+  </data>
+  <data name="Menu_Off.Text" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Menu_Group_Tracks.Text" xml:space="preserve">
+    <value>Tracks and chapters</value>
+  </data>
+  <data name="Menu_Group_Subs_Audio.Text" xml:space="preserve">
+    <value>Subtitles and audio</value>
+  </data>
+  <data name="Menu_Group_Video.Text" xml:space="preserve">
+    <value>Video adjustments</value>
+  </data>
+  <data name="Menu_Group_Frames.Text" xml:space="preserve">
+    <value>Frames and repeat</value>
+  </data>
+  <data name="Menu_Next_Audio_Track.Text" xml:space="preserve">
+    <value>Next audio track</value>
+  </data>
+  <data name="Menu_Next_Video_Track.Text" xml:space="preserve">
+    <value>Next video track</value>
+  </data>
+  <data name="Menu_Next_Subtitle_Track.Text" xml:space="preserve">
+    <value>Next subtitle track</value>
+  </data>
+  <data name="Menu_Previous_Chapter.Text" xml:space="preserve">
+    <value>Previous chapter</value>
+  </data>
+  <data name="Menu_Next_Chapter.Text" xml:space="preserve">
+    <value>Next chapter</value>
+  </data>
+  <data name="Menu_Toggle_Sub_Visibility.Text" xml:space="preserve">
+    <value>Toggle subtitle visibility</value>
+  </data>
+  <data name="Menu_Sub_Earlier.Text" xml:space="preserve">
+    <value>Subtitles earlier (0.1s)</value>
+  </data>
+  <data name="Menu_Sub_Later.Text" xml:space="preserve">
+    <value>Subtitles later (0.1s)</value>
+  </data>
+  <data name="Menu_Reset_Sub_Delay.Text" xml:space="preserve">
+    <value>Reset subtitle delay</value>
+  </data>
+  <data name="Menu_Larger_Subs.Text" xml:space="preserve">
+    <value>Larger subtitles</value>
+  </data>
+  <data name="Menu_Smaller_Subs.Text" xml:space="preserve">
+    <value>Smaller subtitles</value>
+  </data>
+  <data name="Menu_Audio_Earlier.Text" xml:space="preserve">
+    <value>Audio earlier (0.1s)</value>
+  </data>
+  <data name="Menu_Audio_Later.Text" xml:space="preserve">
+    <value>Audio later (0.1s)</value>
+  </data>
+  <data name="Menu_Reset_Audio_Delay.Text" xml:space="preserve">
+    <value>Reset audio delay</value>
+  </data>
+  <data name="Menu_Toggle_Deinterlace.Text" xml:space="preserve">
+    <value>Toggle deinterlacing</value>
+  </data>
+  <data name="Menu_Toggle_Deband.Text" xml:space="preserve">
+    <value>Toggle deband filter</value>
+  </data>
+  <data name="Menu_Rotate_Clockwise.Text" xml:space="preserve">
+    <value>Rotate clockwise</value>
+  </data>
+  <data name="Menu_Brighter.Text" xml:space="preserve">
+    <value>Brighter</value>
+  </data>
+  <data name="Menu_Darker.Text" xml:space="preserve">
+    <value>Darker</value>
+  </data>
+  <data name="Menu_More_Contrast.Text" xml:space="preserve">
+    <value>More contrast</value>
+  </data>
+  <data name="Menu_Less_Contrast.Text" xml:space="preserve">
+    <value>Less contrast</value>
+  </data>
+  <data name="Menu_More_Saturation.Text" xml:space="preserve">
+    <value>More saturation</value>
+  </data>
+  <data name="Menu_Less_Saturation.Text" xml:space="preserve">
+    <value>Less saturation</value>
+  </data>
+  <data name="Menu_More_Gamma.Text" xml:space="preserve">
+    <value>More gamma</value>
+  </data>
+  <data name="Menu_Less_Gamma.Text" xml:space="preserve">
+    <value>Less gamma</value>
+  </data>
+  <data name="Menu_Aspect_Auto.Text" xml:space="preserve">
+    <value>Aspect ratio: Auto</value>
+  </data>
+  <data name="Menu_Aspect_16_9.Text" xml:space="preserve">
+    <value>Aspect ratio: 16:9</value>
+  </data>
+  <data name="Menu_Aspect_4_3.Text" xml:space="preserve">
+    <value>Aspect ratio: 4:3</value>
+  </data>
+  <data name="Menu_Aspect_21_9.Text" xml:space="preserve">
+    <value>Aspect ratio: 21:9</value>
+  </data>
+  <data name="Menu_Reset_Video.Text" xml:space="preserve">
+    <value>Reset video adjustments</value>
+  </data>
+  <data name="Menu_Next_Frame.Text" xml:space="preserve">
+    <value>Next frame</value>
+  </data>
+  <data name="Menu_Previous_Frame.Text" xml:space="preserve">
+    <value>Previous frame</value>
+  </data>
+  <data name="Menu_Set_Ab_Loop.Text" xml:space="preserve">
+    <value>Set A / B loop point</value>
+  </data>
+  <data name="Action_Next_Audio_Track.Text" xml:space="preserve">
+    <value>Next audio track</value>
+  </data>
+  <data name="Action_Next_Video_Track.Text" xml:space="preserve">
+    <value>Next video track</value>
+  </data>
+  <data name="Action_Next_Subtitle_Track.Text" xml:space="preserve">
+    <value>Next subtitle track</value>
+  </data>
+  <data name="Action_Previous_Chapter.Text" xml:space="preserve">
+    <value>Previous chapter</value>
+  </data>
+  <data name="Action_Next_Chapter.Text" xml:space="preserve">
+    <value>Next chapter</value>
+  </data>
+  <data name="Action_Toggle_Sub_Visibility.Text" xml:space="preserve">
+    <value>Toggle subtitle visibility</value>
+  </data>
+  <data name="Action_Sub_Earlier.Text" xml:space="preserve">
+    <value>Subtitles earlier (0.1s)</value>
+  </data>
+  <data name="Action_Sub_Later.Text" xml:space="preserve">
+    <value>Subtitles later (0.1s)</value>
+  </data>
+  <data name="Action_Reset_Sub_Delay.Text" xml:space="preserve">
+    <value>Reset subtitle delay</value>
+  </data>
+  <data name="Action_Larger_Subs.Text" xml:space="preserve">
+    <value>Larger subtitles</value>
+  </data>
+  <data name="Action_Smaller_Subs.Text" xml:space="preserve">
+    <value>Smaller subtitles</value>
+  </data>
+  <data name="Action_Audio_Earlier.Text" xml:space="preserve">
+    <value>Audio earlier (0.1s)</value>
+  </data>
+  <data name="Action_Audio_Later.Text" xml:space="preserve">
+    <value>Audio later (0.1s)</value>
+  </data>
+  <data name="Action_Reset_Audio_Delay.Text" xml:space="preserve">
+    <value>Reset audio delay</value>
+  </data>
+  <data name="Action_Toggle_Deinterlace.Text" xml:space="preserve">
+    <value>Toggle deinterlacing</value>
+  </data>
+  <data name="Action_Toggle_Deband.Text" xml:space="preserve">
+    <value>Toggle deband filter</value>
+  </data>
+  <data name="Action_Rotate_Clockwise.Text" xml:space="preserve">
+    <value>Rotate clockwise</value>
+  </data>
+  <data name="Action_Brighter.Text" xml:space="preserve">
+    <value>Brighter</value>
+  </data>
+  <data name="Action_Darker.Text" xml:space="preserve">
+    <value>Darker</value>
+  </data>
+  <data name="Action_More_Contrast.Text" xml:space="preserve">
+    <value>More contrast</value>
+  </data>
+  <data name="Action_Less_Contrast.Text" xml:space="preserve">
+    <value>Less contrast</value>
+  </data>
+  <data name="Action_More_Saturation.Text" xml:space="preserve">
+    <value>More saturation</value>
+  </data>
+  <data name="Action_Less_Saturation.Text" xml:space="preserve">
+    <value>Less saturation</value>
+  </data>
+  <data name="Action_More_Gamma.Text" xml:space="preserve">
+    <value>More gamma</value>
+  </data>
+  <data name="Action_Less_Gamma.Text" xml:space="preserve">
+    <value>Less gamma</value>
+  </data>
+  <data name="Action_Aspect_Auto.Text" xml:space="preserve">
+    <value>Aspect ratio: Auto</value>
+  </data>
+  <data name="Action_Aspect_16_9.Text" xml:space="preserve">
+    <value>Aspect ratio: 16:9</value>
+  </data>
+  <data name="Action_Aspect_4_3.Text" xml:space="preserve">
+    <value>Aspect ratio: 4:3</value>
+  </data>
+  <data name="Action_Aspect_21_9.Text" xml:space="preserve">
+    <value>Aspect ratio: 21:9</value>
+  </data>
+  <data name="Action_Reset_Video.Text" xml:space="preserve">
+    <value>Reset video adjustments</value>
+  </data>
+  <data name="Action_Next_Frame.Text" xml:space="preserve">
+    <value>Next frame</value>
+  </data>
+  <data name="Action_Previous_Frame.Text" xml:space="preserve">
+    <value>Previous frame</value>
+  </data>
+  <data name="Action_Set_Ab_Loop.Text" xml:space="preserve">
+    <value>Set A / B loop point</value>
+  </data>
+  <data name="Dvd_Insert_Body.Text" xml:space="preserve">
+    <value>Insert a DVD into your optical drive. Playback will start automatically once detected.</value>
+  </data>
+  <data name="Cd_Insert_Body.Text" xml:space="preserve">
+    <value>Insert an Audio CD into your optical drive. Playback will start automatically once detected.</value>
+  </data>
+  <data name="Dvd_Insert_Title.Text" xml:space="preserve">
+    <value>Insert DVD</value>
+  </data>
+  <data name="Cd_Insert_Title.Text" xml:space="preserve">
+    <value>Insert Audio CD</value>
+  </data>
+  <data name="Ui_Cancel.Text" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Status_Volume.Text" xml:space="preserve">
+    <value>Volume: {0}%</value>
+  </data>
+  <data name="Status_Seek.Text" xml:space="preserve">
+    <value>Seek: {0}</value>
+  </data>
+  <data name="Cast_Casting_Active.Text" xml:space="preserve">
+    <value>Casting active</value>
+  </data>
+  <data name="Cast_Looking.Text" xml:space="preserve">
+    <value>Looking for devices...</value>
+  </data>
+  <data name="Cast_No_Devices.Text" xml:space="preserve">
+    <value>No casting devices found nearby.</value>
+  </data>
+  <data name="Cast_To_Device.Text" xml:space="preserve">
+    <value>Cast to device</value>
+  </data>
+  <data name="Cast_Title.Text" xml:space="preserve">
+    <value>Cast</value>
+  </data>
+  <data name="Cast_Discovery_Unavailable.Text" xml:space="preserve">
+    <value>Device discovery unavailable.</value>
+  </data>
+  <data name="Cast_Connecting.Text" xml:space="preserve">
+    <value>Connecting to {0}...</value>
+  </data>
+  <data name="Cast_Device_Unavailable.Text" xml:space="preserve">
+    <value>Device unavailable.</value>
+  </data>
+  <data name="Cast_Casting_To.Text" xml:space="preserve">
+    <value>Casting to {0}</value>
+  </data>
+  <data name="Cast_Failed.Text" xml:space="preserve">
+    <value>Cast failed: {0}</value>
+  </data>
+  <data name="Picker_Png.Text" xml:space="preserve">
+    <value>PNG Image</value>
+  </data>
+  <data name="Picker_Jpeg.Text" xml:space="preserve">
+    <value>JPEG Image</value>
+  </data>
+  <data name="Picker_Unknown_App.Text" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+</root>

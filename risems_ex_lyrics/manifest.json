@@ -1,0 +1,8 @@
+{
+  "id": "risems-ex-lyrics",
+  "name": "Lyrics",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "entry": "risems_ex_lyrics.dll",
+  "provider": "Rise.Lyrics.LyricsProvider"
+}

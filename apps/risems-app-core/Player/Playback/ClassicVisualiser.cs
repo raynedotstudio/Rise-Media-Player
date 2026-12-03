@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace Rise.App.Player;
@@ -7,7 +9,92 @@ internal sealed class ClassicVisualiser
 {
     internal static bool TransparentBackground { get; set; }
     internal static bool UseAlbumArtColors { get; set; }
-    internal static (byte R, byte G, byte B)? AlbumArtAccentColor { get; set; }
+    internal const int PaletteSize = 8;
+    internal static (byte R, byte G, byte B)[]? AlbumArtPalette { get; set; }
+
+    // Builds the colour palette for a non-album-art source. Returns null for built-in colours.
+    internal static (byte R, byte G, byte B)[]? BuildPalette(string source, List<string> customColours)
+    {
+        switch (source)
+        {
+            case "SystemAccent":
+                try
+                {
+                    var accent = new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
+                    return AccentShades(accent.R, accent.G, accent.B);
+                }
+                catch { return null; }
+            case "Custom":
+                var parsed = customColours
+                    .Select(TryParseHex)
+                    .Where(c => c.HasValue)
+                    .Select(c => c!.Value)
+                    .Take(PaletteSize)
+                    .ToArray();
+                return parsed.Length > 0 ? parsed : null;
+            default:
+                return null;
+        }
+    }
+
+    // Shades of one hue: lighter, darker and more saturated variants of the accent.
+    private static (byte R, byte G, byte B)[] AccentShades(byte r, byte g, byte b)
+    {
+        RgbToHsv(r, g, b, out var h, out var s, out var v);
+        var shades = new List<(byte, byte, byte)>();
+        double[] values = { 1.0, 0.85, 0.7, 0.55, 1.0, 0.8, 0.6, 0.4 };
+        double[] sats = { 1.0, 0.9, 1.0, 0.85, 0.6, 0.7, 0.5, 0.8 };
+        for (var i = 0; i < PaletteSize; i++)
+        {
+            var (sr, sg, sb) = HsvToRgb(h, Math.Max(0.2, s * sats[i]), Math.Clamp(v * values[i] + (i >= 4 ? 0.15 : 0), 0.25, 1.0));
+            shades.Add((sr, sg, sb));
+        }
+        return shades.ToArray();
+    }
+
+    private static (byte R, byte G, byte B)? TryParseHex(string hex)
+    {
+        var text = hex.TrimStart('#');
+        if (text.Length == 8) text = text[2..];
+        if (text.Length != 6) return null;
+        try
+        {
+            return ((byte)Convert.ToInt32(text[..2], 16),
+                    (byte)Convert.ToInt32(text[2..4], 16),
+                    (byte)Convert.ToInt32(text[4..6], 16));
+        }
+        catch { return null; }
+    }
+
+    private static void RgbToHsv(byte r, byte g, byte b, out double h, out double s, out double v)
+    {
+        double rf = r / 255.0, gf = g / 255.0, bf = b / 255.0;
+        double max = Math.Max(rf, Math.Max(gf, bf)), min = Math.Min(rf, Math.Min(gf, bf));
+        double d = max - min;
+        v = max;
+        s = max <= 0 ? 0 : d / max;
+        if (d <= 0) { h = 0; return; }
+        if (max == rf) h = ((gf - bf) / d) % 6;
+        else if (max == gf) h = (bf - rf) / d + 2;
+        else h = (rf - gf) / d + 4;
+        h *= 60;
+        if (h < 0) h += 360;
+    }
+
+    private static (byte R, byte G, byte B) HsvToRgb(double h, double s, double v)
+    {
+        double c = v * s, x = c * (1 - Math.Abs((h / 60) % 2 - 1)), m = v - c;
+        (double r1, double g1, double b1) = h switch
+        {
+            < 60 => (c, x, 0d),
+            < 120 => (x, c, 0d),
+            < 180 => (0d, c, x),
+            < 240 => (0d, x, c),
+            < 300 => (x, 0d, c),
+            _ => (c, 0d, x),
+        };
+        return ((byte)Math.Clamp((r1 + m) * 255, 0, 255), (byte)Math.Clamp((g1 + m) * 255, 0, 255), (byte)Math.Clamp((b1 + m) * 255, 0, 255));
+    }
     internal const int Width = 640;
     internal const int Height = 360;
     private const int BandCount = 24;
@@ -21,6 +108,7 @@ internal sealed class ClassicVisualiser
 
     private readonly uint[] pixels = new uint[Width * Height];
     private readonly uint[] feedback = new uint[Width * Height];
+    private readonly uint[] outputPixels = new uint[Width * Height];
     private readonly float[] levels = new float[BandCount];
     private readonly float[] peaks = new float[BandCount];
     private readonly Particle[] particles = new Particle[MaxParticles];
@@ -118,26 +206,16 @@ internal sealed class ClassicVisualiser
         }
 
         phase += 0.032;
-        if (UseAlbumArtColors && AlbumArtAccentColor is var (ar, ag, ab))
-        {
-            for (var i = 0; i < pixels.Length; i++)
-            {
-                var c = pixels[i];
-                var r = (c >> 16) & 0xff;
-                var g = (c >> 8) & 0xff;
-                var b = c & 0xff;
-                var lum = Math.Max(r, Math.Max(g, b));
-                if (lum > 2)
-                {
-                    var nr = Math.Min(255u, (uint)(lum * ar / 255));
-                    var ng = Math.Min(255u, (uint)(lum * ag / 255));
-                    var nb = Math.Min(255u, (uint)(lum * ab / 255));
-                    pixels[i] = (c & 0xff000000u) | (nr << 16) | (ng << 8) | nb;
-                }
-            }
-        }
         if (!TransparentBackground)
-            return MemoryMarshal.AsBytes(pixels.AsSpan());
+        {
+            // Black is the effects' internal background marker. Tint a copy for output so the
+            // feedback buffers still see black and their fades are unchanged.
+            var background = AlbumBackgroundColor();
+            if (background == 0xff000000u) return MemoryMarshal.AsBytes(pixels.AsSpan());
+            pixels.AsSpan().CopyTo(outputPixels);
+            outputPixels.AsSpan().Replace(0xff000000u, background);
+            return MemoryMarshal.AsBytes(outputPixels.AsSpan());
+        }
 
         for (var i = 0; i < pixels.Length; i++)
         {
@@ -300,6 +378,31 @@ internal sealed class ClassicVisualiser
         return 0xff000000u | (r << 16) | (g << 8) | b;
     }
 
+    // Darkest album colour, lifted so the background is tinted rather than pure black.
+    private uint AlbumBackgroundColor()
+    {
+        var palette = AlbumArtPalette;
+        if (!UseAlbumArtColors || palette is not { Length: > 0 }) return 0xff000000u;
+        var darkest = palette[0];
+        var darkestLevel = int.MaxValue;
+        foreach (var (r, g, b) in palette)
+        {
+            var level = r + g + b;
+            if (level < darkestLevel) { darkestLevel = level; darkest = (r, g, b); }
+        }
+        var (dr, dg, db) = darkest;
+        return 0xff000000u | ((uint)(dr / 3 + 12) << 16) | ((uint)(dg / 3 + 12) << 8) | (uint)(db / 3 + 12);
+    }
+
+    // Returns the album-art palette colour for an element, or null when album-art colours are off.
+    private uint? PaletteColor(int index)
+    {
+        var palette = AlbumArtPalette;
+        if (!UseAlbumArtColors || palette is not { Length: > 0 }) return null;
+        var (r, g, b) = palette[index % palette.Length];
+        return 0xff000000u | ((uint)r << 16) | ((uint)g << 8) | b;
+    }
+
     // WMP 10: Alchemy - swirling kaleidoscopic plasma ribbons & blooming energy orbs
     private void DrawAlchemy(float bass)
     {
@@ -319,7 +422,7 @@ internal sealed class ClassicVisualiser
                 var angle = baseAngle + Math.Sin(t * Math.PI * 2 + phase * 2.1) * 0.55;
                 var x = cx + Math.Cos(angle) * r;
                 var y = cy + Math.Sin(angle) * r * 0.80;
-                var color = HsvColor(fold * 55 + step * 9 + phase * 55, 0.92, 1.0);
+                var color = PaletteColor(fold) ?? HsvColor(fold * 55 + step * 9 + phase * 55, 0.92, 1.0);
                 Line(prevX, prevY, x, y, color, 0.85f);
                 var mx = cx + Math.Cos(baseAngle - (angle - baseAngle)) * r;
                 var my = cy + Math.Sin(baseAngle - (angle - baseAngle)) * r * 0.80;
@@ -328,7 +431,7 @@ internal sealed class ClassicVisualiser
                 prevY = y;
             }
         }
-        FillCircle(cx, cy, 12 + bass * 32, HsvColor(phase * 85, 0.85, 1.0), 0.78f);
+        FillCircle(cx, cy, 12 + bass * 32, PaletteColor(0) ?? HsvColor(phase * 85, 0.85, 1.0), 0.78f);
     }
 
     // WMP 10: Bars and Waves -> Bars (classic green/yellow/red segmented LED bars + white peak caps)
@@ -345,7 +448,7 @@ internal sealed class ClassicVisualiser
             {
                 if ((bottom - y) % 6 >= 4) continue;
                 var ratio = (bottom - y) / (float)maxBarH;
-                var color = ratio > 0.75f ? 0xffff3020u : ratio > 0.45f ? 0xffffe020u : 0xff20e840u;
+                var color = PaletteColor(band) ?? (ratio > 0.75f ? 0xffff3020u : ratio > 0.45f ? 0xffffe020u : 0xff20e840u);
                 pixels.AsSpan(y * Width + left, right - left).Fill(color);
             }
             var peakY = bottom - (int)(peaks[band] * maxBarH);
@@ -368,8 +471,8 @@ internal sealed class ClassicVisualiser
                        + Math.Cos(x * 0.075 - phase * 3.4) * (amp * 35);
             if (x > 0)
             {
-                Line(prevX, prevY, x, y, 0xff28ff50u, 0.95f);
-                Line(prevX, prevY + 1, x, y + 1, 0xff109028u, 0.55f);
+                Line(prevX, prevY, x, y, PaletteColor(0) ?? 0xff28ff50u, 0.95f);
+                Line(prevX, prevY + 1, x, y + 1, PaletteColor(0) ?? 0xff109028u, 0.55f);
             }
             prevX = x;
             prevY = y;
@@ -386,7 +489,7 @@ internal sealed class ClassicVisualiser
             var left = band * Width / BandCount + 3;
             var right = (band + 1) * Width / BandCount - 3;
             var barH = (int)(levels[band] * maxBarH);
-            var color = HsvColor(185 + band * 2.5 + Math.Sin(phase) * 12, 0.85, 1.0);
+            var color = PaletteColor(band) ?? HsvColor(185 + band * 2.5 + Math.Sin(phase) * 12, 0.85, 1.0);
             for (var y = bottom - barH; y < bottom; y++)
             {
                 var alpha = 0.25f + 0.55f * ((bottom - y) / (float)Math.Max(1, barH));
@@ -397,7 +500,7 @@ internal sealed class ClassicVisualiser
         for (var x = 0; x < Width; x += 5)
         {
             var y = Height * 0.55 + Math.Sin(x * 0.018 + phase * 2.6) * (18 + bass * 65);
-            if (x > 0) Line(prevX, prevY, x, y, 0xff80f0ffu, 0.85f);
+            if (x > 0) Line(prevX, prevY, x, y, PaletteColor(1) ?? 0xff80f0ffu, 0.85f);
             prevX = x;
             prevY = y;
         }
@@ -416,7 +519,7 @@ internal sealed class ClassicVisualiser
             for (var y = bottom - barH; y < bottom; y++)
             {
                 var ratio = (bottom - y) / (float)Math.Max(1, barH);
-                var color = ratio > 0.72f ? 0xffff3010u : ratio > 0.35f ? 0xffff8810u : 0xffffe840u;
+                var color = PaletteColor(band) ?? (ratio > 0.72f ? 0xffff3010u : ratio > 0.35f ? 0xffff8810u : 0xffffe840u);
                 for (var x = left; x < right; x++) BlendPixel(x, y, color, 0.72f);
             }
             if (levels[band] > 0.45f)
@@ -428,7 +531,7 @@ internal sealed class ClassicVisualiser
                 p.Vx = (Random.Shared.NextSingle() - 0.5f) * 2.5f;
                 p.Vy = -(2.0f + levels[band] * 5.0f);
                 p.Life = 1.0f;
-                p.Color = 0xffffc030u;
+                p.Color = PaletteColor(band) ?? 0xffffc030u;
             }
         }
         for (var i = 0; i < MaxParticles; i++)
@@ -450,7 +553,7 @@ internal sealed class ClassicVisualiser
         for (var ring = 0; ring < 4; ring++)
         {
             var r = ((phase * 48 + ring * 45) % 180) + bass * 24;
-            var color = HsvColor(195 + ring * 38 + phase * 35, 0.9, 1.0);
+            var color = PaletteColor(ring) ?? HsvColor(195 + ring * 38 + phase * 35, 0.9, 1.0);
             var alpha = (float)(1.0 - r / 200.0) * 0.75f;
             for (var seg = 0; seg < RingSegments; seg += 2)
                 Line(cx + RingCos[seg] * r, cy + RingSin[seg] * r * 0.78,
@@ -468,12 +571,12 @@ internal sealed class ClassicVisualiser
                 var twist = baseAngle + t * 3.4;
                 var x = cx + Math.Cos(twist) * r;
                 var y = cy + Math.Sin(twist) * r * 0.78;
-                Line(prevX, prevY, x, y, HsvColor(arm * 60 + step * 8 + phase * 55, 0.92, 1.0), 0.88f);
+                Line(prevX, prevY, x, y, PaletteColor(arm) ?? HsvColor(arm * 60 + step * 8 + phase * 55, 0.92, 1.0), 0.88f);
                 prevX = x;
                 prevY = y;
             }
         }
-        FillCircle(cx, cy, 12 + bass * 24, HsvColor(phase * 80, 0.8, 1.0), 0.78f);
+        FillCircle(cx, cy, 12 + bass * 24, PaletteColor(0) ?? HsvColor(phase * 80, 0.8, 1.0), 0.78f);
     }
 
     // WMP 10: Ambience (soft glowing color-shifting ambient waves)
@@ -481,7 +584,7 @@ internal sealed class ClassicVisualiser
     {
         for (var layer = 0; layer < 5; layer++)
         {
-            var color = HsvColor(140 + layer * 42 + phase * 18, 0.85, 1.0);
+            var color = PaletteColor(layer) ?? HsvColor(140 + layer * 42 + phase * 18, 0.85, 1.0);
             double prevX = 0, prevY = Height * 0.5;
             for (var x = 0; x < Width; x += 6)
             {
@@ -516,7 +619,7 @@ internal sealed class ClassicVisualiser
                 p.Vx = (Random.Shared.NextSingle() - 0.5f) * 3.5f;
                 p.Vy = -(3.5f + levels[band] * 9.5f + bass * 2f);
                 p.Life = 1.0f;
-                p.Color = HsvColor(band * 15 + phase * 40, 0.9, 1.0);
+                p.Color = PaletteColor(band) ?? HsvColor(band * 15 + phase * 40, 0.9, 1.0);
             }
         }
         for (var i = 0; i < MaxParticles; i++)
@@ -547,7 +650,7 @@ internal sealed class ClassicVisualiser
             var sides = 5 + layer;
             var r = 34 + layer * 34 + levels[layer * 5] * 45 + bass * 24;
             var rot = phase * (layer % 2 == 0 ? 1.1 : -0.9) + layer * 0.5;
-            var color = HsvColor(layer * 75 + phase * 45, 0.9, 1.0);
+            var color = PaletteColor(layer) ?? HsvColor(layer * 75 + phase * 45, 0.9, 1.0);
             double firstX = 0, firstY = 0, prevX = 0, prevY = 0;
             for (var s = 0; s <= sides; s++)
             {

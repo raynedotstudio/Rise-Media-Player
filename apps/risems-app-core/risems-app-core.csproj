@@ -19,7 +19,7 @@
   <ItemGroup>
     <Compile Include="App.xaml.cs;ShellWindow.xaml.cs;Player\**\*.cs" />
     <Page Remove="**\*.xaml" />
-    <Page Include="ShellWindow.xaml;Player\Controls\NowPlayingBar.xaml;Player\Controls\PlayerTransportBar.xaml;Player\Pages\HomePage.xaml;Player\Pages\PlayerPage.xaml;Player\Pages\SettingsView.xaml;Player\Windows\SettingsWindow.xaml" />
+    <Page Include="ShellWindow.xaml;Player\Controls\NowPlayingBar.xaml;Player\Controls\PlayerTransportBar.xaml;Player\Pages\HomePage.xaml;Player\Pages\PlayerPage.xaml;Player\Pages\SettingsView.xaml;Player\Pages\WelcomePage.xaml;Player\Windows\SettingsWindow.xaml" />
     <Content Remove="Assets\**;Strings\**" />
     <Content Include="Assets\App\**" />
     <Content Include="Assets\Fonts\**" />
@@ -30,13 +30,20 @@
     <InternalsVisibleTo Include="Rise.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\extensions\risems-ex-amm\risems-ex-amm.csproj" />
+    <ProjectReference Include="..\..\risems_ex_contracts\risems_ex_contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="TagLibSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Player\Pages\WelcomePage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </None>
   </ItemGroup>
 </Project>
 

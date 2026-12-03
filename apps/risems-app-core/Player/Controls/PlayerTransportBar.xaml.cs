@@ -18,6 +18,23 @@ public sealed partial class PlayerTransportBar : UserControl
     private DispatcherTimer? volumeHoldTimer;
     private bool volumeHoldTriggered;
 
+    private void OnPlayPauseHoverChanged(object sender, PointerRoutedEventArgs args)
+    {
+        if (sender is not Button button || button.RenderTransform is not Microsoft.UI.Xaml.Media.ScaleTransform scale) return;
+        var target = button.IsPointerOver ? 1.12 : 1.0;
+        var ease = new Microsoft.UI.Xaml.Media.Animation.ElasticEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut, Oscillations = 2, Springiness = 6 };
+        var duration = new Microsoft.UI.Xaml.Duration(TimeSpan.FromMilliseconds(600));
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        foreach (var property in new[] { "ScaleX", "ScaleY" })
+        {
+            var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation { To = target, Duration = duration, EasingFunction = ease };
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, scale);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, property);
+            storyboard.Children.Add(anim);
+        }
+        storyboard.Begin();
+    }
+
     public PlayerTransportBar()
     {
         InitializeComponent();

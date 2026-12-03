@@ -11,29 +11,41 @@
             <RowDefinition x:Name="TitleBarRow" Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <ContentDialog x:Name="StreamDialog" Grid.RowSpan="2" Title="Open web stream" PrimaryButtonText="Play" SecondaryButtonText="Cancel" DefaultButton="Primary"
+        <ContentDialog x:Name="StreamDialog" Grid.RowSpan="2" x:Uid="StreamDialog" DefaultButton="Primary"
                        IsPrimaryButtonEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}" IsSecondaryButtonEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}" PrimaryButtonClick="OnStreamPlayClick">
             <StackPanel Spacing="16">
                 <FontIcon Glyph="&#xE774;" FontSize="40" HorizontalAlignment="Left" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock Text="Paste a direct media URL, HLS (.m3u8), DASH (.mpd) stream, or an HTML page containing a live or embedded video." TextWrapping="Wrap" />
-                <TextBox Header="Media URL" PlaceholderText="https://example.com/live.m3u8" Text="{x:Bind ViewModel.StreamAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Media URL" />
-                <TextBlock Text="HTTP, HTTPS, RTSP, RTMP and RTMPS" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Uid="StreamDialog_Help" TextWrapping="Wrap" />
+                <TextBox x:Uid="StreamDialog_Url" Text="{x:Bind ViewModel.StreamAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock x:Uid="StreamDialog_Protocols" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.BusyVisibility, Mode=OneWay}" />
                 <TextBlock Text="{x:Bind ViewModel.StreamError, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
             </StackPanel>
         </ContentDialog>
         <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
-            <ContentControl.ContentTransitions>
-                <TransitionCollection>
-                    <EntranceThemeTransition FromHorizontalOffset="40" IsStaggeringEnabled="False" />
-                </TransitionCollection>
-            </ContentControl.ContentTransitions>
+            <ProgressRing x:Name="LoadingRing" IsActive="True" Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </ContentControl>
+        <Border x:Name="NotificationBanner" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center" MinWidth="340" MaxWidth="560" Margin="16,56,16,0" Padding="16,12" CornerRadius="8" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Visibility="Collapsed">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="NotificationTransform" Y="-18" />
+            </Border.RenderTransform>
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="NotificationTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Name="NotificationBody" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="1" x:Uid="Common_Ok" VerticalAlignment="Center" MinWidth="68" Click="OnDismissNotificationClick" />
+            </Grid>
+        </Border>
         <TitleBar x:Name="PlayerTitleBar" Title="Rise Media Player" Height="48" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <TitleBar.LeftHeader>
                 <StackPanel Orientation="Horizontal" Spacing="2">
-                    <StackPanel x:Name="NavButtons" Orientation="Horizontal" Spacing="2">
-                        <Button x:Name="BackButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Click="OnBackButtonClick" PointerEntered="OnBackPointerEntered" PointerExited="OnBackPointerExited" PointerPressed="OnBackPointerPressed" PointerReleased="OnBackPointerReleased" AutomationProperties.Name="Back to home" ToolTipService.ToolTip="Back to home">
+                    <StackPanel x:Name="NavButtons" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0">
+                        <Button x:Name="BackButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Click="OnBackButtonClick" PointerEntered="OnBackPointerEntered" PointerExited="OnBackPointerExited" PointerPressed="OnBackPointerPressed" PointerReleased="OnBackPointerReleased" x:Uid="Shell_Back">
                             <Grid>
                                 <AnimatedIcon x:Name="BackAnimatedIcon" Width="16" Height="16">
                                     <animatedvisuals:AnimatedBackVisualSource />
@@ -44,19 +56,12 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    <Image x:Name="AppIconImage" Source="ms-appx:///Assets/App/StoreLogo.scale-400.png" Width="20" Height="20" Margin="8,0,4,0" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.NoMediaVisibility, Mode=OneWay}" />
-                    <Button x:Name="OpenMenuButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Visibility="Collapsed" AutomationProperties.Name="Open" ToolTipService.ToolTip="Open">
+                    <Image x:Name="AppIconImage" Source="ms-appx:///Assets/App/StoreLogo.scale-400.png" Width="16" Height="20" Margin="16,0,4,0" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.NoMediaVisibility, Mode=OneWay}" />
+                    <Button x:Name="OpenMenuButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Visibility="Collapsed" x:Uid="Shell_Open">
                         <FontIcon Glyph="&#xE838;" FontSize="14" />
                     </Button>
                 </StackPanel>
             </TitleBar.LeftHeader>
-            <TitleBar.RightHeader>
-                <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="SettingsButton" Width="36" Height="36" Margin="0" Background="Transparent" BorderThickness="0" Command="{x:Bind ViewModel.OpenSettingsCommand}" Visibility="{x:Bind ViewModel.NoMediaVisibility, Mode=OneWay}" AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings">
-                        <FontIcon Glyph="&#xE713;" FontSize="14" />
-                    </Button>
-                </StackPanel>
-            </TitleBar.RightHeader>
         </TitleBar>
     </Grid>
 </Window>

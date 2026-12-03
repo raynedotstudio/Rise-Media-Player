@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Rise.Amm</RootNamespace>
+    <AssemblyName>risems-ex-amm</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rise.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\risems_ex_contracts\risems_ex_contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="TagLibSharp" Private="true" />
+  </ItemGroup>
+  <Target Name="PackageRisex" AfterTargets="Build">
+    <PropertyGroup>
+      <RisexStaging>$(OutDir)risex\</RisexStaging>
+      <RisexFile>$(MSBuildProjectDirectory)\dist\risems-ex-amm.risex</RisexFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(RisexStaging)" />
+    <ItemGroup>
+      <RisexFiles Include="$(OutDir)risems-ex-amm.dll;$(OutDir)risems_ex_contracts.dll" />
+      <RisexFiles Include="$(NuGetPackageRoot)taglibsharp\2.3.0\lib\netstandard2.0\TagLibSharp.dll" />
+      <RisexFiles Include="$(NuGetPackageRoot)communitytoolkit.winui.controls.segmented\8.2.251219\lib\net9.0-windows10.0.19041\CommunityToolkit.WinUI.Controls.Segmented.dll" />
+      <RisexFiles Include="Assets\convert.ico;Assets\properties.ico" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RisexFiles)" DestinationFolder="$(RisexStaging)" SkipUnchangedFiles="true" Condition="Exists('%(RisexFiles.FullPath)')" />
+    <Copy SourceFiles="manifest.json" DestinationFolder="$(RisexStaging)" />
+    <MakeDir Directories="$(MSBuildProjectDirectory)\dist" />
+    <Delete Files="$(RisexFile)" />
+    <ZipDirectory SourceDirectory="$(RisexStaging)" DestinationFile="$(RisexFile)" />
+  </Target>
+</Project>
+

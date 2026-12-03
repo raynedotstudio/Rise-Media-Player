@@ -141,6 +141,14 @@
               </uap:SupportedFileTypes>
             </uap:FileTypeAssociation>
           </uap:Extension>
+          <uap:Extension Category="windows.fileTypeAssociation">
+            <uap:FileTypeAssociation Name="risex">
+              <uap:DisplayName>Rise Media Player extension</uap:DisplayName>
+              <uap:SupportedFileTypes>
+                <uap:FileType>.risex</uap:FileType>
+              </uap:SupportedFileTypes>
+            </uap:FileTypeAssociation>
+          </uap:Extension>
           <com:Extension Category="windows.comServer">
             <com:ComServer>
               <com:ExeServer Executable="Rise Media Player.exe" Arguments="--com-server" DisplayName="Rise Media Suite Context Menu">

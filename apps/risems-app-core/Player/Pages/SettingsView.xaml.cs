@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
+using Rise.App.Player.Extensions;
 using Windows.System;
 
 namespace Rise.App.Player;
@@ -13,17 +15,52 @@ public sealed partial class SettingsView : UserControl
 
     public PlayerViewModel ViewModel { get; }
 
-    public SettingsView(PlayerViewModel viewModel, Action<ElementTheme> onThemeChanged)
+    public SettingsView(PlayerViewModel viewModel, Action<ElementTheme> onThemeChanged, bool compactSidebar = false)
     {
         ViewModel = viewModel;
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
 
+        if (compactSidebar)
+        {
+            // The sidebar shows only the sections that matter while playing; the full page keeps all of them.
+            SettingsTitle.Visibility = Visibility.Collapsed;
+            AppearanceSection.Visibility = Visibility.Collapsed;
+            AmmSection.Visibility = Visibility.Collapsed;
+            ExtensionsSection.Visibility = Visibility.Collapsed;
+            AboutSection.Visibility = Visibility.Collapsed;
+            ResetSection.Visibility = Visibility.Collapsed;
+        }
+
         UpdateComponentStates();
+        RefreshExtensionList();
 
         RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
         SyncControlsFromState();
     }
+
+    private void RefreshExtensionList()
+    {
+        InstalledExtensionsList.ItemsSource = ExtensionStore.ListInstalled()
+            .Select(m => new InstalledExtensionItem(m.Id, m.Name, m.Version))
+            .ToList();
+    }
+
+    private async void OnInstallExtensionClick(object sender, RoutedEventArgs e)
+    {
+        var owner = App.CurrentWindowHandle;
+        await ViewModel.InstallExtensionAsync(owner);
+        RefreshExtensionList();
+    }
+
+    private void OnRemoveExtensionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string id }) return;
+        var name = ExtensionStore.ListInstalled().FirstOrDefault(m => m.Id == id)?.Name ?? id;
+        ViewModel.RemoveExtension(id, name);
+        RefreshExtensionList();
+    }
+
 
     private void SyncControlsFromState()
     {
@@ -31,12 +68,16 @@ public sealed partial class SettingsView : UserControl
         try
         {
             SelectByTag(ThemeCombo, PlayerSettings.LoadTheme().ToString());
+            SelectByTag(LanguageCombo, PlayerSettings.LoadLanguage());
             SelectByTag(LayoutCombo, ViewModel.LayoutMode.ToString());
             SelectByTag(BackdropCombo, PlayerSettings.LoadNowPlayingBackdrop());
             SelectByTag(VisualisationCombo, ViewModel.Visualisation.ToString());
             VisualiserModeToggle.IsOn = ViewModel.VisualiserMode;
-            UseAlbumArtColorsToggle.IsOn = PlayerSettings.LoadUseAlbumArtVisualiserColors();
+            SelectByTag(VisualiserColourSourceCombo, PlayerSettings.LoadVisualiserColourSource());
+            RebuildCustomColourSwatches();
             PreservePitchToggle.IsOn = ViewModel.IsPitchPreserved;
+            CrossfadeToggle.IsOn = PlayerSettings.LoadCrossfadeEnabled();
+            InitializeCrossfadeLengthCombo(PlayerSettings.LoadCrossfadeSeconds());
             SelectByTag(SoundProfileCombo, ViewModel.SoundProfile.ToString());
             AdvancedModeToggle.IsOn = PlayerSettings.LoadAdvancedMode();
             LyricsInternetToggle.IsOn = PlayerSettings.LoadLyricsInternetFallback();
@@ -79,6 +120,15 @@ public sealed partial class SettingsView : UserControl
         onThemeChanged(theme);
     }
 
+    private void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || LanguageCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (string.IsNullOrEmpty(tag) || tag == PlayerSettings.LoadLanguage()) return;
+        PlayerSettings.SaveLanguage(tag);
+        LanguageRestartNote.Visibility = Visibility.Visible;
+    }
+
     private void OnLayoutSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (initializing || LayoutCombo.SelectedItem is not ComboBoxItem item) return;
@@ -103,6 +153,37 @@ public sealed partial class SettingsView : UserControl
         if (initializing) return;
         ViewModel.VisualiserMode = VisualiserModeToggle.IsOn;
     }
+
+    private bool crossfadeInitializing;
+
+    private void InitializeCrossfadeLengthCombo(int seconds)
+    {
+        crossfadeInitializing = true;
+        try
+        {
+            CrossfadeLengthCombo.Items.Clear();
+            for (var s = PlayerSettings.MinCrossfadeSeconds; s <= PlayerSettings.MaxCrossfadeSeconds; s++)
+                CrossfadeLengthCombo.Items.Add($"{s} s");
+            CrossfadeLengthCombo.SelectedIndex = Math.Clamp(seconds, PlayerSettings.MinCrossfadeSeconds, PlayerSettings.MaxCrossfadeSeconds) - PlayerSettings.MinCrossfadeSeconds;
+        }
+        finally { crossfadeInitializing = false; }
+    }
+
+    private void OnCrossfadeToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveCrossfadeEnabled(CrossfadeToggle.IsOn);
+        ApplyCrossfadeToPlayback();
+    }
+
+    private void OnCrossfadeLengthChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || crossfadeInitializing || CrossfadeLengthCombo.SelectedIndex < 0) return;
+        PlayerSettings.SaveCrossfadeSeconds(CrossfadeLengthCombo.SelectedIndex + PlayerSettings.MinCrossfadeSeconds);
+        ApplyCrossfadeToPlayback();
+    }
+
+    private void ApplyCrossfadeToPlayback() => ViewModel.ApplyCrossfadeSettings();
 
     private void OnPreservePitchToggled(object sender, RoutedEventArgs e)
     {
@@ -211,12 +292,114 @@ public sealed partial class SettingsView : UserControl
         catch { }
     }
 
-    private void OnUseAlbumArtColorsToggled(object sender, RoutedEventArgs e)
+    private void OnVisualiserColourSourceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (initializing) return;
-        bool on = UseAlbumArtColorsToggle.IsOn;
-        PlayerSettings.SaveUseAlbumArtVisualiserColors(on);
-        ClassicVisualiser.UseAlbumArtColors = on;
+        if (initializing || VisualiserColourSourceCombo.SelectedItem is not ComboBoxItem item) return;
+        var source = item.Tag?.ToString() ?? "AlbumArt";
+        PlayerSettings.SaveVisualiserColourSource(source);
+        CustomColoursCard.Visibility = source == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+        ViewModel.RefreshVisualiserPalette();
+    }
+
+    private void RebuildCustomColourSwatches()
+    {
+        CustomColourSwatches.Children.Clear();
+        var colours = PlayerSettings.LoadCustomVisualiserColours();
+        CustomColoursCard.Visibility = PlayerSettings.LoadVisualiserColourSource() == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+        AddCustomColourButton.IsEnabled = colours.Count < 8;
+        for (var i = 0; i < colours.Count; i++)
+        {
+            var index = i;
+            var colour = new Microsoft.UI.Xaml.Media.SolidColorBrush(ParseHexColor(colours[i]));
+            var swatch = new Button
+            {
+                Padding = new Thickness(0),
+                Width = 36,
+                Height = 36,
+                CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0x40, 0x80, 0x80, 0x80)),
+                Background = colour,
+                Content = null,
+            };
+            swatch.Click += (_, _) => OpenCustomColourPicker(index, swatch);
+
+            var removeItem = new MenuFlyoutItem { Text = "Remove", Icon = new FontIcon { Glyph = "\uE74D" }, IsEnabled = colours.Count > 1 };
+            removeItem.Click += (_, _) => RemoveCustomColour(index);
+            swatch.ContextFlyout = new MenuFlyout { Items = { removeItem } };
+
+            var remove = new Button
+            {
+                Content = new FontIcon { Glyph = "\uE711", FontSize = 10 },
+                Width = 20,
+                Height = 20,
+                Padding = new Thickness(0),
+                MinWidth = 0,
+                MinHeight = 0,
+                CornerRadius = new CornerRadius(10),
+                Margin = new Thickness(0, -6, -6, 0),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsEnabled = colours.Count > 1,
+            };
+            remove.Click += (_, _) => RemoveCustomColour(index);
+
+            var cell = new Grid { Width = 36, Height = 36 };
+            cell.Children.Add(swatch);
+            cell.Children.Add(remove);
+            CustomColourSwatches.Children.Add(cell);
+        }
+    }
+
+    private void RemoveCustomColour(int index)
+    {
+        var list = PlayerSettings.LoadCustomVisualiserColours();
+        if (list.Count <= 1 || index < 0 || index >= list.Count) return;
+        list.RemoveAt(index);
+        PlayerSettings.SaveCustomVisualiserColours(list);
+        RebuildCustomColourSwatches();
+        ViewModel.RefreshVisualiserPalette();
+    }
+
+    private void OpenCustomColourPicker(int index, Button anchor)
+    {
+        var colours = PlayerSettings.LoadCustomVisualiserColours();
+        var picker = new ColorPicker
+        {
+            IsAlphaEnabled = false,
+            IsColorChannelTextInputVisible = false,
+            IsHexInputVisible = true,
+            Color = ParseHexColor(colours[index]),
+        };
+        var flyout = new Flyout { Content = picker };
+        picker.ColorChanged += (_, args) =>
+        {
+            var list = PlayerSettings.LoadCustomVisualiserColours();
+            list[index] = $"#{args.NewColor.R:X2}{args.NewColor.G:X2}{args.NewColor.B:X2}";
+            PlayerSettings.SaveCustomVisualiserColours(list);
+            RebuildCustomColourSwatches();
+            ViewModel.RefreshVisualiserPalette();
+        };
+        flyout.ShowAt(anchor);
+    }
+
+    private void OnAddCustomColourClick(object sender, RoutedEventArgs e)
+    {
+        var list = PlayerSettings.LoadCustomVisualiserColours();
+        if (list.Count >= 8) return;
+        list.Add("#FF3B30");
+        PlayerSettings.SaveCustomVisualiserColours(list);
+        RebuildCustomColourSwatches();
+        ViewModel.RefreshVisualiserPalette();
+    }
+
+    private static Windows.UI.Color ParseHexColor(string hex)
+    {
+        var text = hex.TrimStart('#');
+        return Windows.UI.Color.FromArgb(0xFF,
+            Convert.ToByte(text[..2], 16),
+            Convert.ToByte(text[2..4], 16),
+            Convert.ToByte(text[4..6], 16));
     }
 
     internal async System.Threading.Tasks.Task RunSettingsSelfTestAsync(Action<string> log)
@@ -233,6 +416,7 @@ public sealed partial class SettingsView : UserControl
         var origVis = ViewModel.Visualisation;
         var origVisMode = ViewModel.VisualiserMode;
         var origArtColors = PlayerSettings.LoadUseAlbumArtVisualiserColors();
+        var origColourSource = PlayerSettings.LoadVisualiserColourSource();
         var origPitch = ViewModel.IsPitchPreserved;
         var origSound = ViewModel.SoundProfile;
         var origAdv = PlayerSettings.LoadAdvancedMode();
@@ -263,9 +447,12 @@ public sealed partial class SettingsView : UserControl
             await System.Threading.Tasks.Task.Delay(50);
             Check("VisualiserMode", ViewModel.VisualiserMode == !origVisMode && ClassicVisualiser.TransparentBackground == origVisMode);
 
-            UseAlbumArtColorsToggle.IsOn = !origArtColors;
+            SelectByTag(VisualiserColourSourceCombo, "Custom");
             await System.Threading.Tasks.Task.Delay(50);
-            Check("UseAlbumArtColors", PlayerSettings.LoadUseAlbumArtVisualiserColors() == !origArtColors && ClassicVisualiser.UseAlbumArtColors == !origArtColors);
+            Check("VisualiserColourSource=Custom", PlayerSettings.LoadVisualiserColourSource() == "Custom" && CustomColoursCard.Visibility == Visibility.Visible);
+            SelectByTag(VisualiserColourSourceCombo, origColourSource);
+            await System.Threading.Tasks.Task.Delay(50);
+            Check("VisualiserColourSource restored", PlayerSettings.LoadVisualiserColourSource() == origColourSource);
 
             PreservePitchToggle.IsOn = !origPitch;
             await System.Threading.Tasks.Task.Delay(50);
@@ -311,7 +498,7 @@ public sealed partial class SettingsView : UserControl
             ViewModel.SelectPlayerLayoutCommand.Execute(origLayout.ToString());
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(origVis.ToString());
             ViewModel.VisualiserMode = origVisMode;
-            PlayerSettings.SaveUseAlbumArtVisualiserColors(origArtColors);
+            PlayerSettings.SaveVisualiserColourSource(origColourSource);
             ClassicVisualiser.UseAlbumArtColors = origArtColors;
             PlayerSettings.SaveNowPlayingBackdrop(origBackdrop);
             ViewModel.NotifyBackdropChanged();
@@ -326,35 +513,9 @@ public sealed partial class SettingsView : UserControl
     {
         var eqEnabled = PlayerSettings.IsComponentEnabled("Equaliser");
         var eqInstalled = eqEnabled && ViewModel.IsEqualiserInstalled;
-        var ammEnabled = PlayerSettings.IsComponentEnabled("Amm");
-        var ammInstalled = ShellContextMenuRegistrar.IsAmmInstalled();
-
-        EqualiserComponentStatus.Text = !eqEnabled ? "Removed" : (eqInstalled ? "Installed" : "Not installed");
-        AmmComponentStatus.Text = !ammEnabled ? "Removed" : (ammInstalled ? "Installed" : "Not installed");
-
-        EqualiserComponentToggleButton.Content = eqEnabled ? "Remove" : "Install";
-        AmmComponentToggleButton.Content = ammEnabled ? "Remove" : "Install";
+        var ammInstalled = ViewModel.AmmExtensionLoaded;
 
         EqualiserSection.Visibility = eqInstalled ? Visibility.Visible : Visibility.Collapsed;
-        AmmSection.Visibility = ammEnabled ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private async void OnToggleComponentClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string key }) return;
-        var nextEnabled = !PlayerSettings.IsComponentEnabled(key);
-        PlayerSettings.SetComponentEnabled(key, nextEnabled);
-
-        if (key == "Equaliser")
-        {
-            ViewModel.IsEqualiserInstalled = nextEnabled && await EqualiserBridge.IsInstalledAsync();
-        }
-        else if (key == "Amm")
-        {
-            ShellContextMenuRegistrar.Register();
-        }
-
-        UpdateComponentStates();
-        SyncControlsFromState();
+        AmmSection.Visibility = ammInstalled ? Visibility.Visible : Visibility.Collapsed;
     }
 }

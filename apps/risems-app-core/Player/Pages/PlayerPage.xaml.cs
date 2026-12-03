@@ -5,6 +5,9 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
+using Rise.App.Player.Extensions;
+using Rise.App.Player.Services;
+using Rise.Lyrics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -18,23 +21,17 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 {
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer timer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer hoverTimer;
-    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer lyricsTimer;
-    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer lyricsScrollIdleTimer;
-    private bool lyricsUserScrolling;
-    private readonly List<(LyricLine Line, Border RowHost, FrameworkElement Container, ScaleTransform Scale, List<WordVisual> Words)> lyricVisuals = new();
-    private LyricLine? lastAnimatedLyric;
+    private ILyricsActivation? lyricsView;
+    private ILyricsView? attachedLyricsProvider;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? panelColumnTimer;
+    private const double PanelColumnDefaultWidth = 360;
+    private const double PanelColumnMinWidth = 280;
+    private const double PanelColumnMinVideoWidth = 420;
+    private const double PanelColumnDurationMs = 260;
+    private double panelColumnWidth = PanelColumnDefaultWidth;
     private double lastMusicShiftX;
     private double lastMusicShiftY = double.NaN;
-
-    private sealed class WordVisual
-    {
-        public required LyricWord Word { get; init; }
-        public required TextBlock Block { get; init; }
-        public required CompositeTransform Transform { get; init; }
-        public bool IsLit { get; set; }
-    }
     private MediaProperties? lastTrackProps;
-    private bool lyricsDirty;
     private readonly IntPtr windowHandle;
     private readonly PlayerMenus menus;
     private long lastInteraction = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -79,6 +76,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         windowHandle = owner;
         ViewModel = viewModel;
         InitializeComponent();
+        AttachLyricsView();
+        panelColumnWidth = PlayerSettings.LoadSidebarWidth(PanelColumnDefaultWidth);
         menus = new PlayerMenus(viewModel, owner);
         OptionsButton.Flyout = menus.Options;
         TracksButton.Flyout = menus.Tracks;
@@ -88,13 +87,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ViewModel.CopySnapshotRequested += async (_, _) => await CopySnapshotToClipboardAsync();
         ViewModel.SaveSnapshotRequested += async (_, _) => await SaveSnapshotAsAsync();
         ViewModel.LoadLrcRequested += async (_, _) => await PickAndLoadLrcAsync();
-        ViewModel.LyricsChanged += (_, _) =>
-        {
-            UpdateLyricsAttribution();
-            if (ViewModel.ShowLyrics) RebuildLyricsView();
-            else lyricsDirty = true;
-        };
-        ViewModel.ActiveLyricLineChanged += (_, line) => AnimateActiveLyric(line);
         ViewModel.VisualisationChanging += (_, _) => AnimateVisualiserTransition(fadeOut: true);
         ViewModel.VisualisationChanged += (_, _) => AnimateVisualiserTransition(fadeOut: false);
         ViewModel.PlaybackEnded += OnPlaybackEnded;
@@ -132,17 +124,10 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         hoverTimer = DispatcherQueue.CreateTimer();
         hoverTimer.Interval = TimeSpan.FromMilliseconds(100);
         hoverTimer.Tick += (_, _) => UpdateHover();
-        lyricsTimer = DispatcherQueue.CreateTimer();
-        lyricsTimer.Interval = TimeSpan.FromMilliseconds(60);
-        lyricsTimer.Tick += (_, _) => UpdateLyricWordHighlights();
-        lyricsScrollIdleTimer = DispatcherQueue.CreateTimer();
-        lyricsScrollIdleTimer.Interval = TimeSpan.FromMilliseconds(1500);
-        lyricsScrollIdleTimer.IsRepeating = false;
-        lyricsScrollIdleTimer.Tick += (_, _) => SetLyricsUserScrolling(false);
-        LyricsScroll.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnLyricsWheel), true);
-        LyricsScroll.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnLyricsTouch), true);
-        RebuildLyricsView();
         ViewModel.PropertyChanged += OnViewModelChanged;
+        ViewModel.QueueChanged += (_, _) => RefreshQueueList();
+        ViewModel.QueueShuffleChanging += (_, _) => AnimateQueueShuffle();
+        RefreshQueueList();
         WindowLayout.SizeChanged += (_, _) => { UpdateTransportLayout(); UpdateVideoBounds(); UpdatePopupSizes(); UpdateMusicNowPlayingShift(); };
         MediaSpace.SizeChanged += (_, _) => UpdateVideoBounds();
         Root.LayoutUpdated += (_, _) => UpdateVideoBounds();
@@ -152,6 +137,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         TrackFlyout(AdvancedConsoleAnchor.Flyout);
         TransportRow.SizeChanged += (_, _) => UpdateTransportLayout();
         Root.SizeChanged += (_, _) => { UpdateTransportLayout(); UpdateMusicNowPlayingShift(); };
+        // The toolkit splitter has no drag-complete event, so save when the pointer is released over it.
+        PanelSplitter.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => RememberPanelWidth()), handledEventsToo: true);
+        PanelSplitter.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) => RememberPanelWidth()), handledEventsToo: true);
         UpdateTransportLayout();
         UpdateControls();
     }
@@ -198,16 +186,11 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         {
             if (ViewModel.ShowQueue && ViewModel.HasMedia)
             {
-                QueuePanel.Visibility = Visibility.Visible;
-                QueuePanel.Margin = PinnedLyricsMargin(ControlsRevealed);
-                HoverAnimation.SlideInX(QueuePanel);
+                ShowSidebarPage(QueuePanel);
             }
             else if (QueuePanel.Visibility == Visibility.Visible)
             {
-                HoverAnimation.SlideOutX(QueuePanel, () =>
-                {
-                    if (!ViewModel.ShowQueue) QueuePanel.Visibility = Visibility.Collapsed;
-                });
+                HideSidebarPage(QueuePanel);
             }
             UpdateControls();
             UpdateMusicNowPlayingShift();
@@ -216,27 +199,29 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         {
             if (ViewModel.ShowLyrics && ViewModel.IsMusic)
             {
-                if (lyricsDirty) RebuildLyricsView();
-                lyricsTimer.Start();
-                AnimateActiveLyric(ViewModel.ActiveLyricLine);
-                ShowLyricsPanel();
+                if (lyricsView == null) AttachLyricsView();
+                lyricsView?.SetActive(true);
+                ShowSidebarPage(LyricsPanel);
             }
             else
             {
-                lyricsTimer.Stop();
-                HideLyricsPanel();
+                lyricsView?.SetActive(false);
+                HideSidebarPage(LyricsPanel);
             }
             UpdateControls();
             UpdateMusicNowPlayingShift();
         }
-        if (args.PropertyName is nameof(PlayerViewModel.Error) or nameof(PlayerViewModel.StatusMessage))
-            UpdateNotificationBanner();
         if (args.PropertyName is nameof(PlayerViewModel.HasMedia) or nameof(PlayerViewModel.ShowProperties)
             or nameof(PlayerViewModel.ArtworkVisibility) or nameof(PlayerViewModel.Properties)
             or nameof(PlayerViewModel.UsesDarkVisualiserOverlay)
             or nameof(PlayerViewModel.VisualiserMode) or nameof(PlayerViewModel.IsVisualising)
             or nameof(PlayerViewModel.IsPlaying))
         {
+            if (args.PropertyName == nameof(PlayerViewModel.IsPlaying))
+            {
+                if (ViewModel.IsPlaying) StartWaveformAnimation();
+                else StopWaveformAnimation();
+            }
             UpdateControls();
             UpdatePanelBackgrounds();
             UpdateMusicNowPlayingShift();
@@ -258,7 +243,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         }
     }
 
-    private PlayerLayoutMode appliedLayout = PlayerLayoutMode.Default;
+    private PlayerLayoutMode? appliedLayout;
 
     private void ApplyPlayerLayout()
     {
@@ -281,7 +266,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
             foreach (UIElement e in new UIElement[] { ShuffleButton, SkipBackButton, PreviousButton, PlayPauseButton, NextButton, SkipForwardButton, RepeatButton })
                 CenterTransportControls.Children.Add(e);
-            foreach (UIElement e in new UIElement[] { VolumeButton, LyricsButton, QueueButton, FullScreenButton, OptionsButton })
+            foreach (UIElement e in new UIElement[] { VolumeButton, LyricsButton, QueueButton, SettingsPanelButton, FullScreenButton, OptionsButton })
                 SecondaryControls.Children.Add(e);
         }
         else
@@ -295,7 +280,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
             foreach (UIElement e in new UIElement[] { PlayPauseButton, SkipBackButton, PreviousButton, NextButton, SkipForwardButton, TimeInformation })
                 TransportControls.Children.Add(e);
-            foreach (UIElement e in new UIElement[] { VolumeButton, QueueButton, LyricsButton, TracksButton, VideoFitButton, FullScreenButton, OptionsButton })
+            foreach (UIElement e in new UIElement[] { VolumeButton, QueueButton, SettingsPanelButton, LyricsButton, TracksButton, VideoFitButton, FullScreenButton, OptionsButton })
                 SecondaryControls.Children.Add(e);
             foreach (UIElement e in new UIElement[] { ShuffleButton, RepeatButton })
                 QueueHeaderControls.Children.Add(e);
@@ -365,7 +350,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             (RepeatButton, TransportControl.Repeat, true),
             (QueueButton, TransportControl.Queue, ViewModel.HasMultipleFiles),
             (ShuffleButton, TransportControl.Shuffle, true),
-            (LyricsButton, TransportControl.Lyrics, ViewModel.IsMusic),
+            (LyricsButton, TransportControl.Lyrics, ViewModel.CanShowLyrics),
             (TracksButton, TransportControl.Tracks, !isWmp && ViewModel.CanShowTracks),
             (VideoFitButton, TransportControl.Fit, !isWmp && ViewModel.CanSetVideoFit),
             (FullScreenButton, TransportControl.FullScreen, ViewModel.CanFullScreen)
@@ -407,16 +392,16 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         if (isLightWindow)
         {
             VisualiserAcrylicBrush.TintColor = Windows.UI.Color.FromArgb(0xFF, 0xF5, 0xF5, 0xF5);
-            VisualiserAcrylicBrush.FallbackColor = Windows.UI.Color.FromArgb(0xD8, 0xF5, 0xF5, 0xF5);
-            VisualiserAcrylicBrush.TintOpacity = 0.65;
-            VisualiserAcrylicBrush.TintLuminosityOpacity = 0.72;
+            VisualiserAcrylicBrush.FallbackColor = Windows.UI.Color.FromArgb(0xB8, 0xF5, 0xF5, 0xF5);
+            VisualiserAcrylicBrush.TintOpacity = 0.50;
+            VisualiserAcrylicBrush.TintLuminosityOpacity = 0.55;
         }
         else
         {
             VisualiserAcrylicBrush.TintColor = Windows.UI.Color.FromArgb(0xFF, 0x1A, 0x1A, 0x1A);
-            VisualiserAcrylicBrush.FallbackColor = Windows.UI.Color.FromArgb(0xCC, 0x1A, 0x1A, 0x1A);
-            VisualiserAcrylicBrush.TintOpacity = 0.60;
-            VisualiserAcrylicBrush.TintLuminosityOpacity = 0.68;
+            VisualiserAcrylicBrush.FallbackColor = Windows.UI.Color.FromArgb(0xB3, 0x1A, 0x1A, 0x1A);
+            VisualiserAcrylicBrush.TintOpacity = 0.40;
+            VisualiserAcrylicBrush.TintLuminosityOpacity = 0.50;
         }
 
         var darkCards = !isLightWindow || ViewModel.Properties?.IsVideo == true || (ViewModel.IsVisualising && !transparentVis);
@@ -666,8 +651,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         var label = new TextBlock
         {
             Text = dvd
-                ? "Insert a DVD into your optical drive. Playback will start automatically once detected."
-                : "Insert an Audio CD into your optical drive. Playback will start automatically once detected.",
+                ? Strings.Get("Dvd_Insert_Body.Text")
+                : Strings.Get("Cd_Insert_Body.Text"),
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -680,9 +665,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
         var dialog = new ContentDialog
         {
-            Title = dvd ? "Insert DVD" : "Insert Audio CD",
+            Title = dvd ? Strings.Get("Dvd_Insert_Title.Text") : Strings.Get("Cd_Insert_Title.Text"),
             Content = content,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Strings.Get("Ui_Cancel.Text"),
             XamlRoot = xamlRoot
         };
 
@@ -723,6 +708,73 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         if (args.ClickedItem is QueueItem item) ViewModel.PlayQueueItemCommand.Execute(item);
     }
 
+    private bool queueAlbumTabSelected;
+
+    private void OnQueueTabsSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        queueAlbumTabSelected = QueueTabs.SelectedIndex == 1;
+        RefreshQueueList();
+    }
+
+    private void RefreshQueueList()
+    {
+        if (QueueList == null || QueueEmptyText == null) return;
+        QueueList.ItemsSource = queueAlbumTabSelected ? ViewModel.QueueAlbumItems : ViewModel.QueueItems;
+        QueueEmptyText.Visibility = queueAlbumTabSelected && ViewModel.QueueAlbumItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (pendingQueueShuffleAnimation)
+        {
+            pendingQueueShuffleAnimation = false;
+            AnimateQueueIn();
+        }
+    }
+
+    private bool pendingQueueShuffleAnimation;
+
+    private void AnimateQueueShuffle()
+    {
+        if (QueuePanel.Visibility != Visibility.Visible || QueueList == null)
+        {
+            pendingQueueShuffleAnimation = false;
+            return;
+        }
+        pendingQueueShuffleAnimation = true;
+        RunQueueListAnimation(0, 1, 0, 12, TimeSpan.FromMilliseconds(120));
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(120);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            RefreshQueueList();
+        };
+        timer.Start();
+    }
+
+    private void AnimateQueueIn()
+    {
+        RunQueueListAnimation(0, 1, -12, 0, TimeSpan.FromMilliseconds(160));
+    }
+
+    private void RunQueueListAnimation(double fromOpacity, double toOpacity, double fromY, double toY, TimeSpan duration)
+    {
+        if (QueueList == null) return;
+        if (QueueList.RenderTransform is not TranslateTransform translate)
+        {
+            translate = new TranslateTransform();
+            QueueList.RenderTransform = translate;
+        }
+        var storyboard = new Storyboard();
+        var opacity = new DoubleAnimation { From = fromOpacity, To = toOpacity, Duration = duration, EnableDependentAnimation = true };
+        Storyboard.SetTarget(opacity, QueueList);
+        Storyboard.SetTargetProperty(opacity, "Opacity");
+        var slide = new DoubleAnimation { From = fromY, To = toY, Duration = duration, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+        Storyboard.SetTarget(slide, translate);
+        Storyboard.SetTargetProperty(slide, "Y");
+        storyboard.Children.Add(opacity);
+        storyboard.Children.Add(slide);
+        storyboard.Begin();
+    }
+
     private void OnRemoveQueueItemClick(object sender, RoutedEventArgs args)
     {
         if (sender is FrameworkElement { Tag: QueueItem item }) ViewModel.RemoveQueueItemCommand.Execute(item);
@@ -735,32 +787,104 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void OnQueueRowPointerEntered(object sender, PointerRoutedEventArgs args)
     {
-        if (sender is Grid row) SetQueueRowHovered(row, true);
+        if (sender is Border row) SetQueueRowHovered(row, true);
     }
 
     private void OnQueueRowPointerExited(object sender, PointerRoutedEventArgs args)
     {
-        if (sender is Grid row) SetQueueRowHovered(row, false);
+        if (sender is Border row) SetQueueRowHovered(row, false);
     }
 
-    private void SetQueueRowHovered(Grid row, bool hovered)
+    private void SetQueueRowHovered(Border row, bool hovered)
     {
         var isCurrent = row.DataContext is QueueItem { IsCurrent: true };
         var showPlayPause = hovered && isCurrent;
-        foreach (var child in row.Children)
+        var host = FindDescendant<Grid>(row, g => g.Name == "WaveformHost");
+        if (host is not null)
         {
-            switch (child)
+            var bars = host.Children.OfType<Rectangle>().ToList();
+            foreach (var bar in bars) bar.Visibility = showPlayPause ? Visibility.Collapsed : Visibility.Visible;
+            if (FindDescendant<Button>(host, b => b.Name == "QueuePlayPauseButton") is { } button)
             {
-                case Grid iconHost when iconHost.Children.OfType<Button>().FirstOrDefault() is { } button:
-                    iconHost.Children.OfType<Grid>().ToList().ForEach(g => g.Visibility = showPlayPause ? Visibility.Collapsed : Visibility.Visible);
-                    button.Visibility = showPlayPause ? Visibility.Visible : Visibility.Collapsed;
-                    if (button.Content is FontIcon icon) icon.Glyph = ViewModel.PlayPauseGlyph;
-                    break;
-                case Button remove when remove.Tag is QueueItem:
-                    remove.Opacity = hovered ? 1 : 0;
-                    break;
+                button.Visibility = showPlayPause ? Visibility.Visible : Visibility.Collapsed;
+                if (FindDescendant<FontIcon>(button, i => i.Name == "QueuePlayPauseIcon") is { } icon)
+                {
+                    icon.Glyph = ViewModel.PlayPauseGlyph;
+                    icon.FontSize = hovered ? 18 : 16;
+                }
+                button.Width = 40;
+                button.Height = 40;
             }
         }
+        if (FindDescendant<Button>(row, b => b.Name == "QueueRemoveButton") is { } remove) remove.Opacity = hovered ? 1 : 0;
+    }
+
+    private readonly DispatcherTimer waveformTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private double wavePhase;
+
+    private void StartWaveformAnimation()
+    {
+        if (waveformTimer.IsEnabled) return;
+        waveformTimer.Tick += OnWaveformTick;
+        waveformTimer.Start();
+    }
+
+    private void StopWaveformAnimation()
+    {
+        waveformTimer.Stop();
+    }
+
+    private void OnWaveformTick(object? sender, object args)
+    {
+        wavePhase += 0.9;
+        var scales = new[]
+        {
+            0.45 + 0.4 * Math.Abs(Math.Sin(wavePhase)),
+            0.45 + 0.4 * Math.Abs(Math.Sin(wavePhase + 1.3)),
+            0.45 + 0.4 * Math.Abs(Math.Sin(wavePhase + 2.6)),
+        };
+        foreach (var item in QueueList.Items)
+        {
+            if (QueueList.ContainerFromItem(item) is not ListViewItem container) continue;
+            var host = FindDescendant<Grid>(container, g => g.Name == "WaveformHost");
+            if (host is null) continue;
+            var bars = host.Children.OfType<Rectangle>().ToList();
+            for (var i = 0; i < bars.Count && i < scales.Length; i++)
+            {
+                if (bars[i].RenderTransform is ScaleTransform scale) scale.ScaleY = scales[i];
+            }
+        }
+    }
+
+    private void OnPlayPauseHoverChanged(object sender, PointerRoutedEventArgs args)
+    {
+        if (sender is not Button button) return;
+        if (button.RenderTransform is not ScaleTransform scale) return;
+        var target = button.IsPointerOver ? 1.12 : 1.0;
+        var ease = new Microsoft.UI.Xaml.Media.Animation.ElasticEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut, Oscillations = 2, Springiness = 6 };
+        var duration = new Microsoft.UI.Xaml.Duration(TimeSpan.FromMilliseconds(600));
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        foreach (var property in new[] { "ScaleX", "ScaleY" })
+        {
+            var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation { To = target, Duration = duration, EasingFunction = ease };
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, scale);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, property);
+            storyboard.Children.Add(anim);
+        }
+        storyboard.Begin();
+    }
+
+    private static T FindDescendant<T>(DependencyObject root, Func<T, bool> predicate) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T typed && predicate(typed)) return typed;
+            var found = FindDescendant(child, predicate);
+            if (found is not null) return found;
+        }
+        return null;
     }
 
     private void UpdatePopupSizes()
@@ -858,13 +982,13 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         {
             int deltaVol = (int)Math.Round(-dy * 0.4);
             ViewModel.Volume = Math.Clamp(gestureStartVolume + deltaVol, 0, 100);
-            ViewModel.StatusMessage = $"Volume: {ViewModel.Volume}%";
+            ViewModel.StatusMessage = Strings.Format("Status_Volume.Text", ViewModel.Volume);
         }
         else if (activeGesture == GestureMode.HorizontalSeek)
         {
             double targetMs = Math.Clamp(gestureStartPosition + dx * 200.0, 0, ViewModel.Duration);
             ViewModel.Seek(targetMs);
-            ViewModel.StatusMessage = $"Seek: {TimeSpan.FromMilliseconds(targetMs):m\\:ss}";
+            ViewModel.StatusMessage = Strings.Format("Status_Seek.Text", TimeSpan.FromMilliseconds(targetMs).ToString("m\\:ss"));
         }
     }
 
@@ -1179,66 +1303,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         }
     }
 
-    private void OnDismissNotificationClick(object sender, RoutedEventArgs args)
-    {
-        ViewModel.Error = "";
-        ViewModel.StatusMessage = "";
-    }
-
-    private void UpdateNotificationBanner()
-    {
-        var hasError = !string.IsNullOrWhiteSpace(ViewModel.Error);
-        var hasStatus = !string.IsNullOrWhiteSpace(ViewModel.StatusMessage);
-        if (!hasError && !hasStatus)
-        {
-            if (NotificationBanner.Visibility != Visibility.Visible) return;
-            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-            var duration = new Duration(TimeSpan.FromMilliseconds(180));
-            var sb = new Storyboard();
-            var op = new DoubleAnimation { To = 0, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(op, NotificationBanner);
-            Storyboard.SetTargetProperty(op, "Opacity");
-            sb.Children.Add(op);
-            var ty = new DoubleAnimation { To = -18, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(ty, NotificationTransform);
-            Storyboard.SetTargetProperty(ty, "Y");
-            sb.Children.Add(ty);
-            sb.Completed += (_, _) =>
-            {
-                if (string.IsNullOrWhiteSpace(ViewModel.Error) && string.IsNullOrWhiteSpace(ViewModel.StatusMessage))
-                    NotificationBanner.Visibility = Visibility.Collapsed;
-            };
-            sb.Begin();
-            return;
-        }
-
-        NotificationTitle.Text = hasError ? "Something went wrong" : "Notice";
-        NotificationTitle.Foreground = hasError
-            ? Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush
-            : Application.Current.Resources["TextFillColorPrimaryBrush"] as Brush;
-        NotificationBody.Text = hasError ? ViewModel.Error : ViewModel.StatusMessage;
-
-        var wasCollapsed = NotificationBanner.Visibility != Visibility.Visible;
-        NotificationBanner.Visibility = Visibility.Visible;
-        if (wasCollapsed)
-        {
-            NotificationBanner.Opacity = 0;
-            NotificationTransform.Y = -18;
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            var duration = new Duration(TimeSpan.FromMilliseconds(220));
-            var sb = new Storyboard();
-            var op = new DoubleAnimation { From = 0, To = 1, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(op, NotificationBanner);
-            Storyboard.SetTargetProperty(op, "Opacity");
-            sb.Children.Add(op);
-            var ty = new DoubleAnimation { From = -18, To = 0, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(ty, NotificationTransform);
-            Storyboard.SetTargetProperty(ty, "Y");
-            sb.Children.Add(ty);
-            sb.Begin();
-        }
-    }
-
     private async System.Threading.Tasks.Task CopySnapshotToClipboardAsync()
     {
         try
@@ -1250,7 +1314,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             pkg.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(file));
             Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
             Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
-            ViewModel.StatusMessage = "Snapshot copied to clipboard.";
+            ViewModel.StatusMessage = Strings.Get("Ui_Snapshot_Copied.Text");
         }
         catch (Exception ex) { ViewModel.Error = ex.Message; }
     }
@@ -1273,7 +1337,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             var fmt = System.IO.Path.GetExtension(file.Path).TrimStart('.').ToLowerInvariant();
             if (fmt is not ("png" or "jpg" or "webp")) fmt = "png";
             if (ViewModel.CaptureSnapshotToFile(file.Path, fmt))
-                ViewModel.StatusMessage = $"Snapshot saved to {file.Path}";
+                ViewModel.StatusMessage = Strings.Format("Ui_Snapshot_Saved.Text", file.Path);
         }
         catch (Exception ex) { ViewModel.Error = ex.Message; }
     }
@@ -1289,34 +1353,153 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             var file = await picker.PickSingleFileAsync();
             if (file == null) return;
             var content = await System.IO.File.ReadAllTextAsync(file.Path);
-            ViewModel.SetLyrics(LrcParser.Parse(content));
+            ViewModel.SetLyrics(LyricFileLoader.ParseSynced(content));
         }
         catch (Exception ex) { ViewModel.Error = ex.Message; }
     }
 
-    private Storyboard? LyricsPinnedChromeStoryboard;
-    private Storyboard? QueuePinnedChromeStoryboard;
-
     private void OnLyricsButtonClick(object sender, RoutedEventArgs e)
     {
         if (!ViewModel.IsMusic) return;
+        if (!ViewModel.ShowLyrics) HideSettingsPanel();
         ViewModel.ToggleLyricsCommand.Execute(null);
     }
 
-    private void ShowLyricsPanel()
+    internal bool ShowSettingsPanel { get; private set; }
+
+    internal void OpenSettingsSidebar()
     {
-        LyricsPanel.Visibility = Visibility.Visible;
-        LyricsPanel.Margin = PinnedLyricsMargin(ControlsRevealed);
-        HoverAnimation.SlideInX(LyricsPanel);
+        if (ShowSettingsPanel) return;
+        if (ViewModel.ShowQueue) ViewModel.ToggleQueueCommand.Execute(null);
+        if (ViewModel.ShowLyrics) ViewModel.ToggleLyricsCommand.Execute(null);
+        ShowSettingsPanelContent();
+    }
+
+    private void OnSettingsPanelButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (ShowSettingsPanel) { HideSettingsPanel(); return; }
+        if (ViewModel.ShowQueue) ViewModel.ToggleQueueCommand.Execute(null);
+        if (ViewModel.ShowLyrics) ViewModel.ToggleLyricsCommand.Execute(null);
+        ShowSettingsPanelContent();
+    }
+
+    private void ShowSettingsPanelContent()
+    {
+        ShowSettingsPanel = true;
+        settingsPanelView ??= new SettingsView(ViewModel, theme => RequestedTheme = theme, compactSidebar: true);
+        if (!SettingsPanel.Children.Contains(settingsPanelView)) SettingsPanel.Children.Add(settingsPanelView);
+        ShowSidebarPage(SettingsPanel);
+        SettingsPanelButton.IsChecked = true;
+    }
+
+    private void HideSettingsPanel()
+    {
+        if (!ShowSettingsPanel) return;
+        ShowSettingsPanel = false;
+        SettingsPanelButton.IsChecked = false;
+        HideSidebarPage(SettingsPanel);
+    }
+
+    private SettingsView? settingsPanelView;
+
+    private FrameworkElement? activeSidebarPage;
+
+    // Only one page is shown at a time; the host slides in and out as a unit.
+    private void ShowSidebarPage(FrameworkElement page)
+    {
+        if (activeSidebarPage != null && activeSidebarPage != page) activeSidebarPage.Visibility = Visibility.Collapsed;
+        if (page == QueuePanel || page == LyricsPanel) HideSettingsPanel();
+        activeSidebarPage = page;
+        page.Visibility = Visibility.Visible;
+        SidebarHost.Visibility = Visibility.Visible;
+        SidebarHost.Margin = PinnedLyricsMargin(ControlsRevealed);
+        HoverAnimation.SlideInX(SidebarHost);
+        AnimatePanelColumn(open: true);
         UpdateMusicNowPlayingShift();
+    }
+
+    private void HideSidebarPage(FrameworkElement page)
+    {
+        // Another page took over the host, so it must stay on screen. Sliding it out here would hide the new page.
+        var wasActive = activeSidebarPage == page;
+        if (wasActive) activeSidebarPage = null;
+        page.Visibility = Visibility.Collapsed;
+        if (!wasActive && activeSidebarPage != null) return;
+        HoverAnimation.SlideOutX(SidebarHost, () => { if (activeSidebarPage == null) SidebarHost.Visibility = Visibility.Collapsed; });
+        AnimatePanelColumn(open: ViewModel.ShowQueue && ViewModel.HasMedia || ViewModel.ShowLyrics && ViewModel.IsMusic);
+        UpdateMusicNowPlayingShift();
+    }
+
+    // The window bounds the sidebar so the video keeps a usable minimum width.
+    private double ClampPanelWidth(double width)
+    {
+        var windowWidth = WindowLayout.ActualWidth > 0 ? WindowLayout.ActualWidth : Root.ActualWidth;
+        var max = Math.Max(PanelColumnMinWidth, Math.Min(720, windowWidth - PanelColumnMinVideoWidth));
+        return Math.Clamp(width, PanelColumnMinWidth, max);
+    }
+
+    // Touch decides whether the grabber is shown, so mouse-only users never see it.
+    private static bool IsTouchPresent()
+    {
+        try { return new Windows.Devices.Input.TouchCapabilities().TouchPresent > 0; }
+        catch { return false; }
+    }
+
+    private void RememberPanelWidth()
+    {
+        if (PanelColumn.Width.Value <= PanelColumnMinWidth) return;
+        panelColumnWidth = ClampPanelWidth(PanelColumn.Width.Value);
+        PlayerSettings.SaveSidebarWidth(panelColumnWidth);
+    }
+
+    // GridLength is not storyboard-animatable, so the column width is stepped per tick on the UI thread.
+    private void AnimatePanelColumn(bool open)
+    {
+        if (!open) RememberPanelWidth();
+        var target = open ? ClampPanelWidth(panelColumnWidth) : 0;
+        if (open) panelColumnWidth = target;
+        PanelSplitter.Visibility = open && IsTouchPresent() ? Visibility.Visible : Visibility.Collapsed;
+        var from = PanelColumn.ActualWidth > 0 ? PanelColumn.ActualWidth : PanelColumn.Width.Value;
+        panelColumnTimer?.Stop();
+        panelColumnTimer = null;
+        if (Math.Abs(from - target) < 0.5)
+        {
+            PanelColumn.Width = new GridLength(target);
+            if (!open) CollapseClosedPanels();
+            return;
+        }
+
+        var started = DateTime.UtcNow;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(16);
+        timer.Tick += (_, _) =>
+        {
+            var t = Math.Clamp((DateTime.UtcNow - started).TotalMilliseconds / PanelColumnDurationMs, 0, 1);
+            var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
+            PanelColumn.Width = new GridLength(from + (target - from) * eased);
+            if (t < 1) return;
+            timer.Stop();
+            if (panelColumnTimer == timer) panelColumnTimer = null;
+            if (!open) CollapseClosedPanels();
+        };
+        panelColumnTimer = timer;
+        timer.Start();
+    }
+
+    private void CollapseClosedPanels()
+    {
+        if (!ViewModel.ShowLyrics && LyricsPanel.Visibility == Visibility.Visible) LyricsPanel.Visibility = Visibility.Collapsed;
+        if (!ViewModel.ShowQueue && QueuePanel.Visibility == Visibility.Visible) QueuePanel.Visibility = Visibility.Collapsed;
+        if (!ShowSettingsPanel && activeSidebarPage == null) SidebarHost.Visibility = Visibility.Collapsed;
     }
 
     // The title bar hides on idle, so the docked panels only need to follow their top offset.
     private void UpdateDockedPanelChrome(bool revealed)
     {
-        UpdateDockedPanelOffset(LyricsPanel, LyricsPanelTransform, ref LyricsPinnedChromeStoryboard, revealed);
-        UpdateDockedPanelOffset(QueuePanel, QueuePanelTransform, ref QueuePinnedChromeStoryboard, revealed);
+        UpdateDockedPanelOffset(SidebarHost, SidebarTransform, ref SidebarPinnedChromeStoryboard, revealed);
     }
+
+    private Storyboard? SidebarPinnedChromeStoryboard;
 
     private static void UpdateDockedPanelOffset(FrameworkElement panel, TranslateTransform transform, ref Storyboard? activeStoryboard, bool revealed)
     {
@@ -1345,327 +1528,37 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         storyboard.Begin();
     }
 
-    private static Thickness PinnedLyricsMargin(bool revealed) => new(0, revealed ? 48 : 0, 0, 0);
-
-    private void HideLyricsPanel()
+    // The lyrics panel is provided by the lyrics extension. Without it, the panel stays empty and the button is hidden.
+    private void AttachLyricsView()
     {
-        HoverAnimation.SlideOutX(LyricsPanel, () => LyricsPanel.Visibility = Visibility.Collapsed);
-        UpdateMusicNowPlayingShift();
-    }
-
-    // Unison requires the credit to link to the song page and the submitter's curator page.
-    private void UpdateLyricsAttribution()
-    {
-        var source = ViewModel.LyricsSource;
-        LyricsAttribution.Visibility = string.IsNullOrEmpty(source) ? Visibility.Collapsed : Visibility.Visible;
-        LyricsAttribution.Inlines.Clear();
-        if (string.IsNullOrEmpty(source)) return;
-
-        if (ViewModel.LyricsVideoId.Length > 0 && source == "Lyrics from Unison")
+        var provider = LyricsExtensionHost.View;
+        if (ReferenceEquals(provider, attachedLyricsProvider) && lyricsView != null) return;
+        LyricsPanel.Children.Clear();
+        lyricsView = null;
+        attachedLyricsProvider = provider;
+        if (provider == null) return;
+        try
         {
-            LyricsAttribution.Inlines.Add(new Run { Text = "Lyrics from " });
-            LyricsAttribution.Inlines.Add(CreateLink("Unison", $"https://unison.betterlyrics.org/song/{ViewModel.LyricsVideoId}"));
-            if (ViewModel.LyricsSubmitter.Length > 0)
-            {
-                LyricsAttribution.Inlines.Add(new Run { Text = " \u00B7 submitted by " });
-                var curator = ViewModel.LyricsSubmitterKeyId.Length > 0
-                    ? $"https://unison.betterlyrics.org/curator/{ViewModel.LyricsSubmitterKeyId}"
-                    : $"https://unison.betterlyrics.org/song/{ViewModel.LyricsVideoId}";
-                LyricsAttribution.Inlines.Add(CreateLink(ViewModel.LyricsSubmitter, curator));
-            }
-            return;
+            if (provider.Create(new LyricsHostAdapter(ViewModel)) is not FrameworkElement element) return;
+            LyricsPanel.Children.Add(element);
+            lyricsView = element as ILyricsActivation;
         }
-
-        LyricsAttribution.Inlines.Add(new Run { Text = source });
-    }
-
-    private static Hyperlink CreateLink(string text, string url)
-    {
-        var link = new Hyperlink { NavigateUri = new Uri(url) };
-        link.Inlines.Add(new Run { Text = text });
-        return link;
-    }
-
-    private void RebuildLyricsView()
-    {
-        lyricsDirty = false;
-        LyricsStack.Children.Clear();
-        lyricVisuals.Clear();
-        lastAnimatedLyric = null;
-
-        foreach (var line in ViewModel.DisplayLyricsLines)
+        catch (Exception ex)
         {
-            var scale = new ScaleTransform { ScaleX = 0.86, ScaleY = 0.86 };
-            var isCredits = !line.HasTimestamp;
-            FrameworkElement container;
-            var wordVisuals = new List<WordVisual>();
-
-            if (line.HasWordTiming)
-            {
-                var wrap = new WordWrapPanel
-                {
-                    RenderTransformOrigin = new Windows.Foundation.Point(0, 0.5),
-                    RenderTransform = scale
-                };
-                foreach (var word in line.Words)
-                {
-                    var hasTrailingSpace = word.Text.Length > 0 && char.IsWhiteSpace(word.Text[^1]);
-                    var display = word.Text.TrimEnd();
-                    if (display.Length == 0) continue;
-                    var transform = new CompositeTransform { ScaleX = 0.95, ScaleY = 0.95, TranslateY = 0 };
-                    var tb = new TextBlock
-                    {
-                        Text = display,
-                        FontSize = 24,
-                        FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-                        Opacity = 0.38,
-                        Margin = hasTrailingSpace ? new Thickness(0, 0, 7, 0) : new Thickness(0),
-                        RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.7),
-                        RenderTransform = transform
-                    };
-                    wrap.Children.Add(tb);
-                    wordVisuals.Add(new WordVisual { Word = word, Block = tb, Transform = transform });
-                }
-                container = wrap;
-            }
-            else
-            {
-                container = new TextBlock
-                {
-                    Text = line.Text,
-                    FontSize = isCredits ? 16 : 24,
-                    FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-                    TextWrapping = TextWrapping.Wrap,
-                    Opacity = isCredits ? 0.7 : 1,
-                    RenderTransformOrigin = new Windows.Foundation.Point(0, 0.5),
-                    RenderTransform = scale
-                };
-            }
-
-            var hoverBg = Application.Current.Resources["SubtleFillColorSecondaryBrush"] as Brush;
-            var pressedBg = Application.Current.Resources["SubtleFillColorTertiaryBrush"] as Brush;
-            var normalBg = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            var rowHost = new Border
-            {
-                Padding = new Thickness(10, 3, 10, 3),
-                Margin = new Thickness(0),
-                CornerRadius = new CornerRadius(4),
-                Background = normalBg,
-                Child = container
-            };
-            rowHost.PointerEntered += (_, _) => rowHost.Background = hoverBg;
-            rowHost.PointerExited += (_, _) => rowHost.Background = normalBg;
-            rowHost.PointerPressed += (_, _) => rowHost.Background = pressedBg;
-            rowHost.PointerReleased += (_, _) => rowHost.Background = hoverBg;
-            if (line.HasTimestamp)
-                rowHost.Tapped += (_, _) => ViewModel.Seek(line.TimeMs);
-
-            LyricsStack.Children.Add(rowHost);
-            lyricVisuals.Add((line, rowHost, container, scale, wordVisuals));
-        }
-
-        AnimateActiveLyric(ViewModel.ActiveLyricLine);
-    }
-
-    // Only real user input marks scrolling; programmatic ChangeView calls for the active line must not.
-    // Scrolling by the user shows every line at full opacity; the distance-based fade returns once input settles.
-    private void OnLyricsWheel(object sender, PointerRoutedEventArgs e) => MarkLyricsUserScrolling();
-
-    private void OnLyricsTouch(object sender, PointerRoutedEventArgs e)
-    {
-        if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse) MarkLyricsUserScrolling();
-    }
-
-    private void MarkLyricsUserScrolling()
-    {
-        SetLyricsUserScrolling(true);
-        lyricsScrollIdleTimer.Stop();
-        lyricsScrollIdleTimer.Start();
-    }
-
-    private void SetLyricsUserScrolling(bool scrolling)
-    {
-        if (lyricsUserScrolling == scrolling) return;
-        lyricsUserScrolling = scrolling;
-        lastAnimatedLyric = null;
-        AnimateActiveLyric(ViewModel.ActiveLyricLine);
-    }
-
-    private void AnimateActiveLyric(LyricLine? active)
-    {
-        if (ReferenceEquals(lastAnimatedLyric, active) && active != null) return;
-        lastAnimatedLyric = active;
-
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var duration = new Duration(TimeSpan.FromMilliseconds(280));
-        var storyboard = new Storyboard();
-
-        var activeIndex = -1;
-        for (var i = 0; i < lyricVisuals.Count; i++)
-            if (ReferenceEquals(lyricVisuals[i].Line, active)) { activeIndex = i; break; }
-
-        Border? activeHost = null;
-        for (var index = 0; index < lyricVisuals.Count; index++)
-        {
-            var (line, rowHost, container, scale, words) = lyricVisuals[index];
-            var isCurrent = index == activeIndex;
-            if (isCurrent) activeHost = rowHost;
-
-            rowHost.Margin = isCurrent ? new Thickness(0, 8, 0, 8) : new Thickness(0);
-
-            // Opacity falls off geometrically with distance from the active line, in both directions, with a floor.
-            var distance = activeIndex < 0 ? 0 : Math.Abs(index - activeIndex);
-            var targetOpacity = isCurrent ? 1.0
-                : Math.Max(0.05, 0.8 - 0.12 * (distance - 1));
-            if (lyricsUserScrolling) targetOpacity = 1.0;
-            var targetScale = isCurrent ? 1.0 : 0.86;
-            var textBrush = (Brush)Application.Current.Resources[isCurrent ? "AccentTextFillColorPrimaryBrush" : "TextFillColorPrimaryBrush"];
-            if (container is TextBlock single) single.Foreground = textBrush;
-            foreach (var w in words) w.Block.Foreground = textBrush;
-
-            var opAnim = new DoubleAnimation { To = targetOpacity, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(opAnim, container);
-            Storyboard.SetTargetProperty(opAnim, "Opacity");
-            storyboard.Children.Add(opAnim);
-
-            var sxAnim = new DoubleAnimation { To = targetScale, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(sxAnim, scale);
-            Storyboard.SetTargetProperty(sxAnim, "ScaleX");
-            storyboard.Children.Add(sxAnim);
-
-            var syAnim = new DoubleAnimation { To = targetScale, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(syAnim, scale);
-            Storyboard.SetTargetProperty(syAnim, "ScaleY");
-            storyboard.Children.Add(syAnim);
-
-            if (!isCurrent && words.Count > 0)
-            {
-                foreach (var w in words)
-                {
-                    if (!w.IsLit) continue;
-                    w.IsLit = false;
-                    AnimateWord(w, lit: false);
-                }
-            }
-        }
-
-        storyboard.Begin();
-
-        if (activeHost != null && LyricsPanel.Visibility == Visibility.Visible && !lyricsUserScrolling)
-        {
-            try
-            {
-                var pt = activeHost.TransformToVisual(LyricsStack).TransformPoint(new Windows.Foundation.Point(0, 0));
-                var topOffset = Math.Max(0, pt.Y - 4);
-                LyricsScroll.ChangeView(null, topOffset, null, disableAnimation: false);
-            }
-            catch { }
+            System.Diagnostics.Debug.WriteLine($"Lyrics view failed to create: {ex}");
         }
     }
 
-    private void UpdateLyricWordHighlights()
-    {
-        if (!ViewModel.ShowLyrics || !ViewModel.HasMedia) return;
-        ViewModel.SyncLyrics();
-        var active = ViewModel.ActiveLyricLine;
-        if (active == null || !active.HasWordTiming) return;
+    private static Thickness PinnedLyricsMargin(bool revealed) => new(0, revealed ? 48 : 24, 0, 0);
 
-        var pos = ViewModel.CurrentPositionMs;
-        foreach (var (line, _, _, _, words) in lyricVisuals)
-        {
-            if (!ReferenceEquals(line, active)) continue;
-            foreach (var w in words)
-            {
-                var shouldLight = w.Word.TimeMs <= pos + 80;
-                if (shouldLight == w.IsLit) continue;
-                w.IsLit = shouldLight;
-                AnimateWord(w, shouldLight);
-            }
-            break;
-        }
-    }
-
-    private static void AnimateWord(WordVisual w, bool lit)
-    {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var duration = new Duration(TimeSpan.FromMilliseconds(160));
-        var sb = new Storyboard();
-
-        var op = new DoubleAnimation { To = lit ? 1.0 : 0.35, Duration = duration, EasingFunction = ease };
-        Storyboard.SetTarget(op, w.Block);
-        Storyboard.SetTargetProperty(op, "Opacity");
-        sb.Children.Add(op);
-
-        var sx = new DoubleAnimation { To = lit ? 1.05 : 0.94, Duration = duration, EasingFunction = ease };
-        Storyboard.SetTarget(sx, w.Transform);
-        Storyboard.SetTargetProperty(sx, "ScaleX");
-        sb.Children.Add(sx);
-
-        var sy = new DoubleAnimation { To = lit ? 1.05 : 0.94, Duration = duration, EasingFunction = ease };
-        Storyboard.SetTarget(sy, w.Transform);
-        Storyboard.SetTargetProperty(sy, "ScaleY");
-        sb.Children.Add(sy);
-
-        var ty = new DoubleAnimation { To = lit ? -2.5 : 0.0, Duration = duration, EasingFunction = ease };
-        Storyboard.SetTarget(ty, w.Transform);
-        Storyboard.SetTargetProperty(ty, "TranslateY");
-        sb.Children.Add(ty);
-
-        sb.Begin();
-    }
-
-    private sealed class WordWrapPanel : Panel
-    {
-        protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
-        {
-            double x = 0, y = 0, rowHeight = 0, maxWidth = 0;
-            var limit = double.IsInfinity(availableSize.Width) ? double.MaxValue : availableSize.Width;
-            foreach (var child in Children)
-            {
-                child.Measure(new Windows.Foundation.Size(limit, availableSize.Height));
-                var sz = child.DesiredSize;
-                if (x > 0 && x + sz.Width + margin > limit)
-                {
-                    maxWidth = Math.Max(maxWidth, x);
-                    x = 0;
-                    y += rowHeight + 4;
-                    rowHeight = 0;
-                }
-                x += sz.Width;
-                rowHeight = Math.Max(rowHeight, sz.Height);
-            }
-            maxWidth = Math.Max(maxWidth, x);
-            return new Windows.Foundation.Size(maxWidth, y + rowHeight);
-        }
-
-        private const double margin = 0;
-
-        protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
-        {
-            double x = 0, y = 0, rowHeight = 0;
-            foreach (var child in Children)
-            {
-                var sz = child.DesiredSize;
-                if (x > 0 && x + sz.Width > finalSize.Width)
-                {
-                    x = 0;
-                    y += rowHeight + 4;
-                    rowHeight = 0;
-                }
-                child.Arrange(new Windows.Foundation.Rect(x, y, sz.Width, sz.Height));
-                x += sz.Width;
-                rowHeight = Math.Max(rowHeight, sz.Height);
-            }
-            return finalSize;
-        }
-    }
+    public static Visibility ToVisibility(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     public void Dispose()
     {
         timer.Stop();
         hoverTimer.Stop();
-        lyricsTimer.Stop();
         ViewModel.PropertyChanged -= OnViewModelChanged;
+        StopWaveformAnimation();
         ViewModel.AdvancedConsoleRequested -= OnAdvancedConsoleRequested;
         ViewModel.PlaybackEnded -= OnPlaybackEnded;
         menus.Hide();

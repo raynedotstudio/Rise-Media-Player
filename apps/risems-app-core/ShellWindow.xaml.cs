@@ -4,10 +4,12 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Rise.Amm;
+using Microsoft.UI.Xaml.Media.Animation;
 using Rise.App.Player;
+using Rise.App.Player.Services;
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 
 namespace Rise.App;
 
@@ -15,6 +17,7 @@ public sealed partial class ShellWindow : Window
 {
     private readonly PlayerPage playerPage;
     private HomePage? homePage;
+    private readonly WelcomePage welcomePage;
     private SettingsView? inShellSettingsView;
     private bool inShellSettingsOpen;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer captionTimer;
@@ -24,8 +27,10 @@ public sealed partial class ShellWindow : Window
     private bool titleHidden;
     private AppWindowPresenter? windowedPresenter;
     private bool streamDialogOpen;
-    private PropertiesWindow? propertiesWindow;
-    private ConvertWindow? convertWindow;
+    private bool startupComplete;
+    private bool homeExiting;
+    private bool pageAnimating;
+    private readonly Rise.App.Player.Services.WindowsMediaControls? mediaControls;
     public PlayerViewModel ViewModel { get; }
 
     public ShellWindow()
@@ -36,7 +41,10 @@ public sealed partial class ShellWindow : Window
         InitializeComponent();
         playerPage = new PlayerPage(ViewModel, handle);
         homePage = new HomePage(ViewModel);
-        PageHost.Content = homePage;
+        homePage.SettingsRequested += (_, _) => OpenShellSettings();
+        homePage.PropertiesRequested += (_, path) => OpenPropertiesForPath(path);
+        welcomePage = new WelcomePage();
+        welcomePage.GetStartedRequested += (_, _) => ShowPage();
         OpenMenuButton.Flyout = playerPage.OpenFlyout;
         playerPage.AttachRenderer(playback);
         playerPage.ControlsRevealedChanged += OnControlsRevealedChanged;
@@ -47,6 +55,12 @@ public sealed partial class ShellWindow : Window
         ViewModel.ConvertRequested += OnConvertRequested;
         ViewModel.SettingsRequested += OnSettingsRequested;
         ViewModel.BackdropChanged += (_, _) => DispatcherQueue.TryEnqueue(ShowPage);
+        mediaControls = TryCreateMediaControls(handle);
+        if (mediaControls != null)
+        {
+            mediaControls.CommandRequested += (_, command) => DispatcherQueue.TryEnqueue(async () => await ViewModel.HandleTransportCommandAsync(command));
+            ViewModel.TransportStateChanged += (_, _) => UpdateMediaControls();
+        }
         WindowLayout.RequestedTheme = PlayerSettings.LoadTheme();
         AppWindow.Changed += OnAppWindowChanged;
         ExtendsContentIntoTitleBar = true;
@@ -55,13 +69,17 @@ public sealed partial class ShellWindow : Window
         var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
         if (System.IO.File.Exists(iconPath))
             AppWindow.SetIcon(iconPath);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1000, 750));
+        var savedSize = PlayerSettings.LoadWindowSize();
+        AppWindow.Resize(savedSize is { } size
+            ? new Windows.Graphics.SizeInt32(size.Width, size.Height)
+            : new Windows.Graphics.SizeInt32(1200, 820));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = 360;
             presenter.PreferredMinimumHeight = 300;
         }
         ViewModel.PropertyChanged += OnPlayerChanged;
+        ViewModel.PropertyChanged += OnNotificationChanged;
         captionTimer = DispatcherQueue.CreateTimer();
         captionTimer.Interval = System.TimeSpan.FromMilliseconds(250);
         captionTimer.Tick += (_, _) => UpdateTitleBarVisibility();
@@ -74,9 +92,86 @@ public sealed partial class ShellWindow : Window
         if (args.PropertyName == nameof(PlayerViewModel.HasMedia) && ViewModel.HasMedia)
             inShellSettingsOpen = false;
 
+        if (args.PropertyName is nameof(PlayerViewModel.HasMedia) or nameof(PlayerViewModel.IsPlaying) or nameof(PlayerViewModel.Properties))
+            UpdateMediaControls();
+
         if (args.PropertyName is nameof(PlayerViewModel.HasMedia) or nameof(PlayerViewModel.IsImmersive)
             or nameof(PlayerViewModel.IsVisualising) or nameof(PlayerViewModel.Properties)
-            or nameof(PlayerViewModel.LayoutMode) or nameof(PlayerViewModel.VisualiserMode)) ShowPage();
+            or nameof(PlayerViewModel.LayoutMode) or nameof(PlayerViewModel.VisualiserMode)
+            or nameof(PlayerViewModel.IsBusy)) ShowPage();
+    }
+
+    private void OnNotificationChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is nameof(PlayerViewModel.Error) or nameof(PlayerViewModel.StatusMessage))
+            UpdateNotificationBanner();
+    }
+
+    private void OnDismissNotificationClick(object sender, RoutedEventArgs args)
+    {
+        ViewModel.Error = "";
+        ViewModel.StatusMessage = "";
+    }
+
+    private void UpdateNotificationBanner()
+    {
+        var hasError = !string.IsNullOrWhiteSpace(ViewModel.Error);
+        var hasStatus = !string.IsNullOrWhiteSpace(ViewModel.StatusMessage);
+        if (!hasError && !hasStatus)
+        {
+            if (NotificationBanner.Visibility != Visibility.Visible) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+            var duration = new Duration(System.TimeSpan.FromMilliseconds(180));
+            var sb = new Storyboard();
+            var op = new DoubleAnimation { To = 0, Duration = duration, EasingFunction = ease };
+            Storyboard.SetTarget(op, NotificationBanner);
+            Storyboard.SetTargetProperty(op, "Opacity");
+            sb.Children.Add(op);
+            var ty = new DoubleAnimation { To = -18, Duration = duration, EasingFunction = ease };
+            Storyboard.SetTarget(ty, NotificationTransform);
+            Storyboard.SetTargetProperty(ty, "Y");
+            sb.Children.Add(ty);
+            sb.Completed += (_, _) =>
+            {
+                if (string.IsNullOrWhiteSpace(ViewModel.Error) && string.IsNullOrWhiteSpace(ViewModel.StatusMessage))
+                    NotificationBanner.Visibility = Visibility.Collapsed;
+            };
+            sb.Begin();
+            return;
+        }
+
+        NotificationTitle.Text = hasError ? Strings.Get("Ui_Error_Title.Text") : Strings.Get("Ui_Notice.Text");
+        NotificationTitle.Foreground = hasError
+            ? Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush
+            : Application.Current.Resources["TextFillColorPrimaryBrush"] as Brush;
+        NotificationBody.Text = hasError ? ViewModel.Error : ViewModel.StatusMessage;
+
+        var wasCollapsed = NotificationBanner.Visibility != Visibility.Visible;
+        NotificationBanner.Visibility = Visibility.Visible;
+        if (wasCollapsed)
+        {
+            NotificationBanner.Opacity = 0;
+            NotificationTransform.Y = -18;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var duration = new Duration(System.TimeSpan.FromMilliseconds(220));
+            var sb = new Storyboard();
+            var op = new DoubleAnimation { From = 0, To = 1, Duration = duration, EasingFunction = ease };
+            Storyboard.SetTarget(op, NotificationBanner);
+            Storyboard.SetTargetProperty(op, "Opacity");
+            sb.Children.Add(op);
+            var ty = new DoubleAnimation { From = -18, To = 0, Duration = duration, EasingFunction = ease };
+            Storyboard.SetTarget(ty, NotificationTransform);
+            Storyboard.SetTargetProperty(ty, "Y");
+            sb.Children.Add(ty);
+            sb.Begin();
+        }
+    }
+
+    /// <summary>Called once launch routing (including any open-with media) has been started.</summary>
+    public void CompleteStartup()
+    {
+        startupComplete = true;
+        ShowPage();
     }
 
     private void OnBackButtonClick(object sender, RoutedEventArgs e)
@@ -89,6 +184,13 @@ public sealed partial class ShellWindow : Window
         }
 
         ViewModel.CloseMediaCommand.Execute(null);
+    }
+
+    private void OpenShellSettings()
+    {
+        inShellSettingsView ??= new SettingsView(ViewModel, theme => WindowLayout.RequestedTheme = theme);
+        inShellSettingsOpen = true;
+        ShowPage();
     }
 
     private void ShowPage()
@@ -110,9 +212,23 @@ public sealed partial class ShellWindow : Window
         TitleBarRow.Height = new GridLength(ViewModel.IsFullScreen ? 0 : 48);
         WindowLayout.Background = ViewModel.IsFullScreen && !musicAcrylic ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black) : null;
         object targetPage = inShellSettingsOpen && inShellSettingsView != null ? inShellSettingsView
-            : ViewModel.HasMedia ? playerPage : homePage ?? (object)playerPage;
-        if (!ReferenceEquals(PageHost.Content, targetPage))
-            PageHost.Content = targetPage;
+            : ViewModel.HasMedia ? playerPage
+            : !startupComplete || ViewModel.IsBusy ? LoadingRing
+            : !PlayerSettings.LoadHasSeenWelcome() ? welcomePage
+            : homePage ?? (object)playerPage;
+        if (homeExiting || pageAnimating)
+        {
+            // A page is animating out; the next page is applied when the animation completes.
+        }
+        else if (ReferenceEquals(PageHost.Content, homePage) && homePage != null && ReferenceEquals(targetPage, LoadingRing))
+        {
+            homeExiting = true;
+            HoverAnimation.FadeOut(homePage, FinishHomeExit);
+        }
+        else if (!ReferenceEquals(PageHost.Content, targetPage))
+        {
+            SwapPage(targetPage);
+        }
         NavButtons.Visibility = ViewModel.HasMedia || inShellSettingsOpen ? Visibility.Visible : Visibility.Collapsed;
         OpenMenuButton.Visibility = ViewModel.HasMedia ? Visibility.Visible : Visibility.Collapsed;
         var underTitleBar = ReferenceEquals(targetPage, playerPage);
@@ -128,6 +244,99 @@ public sealed partial class ShellWindow : Window
         PlayerTitleBar.Background = null;
         if (video) captionTimer?.Start(); else captionTimer?.Stop();
         UpdateTitleBarVisibility();
+    }
+
+    private const double PageSlideDistance = 24;
+
+    /// <summary>
+    /// Swaps the page host content. Opening the player or settings fades in while sliding up; closing the player
+    /// fades out while sliding down. Other changes use the default crossfade.
+    /// </summary>
+    private void SwapPage(object targetPage)
+    {
+        var outgoing = PageHost.Content as FrameworkElement;
+        bool closingPlayer = ReferenceEquals(outgoing, playerPage) && !ReferenceEquals(targetPage, playerPage);
+        bool slideUp = ReferenceEquals(targetPage, playerPage) || ReferenceEquals(targetPage, inShellSettingsView);
+
+        if (closingPlayer && outgoing != null)
+        {
+            pageAnimating = true;
+            AnimatePage(outgoing, 0, PageSlideDistance, 1, 0, 220, () =>
+            {
+                pageAnimating = false;
+                ResetPageVisual(outgoing);
+                // Clear the closed player so the next ShowPage swaps in the target instead of closing it again.
+                PageHost.Content = null;
+                ShowPage();
+            });
+            return;
+        }
+
+        PageHost.Content = targetPage;
+        if (targetPage is FrameworkElement incoming)
+            AnimatePageIn(incoming, slideUp);
+    }
+
+    private void AnimatePageIn(FrameworkElement page, bool slideUp)
+    {
+        var offset = slideUp ? PageSlideDistance : 0;
+        if (!slideUp)
+        {
+            ResetPageVisual(page);
+            return;
+        }
+        pageAnimating = true;
+        AnimatePage(page, offset, 0, 0, 1, 260, () => { pageAnimating = false; ResetPageVisual(page); });
+    }
+
+    private void ResetPageVisual(FrameworkElement page)
+    {
+        page.Opacity = 1;
+        if (page.RenderTransform is TranslateTransform t) t.Y = 0;
+    }
+
+    private Storyboard? pageStoryboard;
+
+    private void AnimatePage(FrameworkElement page, double fromY, double toY, double fromOpacity, double toOpacity, int milliseconds, Action completed)
+    {
+        pageStoryboard?.Stop();
+        pageStoryboard = null;
+
+        if (page.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform();
+            page.RenderTransform = transform;
+        }
+        transform.Y = fromY;
+        page.Opacity = fromOpacity;
+
+        var duration = new Duration(System.TimeSpan.FromMilliseconds(milliseconds));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var sb = new Storyboard();
+        var y = new DoubleAnimation { From = fromY, To = toY, Duration = duration, EasingFunction = ease };
+        Storyboard.SetTarget(y, transform);
+        Storyboard.SetTargetProperty(y, "Y");
+        sb.Children.Add(y);
+        var o = new DoubleAnimation { From = fromOpacity, To = toOpacity, Duration = duration, EasingFunction = ease };
+        Storyboard.SetTarget(o, page);
+        Storyboard.SetTargetProperty(o, "Opacity");
+        sb.Children.Add(o);
+        sb.Completed += (_, _) =>
+        {
+            if (ReferenceEquals(pageStoryboard, sb)) pageStoryboard = null;
+            completed();
+        };
+        pageStoryboard = sb;
+        sb.Begin();
+    }
+
+    private void FinishHomeExit()
+    {
+        homeExiting = false;
+        if (homePage != null) homePage.Opacity = 1;
+        // Show the spinner while the media loads; ShowPage then swaps in the player when it is ready.
+        PageHost.Content = LoadingRing;
+        ShowPage();
     }
 
     private void OnControlsRevealedChanged(object? sender, System.EventArgs args) => UpdateTitleBarVisibility();
@@ -229,6 +438,30 @@ public sealed partial class ShellWindow : Window
         ShowPage();
     }
 
+    private static WindowsMediaControls? TryCreateMediaControls(IntPtr handle)
+    {
+        try { return new WindowsMediaControls(handle); }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"SMTC init failed: {ex}");
+            return null;
+        }
+    }
+
+    private string? lastMetadataPath;
+
+    private void UpdateMediaControls()
+    {
+        if (mediaControls == null) return;
+        mediaControls.SetPlaybackStatus(ViewModel.IsPlaying, ViewModel.HasMedia);
+        var props = ViewModel.Properties;
+        if (props != null && props.Path != lastMetadataPath)
+        {
+            lastMetadataPath = props.Path;
+            mediaControls.SetMetadata(props.Title, props.Artist, props.Album, props.AlbumArt, props.IsStream);
+        }
+    }
+
     private void OnPropertiesRequested(object? sender, System.EventArgs args)
     {
         var data = ViewModel.CreatePropertiesData();
@@ -238,52 +471,41 @@ public sealed partial class ShellWindow : Window
 
     private void OpenPropertiesForPath(string path)
     {
-        if (!ShellContextMenuRegistrar.IsAmmInstalled()) return;
+        if (Player.Extensions.AmmExtensionHost.Provider == null) return;
         var data = ViewModel.CreatePropertiesDataForPath(path);
         if (data == null) return;
         ShowPropertiesWindow(data);
     }
 
-    private void ShowPropertiesWindow(MediaTagData data)
+    private void ShowPropertiesWindow(Rise.Amm.MediaTagData data)
     {
+        var amm = Player.Extensions.AmmExtensionHost.Provider;
+        if (amm == null) return;
         playerPage.HideMenus();
-        if (propertiesWindow != null)
-        {
-            propertiesWindow.Close();
-            propertiesWindow = null;
-        }
-        propertiesWindow = new PropertiesWindow(
+        amm.ShowProperties(
             data,
-            handle => new WindowsMediaPropertyStorage(handle),
-            ViewModel.SaveMediaTagsAsync);
-        propertiesWindow.Closed += (_, _) => propertiesWindow = null;
-        propertiesWindow.Activate();
+            handle => new Player.WindowsMediaPropertyStorage(handle),
+            ViewModel.SaveMediaTagsAsync,
+            Player.Extensions.LyricsExtensionHost.Provider);
     }
 
     private void OnConvertRequested(object? sender, System.EventArgs args)
     {
         if (!ViewModel.CanOpenFileLocation || ViewModel.Properties == null) return;
+        var amm = Player.Extensions.AmmExtensionHost.Provider;
+        if (amm == null) return;
         playerPage.HideMenus();
-        if (convertWindow != null)
-        {
-            convertWindow.Activate();
-            return;
-        }
-        convertWindow = new ConvertWindow(
+        amm.ShowConvert(
             ViewModel.Properties.Path,
             ViewModel.Properties.IsVideo,
-            handle => new WindowsMediaPropertyStorage(handle),
-            new MpvMediaConverter());
-        convertWindow.Closed += (_, _) => convertWindow = null;
-        convertWindow.Activate();
+            handle => new Player.WindowsMediaPropertyStorage(handle),
+            new Player.MpvMediaConverter());
     }
 
     private void OnSettingsRequested(object? sender, System.EventArgs args)
     {
         playerPage.HideMenus();
-        inShellSettingsView ??= new SettingsView(ViewModel, theme => WindowLayout.RequestedTheme = theme);
-        inShellSettingsOpen = true;
-        ShowPage();
+        playerPage.OpenSettingsSidebar();
     }
 
     private async void OnStreamRequested(object? sender, System.EventArgs args)
@@ -332,15 +554,16 @@ public sealed partial class ShellWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        if (AppWindow.Presenter.Kind == AppWindowPresenterKind.Overlapped)
+            PlayerSettings.SaveWindowSize(AppWindow.Size.Width, AppWindow.Size.Height);
         ViewModel.PropertyChanged -= OnPlayerChanged;
+        mediaControls?.Dispose();
         playerPage.ControlsRevealedChanged -= OnControlsRevealedChanged;
         ViewModel.FullScreenRequested -= OnFullScreenRequested;
         ViewModel.StreamRequested -= OnStreamRequested;
         ViewModel.PropertiesRequested -= OnPropertiesRequested;
         ViewModel.ConvertRequested -= OnConvertRequested;
         ViewModel.SettingsRequested -= OnSettingsRequested;
-        propertiesWindow?.Close();
-        convertWindow?.Close();
         StreamDialog.Hide();
         AppWindow.Changed -= OnAppWindowChanged;
         captionTimer.Stop();

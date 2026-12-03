@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Windows.Storage;
 
 namespace Rise.App.Player;
@@ -76,6 +78,27 @@ internal static class PlayerSettings
         catch { }
     }
 
+    // Language tags: "en-GB" (default), "en-US", "es-ES". Empty means follow the system language.
+    internal static string LoadLanguage()
+    {
+        try
+        {
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("App.Language", out var obj) && obj is string s
+                && SupportedLanguages.Contains(s))
+                return s;
+        }
+        catch { }
+        return "en-GB";
+    }
+
+    internal static void SaveLanguage(string tag)
+    {
+        try { ApplicationData.Current.LocalSettings.Values["App.Language"] = tag; }
+        catch { }
+    }
+
+    internal static readonly string[] SupportedLanguages = { "en-GB", "en-US", "es-ES" };
+
     internal static bool LoadAdvancedMode()
     {
         try
@@ -134,15 +157,67 @@ internal static class PlayerSettings
         catch { }
     }
 
-    internal static bool LoadUseAlbumArtVisualiserColors()
-    {
-        try { return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.UseAlbumArtVisualiserColors", out var val) && val is bool b && b; }
-        catch { return false; }
-    }
+    // Colours are on for every source except the built-in visualiser palette.
+    internal static bool LoadUseAlbumArtVisualiserColors() => LoadVisualiserColourSource() != "BuiltIn";
 
     internal static void SaveUseAlbumArtVisualiserColors(bool value)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.UseAlbumArtVisualiserColors"] = value; }
+        SaveVisualiserColourSource(value ? "AlbumArt" : "BuiltIn");
+    }
+
+    // Values: "AlbumArt", "SystemAccent", "BuiltIn", "Custom".
+    internal static string LoadVisualiserColourSource()
+    {
+        try
+        {
+            return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.VisualiserColourSource", out var val) && val is string s
+                ? s
+                : "AlbumArt";
+        }
+        catch { return "AlbumArt"; }
+    }
+
+    internal static void SaveVisualiserColourSource(string value)
+    {
+        try { ApplicationData.Current.LocalSettings.Values["Player.VisualiserColourSource"] = value; }
+        catch { }
+    }
+
+    // Stored as comma-separated #RRGGBB values; between 1 and 8 entries.
+    internal static List<string> LoadCustomVisualiserColours()
+    {
+        try
+        {
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.CustomVisualiserColours", out var val) && val is string s)
+            {
+                var parts = s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (parts.Length > 0) return parts.Take(8).ToList();
+            }
+        }
+        catch { }
+        return new List<string> { "#FF3B30" };
+    }
+
+    internal static void SaveCustomVisualiserColours(IEnumerable<string> colours)
+    {
+        try
+        {
+            var list = colours.Take(8).ToList();
+            if (list.Count == 0) list.Add("#FF3B30");
+            ApplicationData.Current.LocalSettings.Values["Player.CustomVisualiserColours"] = string.Join(",", list);
+        }
+        catch { }
+    }
+
+    internal static double LoadSidebarWidth(double fallback)
+    {
+        try { return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.SidebarWidth", out var val) && val is double d ? d : fallback; }
+        catch { return fallback; }
+    }
+
+    internal static void SaveSidebarWidth(double width)
+    {
+        try { ApplicationData.Current.LocalSettings.Values["Player.SidebarWidth"] = width; }
         catch { }
     }
 
@@ -191,6 +266,75 @@ internal static class PlayerSettings
     internal static void SaveLyricsEmbed(bool value)
     {
         try { ApplicationData.Current.LocalSettings.Values["Lyrics.EmbedFound"] = value; }
+        catch { }
+    }
+
+    internal const int MinCrossfadeSeconds = 1;
+    internal const int MaxCrossfadeSeconds = 12;
+
+    internal static bool LoadCrossfadeEnabled()
+    {
+        try { return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.Crossfade.Enabled", out var val) && val is bool b && b; }
+        catch { return false; }
+    }
+
+    internal static void SaveCrossfadeEnabled(bool value)
+    {
+        try { ApplicationData.Current.LocalSettings.Values["Player.Crossfade.Enabled"] = value; }
+        catch { }
+    }
+
+    internal static int LoadCrossfadeSeconds()
+    {
+        try
+        {
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.Crossfade.Seconds", out var val) && val is int i)
+                return Math.Clamp(i, MinCrossfadeSeconds, MaxCrossfadeSeconds);
+        }
+        catch { }
+        return 3;
+    }
+
+    internal static void SaveCrossfadeSeconds(int seconds)
+    {
+        try { ApplicationData.Current.LocalSettings.Values["Player.Crossfade.Seconds"] = Math.Clamp(seconds, MinCrossfadeSeconds, MaxCrossfadeSeconds); }
+        catch { }
+    }
+
+    internal static (int Width, int Height)? LoadWindowSize()
+    {
+        try
+        {
+            var v = ApplicationData.Current.LocalSettings.Values;
+            if (v.TryGetValue("Window.Width", out var w) && w is int width
+                && v.TryGetValue("Window.Height", out var h) && h is int height
+                && width >= 360 && height >= 300)
+                return (width, height);
+        }
+        catch { }
+        return null;
+    }
+
+    internal static void SaveWindowSize(int width, int height)
+    {
+        try
+        {
+            var v = ApplicationData.Current.LocalSettings.Values;
+            v["Window.Width"] = width;
+            v["Window.Height"] = height;
+        }
+        catch { }
+    }
+
+    internal static bool LoadHasSeenWelcome()
+    {
+        try { return ApplicationData.Current.LocalSettings.Values["Player.HasSeenWelcome"] is true; }
+        catch { return false; }
+    }
+
+    internal static void SaveHasSeenWelcome()
+    {
+        try { ApplicationData.Current.LocalSettings.Values["Player.HasSeenWelcome"] = true; }
         catch { }
     }
 

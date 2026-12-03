@@ -88,7 +88,7 @@
             BorderThickness="0"
             Click="OnExpandClick"
             CornerRadius="6"
-            ToolTipService.ToolTip="Now playing">
+            x:Uid="NowPlaying_Bar">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
