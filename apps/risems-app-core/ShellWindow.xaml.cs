@@ -65,6 +65,7 @@ public sealed partial class ShellWindow : Window
         homePage.SettingsRequested += (_, _) => OpenShellSettings();
         homePage.PropertiesRequested += (_, path) => OpenPropertiesForPath(path);
         welcomePage = new WelcomePage();
+        welcomePage.Initialize(ViewModel);
         welcomePage.GetStartedRequested += (_, _) => ShowPage();
         OpenMenuButton.Flyout = playerPage.OpenFlyout;
         playerPage.AttachRenderer(playback);

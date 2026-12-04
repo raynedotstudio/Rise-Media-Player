@@ -274,6 +274,7 @@ public class MpvVideoView : UserControl, IDisposable
     {
         if (disposed) return;
         disposed = true;
+        GC.SuppressFinalize(this);
         renderTimer.Stop();
         Loaded -= OnLoaded;
         Unloaded -= OnUnloaded;

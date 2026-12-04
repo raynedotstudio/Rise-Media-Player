@@ -104,6 +104,8 @@ public sealed partial class App : Application
             }
         }
 
+        ExtensionStore.InstallBundled();
+
         // Load before handling AMM launches: a cold start from Explorer needs AmmExtensionHost.Provider.
         ExtensionStore.LoadInstalled();
 
@@ -276,7 +278,7 @@ public sealed partial class App : Application
         return true;
     }
 
-    private bool TryHandleAmmLaunch(string[] cmdArgs)
+    private static bool TryHandleAmmLaunch(string[] cmdArgs)
     {
         if (cmdArgs.Length < 2) return false;
         var mode = cmdArgs[0];

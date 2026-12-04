@@ -154,7 +154,7 @@ public sealed partial class SettingsView : UserControl
     private async void OnCatalogItemClick(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: CatalogEntry entry }) return;
-        if (!await ConfirmInstallAsync(entry.Name, entry.Version)) return;
+        if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, entry.Name, entry.Version)) return;
         await ViewModel.InstallFromCatalogAsync(entry);
         RefreshExtensionList();
     }
@@ -170,44 +170,17 @@ public sealed partial class SettingsView : UserControl
             ViewModel.Error = Strings.Get("Settings_InvalidPackage.Text");
             return;
         }
-        if (!await ConfirmInstallAsync(manifest.Name, manifest.Version)) return;
+        if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, manifest.Name, manifest.Version)) return;
 
         ViewModel.InstallLocalExtension(path);
         RefreshExtensionList();
     }
 
-    private async Task<bool> ConfirmInstallAsync(string name, string version)
-    {
-        var confirm = new ContentDialog
-        {
-            Title = Strings.Get("Settings_InstallExtensionConfirm.Title"),
-            Content = Strings.Format("Settings_InstallExtensionConfirm.Content", name, version),
-            PrimaryButtonText = Strings.Get("Settings_InstallExtensionConfirm.PrimaryButtonText"),
-            CloseButtonText = Strings.Get("Settings_InstallExtensionConfirm.CloseButtonText"),
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot
-        };
-        return await confirm.ShowAsync() == ContentDialogResult.Primary;
-    }
-
     private async void OnRemoveExtensionClick(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: string id }) return;
-        var name = ExtensionStore.ListInstalled().FirstOrDefault(m => m.Id == id)?.Name ?? id;
-
-        var confirm = new ContentDialog
-        {
-            Title = Strings.Get("Settings_RemoveExtensionConfirm.Title"),
-            Content = Strings.Format("Settings_RemoveExtensionConfirm.Content", name),
-            PrimaryButtonText = Strings.Get("Settings_RemoveExtensionConfirm.PrimaryButtonText"),
-            CloseButtonText = Strings.Get("Settings_RemoveExtensionConfirm.CloseButtonText"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot
-        };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
-
-        ViewModel.RemoveExtension(id, name);
-        RefreshExtensionList();
+        if (await ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, ViewModel, id))
+            RefreshExtensionList();
     }
 
 

@@ -51,7 +51,7 @@ internal static class ExtensionSignature
             ?? throw new InvalidDataException("The manifest is empty.");
         foreach (var entry in archive.Entries)
         {
-            if (entry.FullName.EndsWith("/", StringComparison.Ordinal)) continue;
+            if (entry.FullName.EndsWith('/')) continue;
             if (entry.FullName.Equals(SignatureEntryName, StringComparison.OrdinalIgnoreCase)) continue;
             if (entry.FullName.Equals(ExtensionStore.ManifestName, StringComparison.OrdinalIgnoreCase)) continue;
 

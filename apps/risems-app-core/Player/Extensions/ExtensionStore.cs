@@ -19,12 +19,38 @@ internal static class ExtensionStore
     internal const string LyricsExtensionId = "risems-ex-lyrics";
     internal const string AmmExtensionId = "risems-ex-amm";
     internal const string ManifestName = "manifest.json";
+    internal const string BundledFolderName = "BundledExtensions";
 
     private static readonly string RootFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Rise Media Player", "Extensions");
 
     internal static string InstallFolderFor(string id) => Path.Combine(RootFolder, id);
+
+    // Installs the .risex packages shipped in the app's BundledExtensions folder, skipping any that are
+    // already installed at the same or a newer version. Packages still pass signature verification.
+    internal static void InstallBundled()
+    {
+        var bundledFolder = Path.Combine(AppContext.BaseDirectory, BundledFolderName);
+        if (!Directory.Exists(bundledFolder)) return;
+
+        var installed = ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
+        foreach (var package in Directory.GetFiles(bundledFolder, "*.risex"))
+        {
+            try
+            {
+                var bundled = ReadLocalPackage(package);
+                if (bundled == null) continue;
+                if (installed.TryGetValue(bundled.Id, out var currentVersion)
+                    && !IsNewerVersion(bundled.Version, currentVersion)) continue;
+                Install(package);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Bundled extension '{package}' failed to install: {ex}");
+            }
+        }
+    }
 
     // Runs before the window exists: removes folders marked for removal and loads the AMM provider,
     // which a cold start from Explorer needs to handle AMM launches.
@@ -69,7 +95,7 @@ internal static class ExtensionStore
     }
 
     // Each run loads from its own copy, so the install folder stays free to be replaced or removed while the app runs.
-    private static readonly string ShadowRoot = Path.Combine(RootFolder, ".run", Environment.ProcessId.ToString());
+    private static readonly string ShadowRoot = Path.Combine(RootFolder, ".run", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     private static readonly Dictionary<string, int> loadCounts = new();
 
@@ -152,7 +178,7 @@ internal static class ExtensionStore
         {
             foreach (var item in archive.Entries)
             {
-                if (item.FullName.EndsWith("/", StringComparison.Ordinal)) continue;
+                if (item.FullName.EndsWith('/')) continue;
                 var destination = Path.GetFullPath(Path.Combine(staging, item.FullName));
                 if (!destination.StartsWith(Path.GetFullPath(staging) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("The package contains an unsafe path.");
