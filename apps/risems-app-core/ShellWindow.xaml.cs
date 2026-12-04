@@ -35,6 +35,7 @@ public sealed partial class ShellWindow : Window
     private readonly List<ExtensionUpdateItem> pendingUpdates = new();
     private bool updateCheckStarted;
     private bool updateInProgress;
+    private string? pendingAppUpdateUrl;
 
     private readonly PlayerPage playerPage;
     private HomePage? homePage;
@@ -216,8 +217,31 @@ public sealed partial class ShellWindow : Window
         if (!updateCheckStarted)
         {
             updateCheckStarted = true;
+            _ = CheckForAppUpdateAsync();
             _ = CheckForExtensionUpdatesAsync();
         }
+    }
+
+    private async Task CheckForAppUpdateAsync()
+    {
+        var release = await AppUpdateService.FindUpdateAsync();
+        if (release is null) return;
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            pendingAppUpdateUrl = release.PageUrl;
+            AppUpdateDialog.Title = Strings.Get("Ui_AppUpdate_Title.Text");
+            AppUpdateDialog.PrimaryButtonText = Strings.Get("Ui_AppUpdate_Open.Text");
+            AppUpdateDialog.CloseButtonText = Strings.Get("Ui_Update_Later.Text");
+            AppUpdateMessage.Text = Strings.Format("Ui_AppUpdate_Body.Text", release.Version);
+            _ = AppUpdateDialog.ShowAsync();
+        });
+    }
+
+    private async void OnAppUpdateOpenClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        if (pendingAppUpdateUrl is null) return;
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(pendingAppUpdateUrl));
     }
 
     private async Task CheckForExtensionUpdatesAsync()

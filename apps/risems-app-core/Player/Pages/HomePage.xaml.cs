@@ -12,6 +12,7 @@ namespace Rise.App.Player;
 
 public sealed partial class HomePage : UserControl
 {
+    private const double MaxContentWidth = 920;
     private int currentColumns = -1;
 
     public PlayerViewModel ViewModel { get; }
@@ -24,27 +25,13 @@ public sealed partial class HomePage : UserControl
         InitializeComponent();
         Loaded += (_, _) => UpdateResponsiveLayout(ActualWidth);
         SizeChanged += (_, e) => UpdateResponsiveLayout(e.NewSize.Width);
-        CardsGrid.SizeChanged += (_, _) => UpdateRecentLayout();
         ViewModel.PropertyChanged += OnViewModelChanged;
         ViewModel.RefreshRecentlyPlayed();
     }
 
-    // Recent tiles use the card column count and gap, so each row fills the open-media width.
-    private void UpdateRecentLayout()
-    {
-        if (CardsGrid.ActualWidth <= 0 || currentColumns <= 0) return;
-        if (RecentList.Layout is not UniformGridLayout layout) return;
-
-        var gap = currentColumns == 1 ? 0 : 6;
-        var column = (CardsGrid.ActualWidth - gap * (currentColumns - 1)) / currentColumns;
-        layout.MinItemWidth = column;
-        layout.MinColumnSpacing = gap;
-        RecentList.InvalidateMeasure();
-    }
-
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PlayerViewModel.HasAudioCd) or nameof(PlayerViewModel.HasDvd))
+        if (e.PropertyName is nameof(PlayerViewModel.HasAudioCd) or nameof(PlayerViewModel.HasDvd) or nameof(PlayerViewModel.HasRecentlyPlayed))
             UpdateResponsiveLayout(ActualWidth, forceReflow: true);
     }
 
@@ -54,6 +41,8 @@ public sealed partial class HomePage : UserControl
 
         var compact = width < 540;
         LayoutRoot.Padding = compact ? new Thickness(16, 16, 16, 20) : new Thickness(28, 24, 28, 28);
+        // Set the width explicitly so the content can never be wider than the window.
+        LayoutRoot.Width = Math.Min(MaxContentWidth, width);
 
         var columns = width >= 760 ? 3 : width >= 540 ? 2 : 1;
         if (columns != currentColumns)
@@ -66,7 +55,6 @@ public sealed partial class HomePage : UserControl
             forceReflow = true;
         }
 
-        UpdateRecentLayout();
         if (!forceReflow) return;
 
         var cards = new[] { FilesCard, FolderCard, UrlCard, AudioCdCard, DvdCard };

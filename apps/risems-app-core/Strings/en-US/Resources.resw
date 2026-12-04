@@ -865,6 +865,15 @@
   <data name="Ui_Update_Version.Text" xml:space="preserve">
     <value>Version {0} available</value>
   </data>
+  <data name="Ui_AppUpdate_Title.Text" xml:space="preserve">
+    <value>New version of Rise Media Player</value>
+  </data>
+  <data name="Ui_AppUpdate_Body.Text" xml:space="preserve">
+    <value>Version {0} of Rise Media Player is available. Open the release page to download it.</value>
+  </data>
+  <data name="Ui_AppUpdate_Open.Text" xml:space="preserve">
+    <value>Open release page</value>
+  </data>
   <data name="Ui_Snapshot_Copied.Text" xml:space="preserve">
     <value>Snapshot copied to clipboard.</value>
   </data>

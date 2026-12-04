@@ -19,6 +19,8 @@
         AllowDrop="True"
         DragOver="OnDragOver"
         Drop="OnDrop"
+        HorizontalScrollMode="Disabled"
+        HorizontalScrollBarVisibility="Disabled"
         VerticalScrollBarVisibility="Auto">
         <Grid
             x:Name="LayoutRoot"
@@ -155,7 +157,9 @@
                             <UniformGridLayout
                                 Orientation="Horizontal"
                                 ItemsStretch="Fill"
-                                MinRowSpacing="8" />
+                                MinItemWidth="260"
+                                MinRowSpacing="8"
+                                MinColumnSpacing="6" />
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="local:RecentlyPlayedItem">

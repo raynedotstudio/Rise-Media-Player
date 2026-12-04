@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -14,9 +14,9 @@
   IgnorableNamespaces="uap uap3 uap5 uap10 mp rescap desktop4 desktop5 com">
 
 	<Identity
-	  Name="rayne.studio.risems.player"
-	  Publisher="CN=rayne.studio"
-	  Version="1.0.0.0" />
+	  Name="rayne.studio.risems.core"
+	  Publisher="CN=beattj04"
+	  Version="0.1.1.0" />
 
 	<mp:PhoneIdentity PhoneProductId="44593a67-33b6-429d-a5f8-1a555e798a45" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

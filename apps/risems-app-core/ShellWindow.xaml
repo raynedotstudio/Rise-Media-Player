@@ -45,6 +45,9 @@
                 </ItemsControl>
             </StackPanel>
         </ContentDialog>
+        <ContentDialog x:Name="AppUpdateDialog" Grid.RowSpan="2" DefaultButton="Primary" PrimaryButtonClick="OnAppUpdateOpenClick">
+            <TextBlock x:Name="AppUpdateMessage" TextWrapping="Wrap" />
+        </ContentDialog>
         <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <ProgressRing x:Name="LoadingRing" IsActive="True" Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </ContentControl>
