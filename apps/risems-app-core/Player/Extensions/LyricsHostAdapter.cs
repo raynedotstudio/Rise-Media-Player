@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Rise.App.Player;
 using Rise.Lyrics;
 
 namespace Rise.App.Player.Extensions;

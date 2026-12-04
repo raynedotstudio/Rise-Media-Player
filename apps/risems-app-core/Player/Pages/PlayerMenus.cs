@@ -53,8 +53,6 @@ internal sealed class PlayerMenus : IDisposable
         foreach (var flyout in flyouts) flyout.Hide();
     }
 
-    private bool InOverflow(TransportControl control) => (visibleControls & control) == 0;
-
     private void Compose(IList<MenuFlyoutItemBase> items, bool context)
     {
         // Open >
@@ -181,6 +179,8 @@ internal sealed class PlayerMenus : IDisposable
         updates.Add(() => eqSep.Visibility = model.IsEqualiserInstalled ? Visibility.Visible : Visibility.Collapsed);
         Add(soundProfile.Items, Strings.Get("Menu_Equaliser.Text"), "\uE9E9", model.OpenEqualiserCommand,
             enabled: () => model.IsEqualiserInstalled, visible: () => model.IsEqualiserInstalled);
+        Add(soundProfile.Items, Strings.Get("Menu_Install_Equaliser.Text"), "\uE896", model.InstallEqualiserCommand,
+            enabled: () => true, visible: () => !model.IsEqualiserInstalled);
 
         // Take snapshot > & Convert...
         var snapshotSub = Submenu(moreSub.Items, Strings.Get("Menu_Take_Snapshot.Text"), "\uE722", () => model.CanSetVideoFit && model.CanUseAdvanced);

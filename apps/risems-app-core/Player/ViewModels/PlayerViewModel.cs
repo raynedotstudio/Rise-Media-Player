@@ -70,6 +70,23 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             mpvService.CrossfadeSeconds = PlayerSettings.LoadCrossfadeEnabled() ? PlayerSettings.LoadCrossfadeSeconds() : 0;
     }
 
+    // Starts libmpv in the background so the first open does not wait for it.
+    public void WarmPlayback()
+    {
+        if (playback is MpvPlaybackService mpv) mpv.WarmUp();
+    }
+
+    // Loads the lyrics extension off the UI thread after startup, then refreshes bindings on the UI thread.
+    public void LoadLyricsExtensionsInBackground()
+    {
+        _ = Task.Run(() =>
+        {
+            // An AMM launch may already have loaded lyrics synchronously.
+            if (LyricsExtensionHost.Provider == null) ExtensionStore.LoadLyricsInstalled();
+            dispatcher.Enqueue(RaiseExtensionState);
+        });
+    }
+
     public PlayerViewModel(IPlaybackService playback, IFilePicker picker, IFolderPicker folderPicker, IUiDispatcher dispatcher)
     {
         this.playback = playback;
@@ -259,7 +276,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public partial bool IsMuted { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRepeating))]
-    [NotifyPropertyChangedFor(nameof(RepeatOffSlashVisibility))]
+    [NotifyPropertyChangedFor(nameof(ShowRepeatOffSlash))]
     [NotifyPropertyChangedFor(nameof(RepeatGlyph))]
     [NotifyPropertyChangedFor(nameof(RepeatText))]
     [NotifyPropertyChangedFor(nameof(HasPrevious))]
@@ -270,7 +287,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial SoundProfile SoundProfile { get; set; }
     [ObservableProperty] public partial bool IsEqualiserInstalled { get; set; }
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShuffleOffSlashVisibility))]
+    [NotifyPropertyChangedFor(nameof(ShowShuffleOffSlash))]
     [NotifyPropertyChangedFor(nameof(HasPrevious))]
     [NotifyPropertyChangedFor(nameof(HasNext))]
     public partial bool IsShuffling { get; set; }
@@ -297,10 +314,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public bool CanMute => CanUseAdvanced && CanSetVolume;
     public bool CanRepeat => CanControl;
     public bool IsRepeating => RepeatMode != RepeatMode.Off;
-    public Microsoft.UI.Xaml.Visibility RepeatOffSlashVisibility =>
-        (!CanRepeat || !IsRepeating) ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility ShuffleOffSlashVisibility =>
-        (!CanShuffle || !IsShuffling) ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public bool ShowRepeatOffSlash => !CanRepeat || !IsRepeating;
+    public bool ShowShuffleOffSlash => !CanShuffle || !IsShuffling;
     public string RepeatGlyph => RepeatMode == RepeatMode.One ? "\uE8ED" : "\uE8EE";
     public string RepeatText => RepeatMode switch
     {
@@ -636,6 +651,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (!IsEqualiserInstalled) return;
         await EqualiserBridge.LaunchAsync();
+    }
+
+    [RelayCommand]
+    private static async Task InstallEqualiserAsync()
+    {
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(EqualiserBridge.ReleasesUrl));
     }
 
     [RelayCommand]
@@ -1050,12 +1071,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             if (CanSetVolume) playback.Volume = Volume;
             if (CanUseAdvanced)
             {
-                var eqState = EqualiserBridge.ReadState();
+                // The equaliser state file is read off the UI thread; only the profile is applied here.
+                var advanced = (IAdvancedPlaybackService)playback;
+                var repeatOne = RepeatMode == RepeatMode.One;
+                var eqState = await Task.Run(EqualiserBridge.ReadState);
                 lastEqualiserRevision = eqState.Revision;
                 if (Enum.TryParse<SoundProfile>(eqState.Profile, out var syncedProfile) && Enum.IsDefined(syncedProfile))
                     SoundProfile = syncedProfile;
-                ((IAdvancedPlaybackService)playback).WriteProperty("af", EqualiserBridge.BuildMpvFilter(eqState));
-                ((IAdvancedPlaybackService)playback).WriteProperty("loop-file", RepeatMode == RepeatMode.One ? "inf" : "no");
+                var filter = EqualiserBridge.BuildMpvFilter(eqState);
+                await Task.Run(() =>
+                {
+                    advanced.WriteProperty("af", filter);
+                    advanced.WriteProperty("loop-file", repeatOne ? "inf" : "no");
+                });
             }
             if (Properties?.IsVideo != true)
                 _ = LoadLyricsForPathAsync(files[index]);
@@ -1391,7 +1419,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         IsLoadingLyrics = loading;
         OnPropertyChanged(nameof(IsLoadingLyrics));
         OnPropertyChanged(nameof(CanShowLyrics));
-        OnPropertyChanged(nameof(LyricsButtonEnabled));
     }
 
     private void NotifyLyricsGates()
@@ -1399,7 +1426,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasLyrics));
         OnPropertyChanged(nameof(NoLyricsVisibility));
         OnPropertyChanged(nameof(CanShowLyrics));
-        OnPropertyChanged(nameof(LyricsButtonEnabled));
     }
 
     public long CurrentPositionMs => HasMedia && !IsBusy && !disposed ? playback.GetState().Position : 0;
@@ -1588,15 +1614,26 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public bool LyricsExtensionLoaded => LyricsExtensionHost.Provider != null;
     public bool AmmExtensionLoaded => AmmExtensionHost.Provider != null;
     public bool CanShowLyrics => LyricsExtensionLoaded && IsMusic && (HasLyrics || IsLoadingLyrics);
-    public bool LyricsButtonEnabled => LyricsExtensionLoaded && IsMusic && (HasLyrics || IsLoadingLyrics);
-    public string LyricsVisibility => LyricsExtensionLoaded ? "Visible" : "Collapsed";
 
-    public async Task<bool> InstallExtensionAsync(IntPtr owner)
+    // Installs a local package that the caller has already confirmed with the user.
+    public bool InstallLocalExtension(string path)
     {
         try
         {
-            var manifest = await ExtensionStore.PickAndInstallAsync(owner);
-            if (manifest == null) return false;
+            var manifest = ExtensionStore.InstallLocalPackage(path);
+            RaiseExtensionState();
+            RefreshShellMenu();
+            StatusMessage = Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version);
+            return true;
+        }
+        catch (Exception ex) { Report(ex); return false; }
+    }
+
+    internal async Task<bool> InstallFromCatalogAsync(CatalogEntry entry)
+    {
+        try
+        {
+            var manifest = await ExtensionStore.InstallFromCatalogAsync(entry);
             RaiseExtensionState();
             RefreshShellMenu();
             StatusMessage = Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version);
@@ -1635,9 +1672,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(LyricsExtensionLoaded));
         OnPropertyChanged(nameof(AmmExtensionLoaded));
-        OnPropertyChanged(nameof(LyricsVisibility));
         OnPropertyChanged(nameof(CanShowLyrics));
-        OnPropertyChanged(nameof(LyricsButtonEnabled));
         LyricsChanged?.Invoke(this, EventArgs.Empty);
     }
 

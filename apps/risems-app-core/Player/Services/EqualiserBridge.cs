@@ -40,6 +40,8 @@ internal static class EqualiserBridge
         }
     }
 
+    internal const string ReleasesUrl = "https://github.com/raynedotstudio/risems-equaliser/releases";
+
     internal static readonly int[] Frequencies = { 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
 
     internal static double[] GetPresetBands(SoundProfile profile) => profile switch

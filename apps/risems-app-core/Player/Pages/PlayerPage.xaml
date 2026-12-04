@@ -283,7 +283,7 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <Grid x:Name="VideoHoverOverlay" Grid.RowSpan="2" Visibility="Collapsed" IsHitTestVisible="False">
+        <Grid x:Name="VideoHoverOverlay" Grid.RowSpan="2" Grid.ColumnSpan="2" Visibility="Collapsed" IsHitTestVisible="False">
             <Border VerticalAlignment="Top" Height="120">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -415,22 +415,22 @@
                             <ToggleButton x:Name="RepeatButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Command="{x:Bind ViewModel.ToggleRepeatCommand}" IsChecked="{x:Bind ViewModel.IsRepeating, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanRepeat, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.RepeatText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.RepeatText, Mode=OneWay}">
                                 <Grid Width="24" Height="24">
                                     <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" Glyph="{x:Bind ViewModel.RepeatGlyph, Mode=OneWay}" />
-                                    <Line x:Name="RepeatStrikeLine" X1="3" Y1="21" X2="21" Y2="3" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1.8" Visibility="{x:Bind ViewModel.RepeatOffSlashVisibility, Mode=OneWay}" />
+                                    <Line x:Name="RepeatStrikeLine" X1="3" Y1="21" X2="21" Y2="3" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1.8" Visibility="{x:Bind player:PlayerPage.ToVisibility(ViewModel.ShowRepeatOffSlash), Mode=OneWay}" />
                                 </Grid>
                             </ToggleButton>
                             <ToggleButton x:Name="QueueButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Command="{x:Bind ViewModel.ToggleQueueCommand}" IsChecked="{x:Bind ViewModel.ShowQueue, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasMedia, Mode=OneWay}" x:Uid="Transport_Queue">
                                 <FontIcon Glyph="&#xE90B;" />
                             </ToggleButton>
-                            <ToggleButton x:Name="SettingsPanelButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Click="OnSettingsPanelButtonClick" IsChecked="{x:Bind ShowSettingsPanel, Mode=OneWay}" x:Uid="Transport_Settings">
+                            <ToggleButton x:Name="SettingsPanelButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Click="OnSettingsPanelButtonClick" x:Uid="Transport_Settings">
                                 <FontIcon Glyph="&#xE713;" />
                             </ToggleButton>
                             <ToggleButton x:Name="ShuffleButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Command="{x:Bind ViewModel.ToggleShuffleCommand}" IsChecked="{x:Bind ViewModel.IsShuffling, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanShuffle, Mode=OneWay}" x:Uid="Transport_Shuffle">
                                 <Grid Width="24" Height="24">
                                     <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" Glyph="&#xE8B1;" />
-                                    <Line x:Name="ShuffleStrikeLine" X1="3" Y1="21" X2="21" Y2="3" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1.8" Visibility="{x:Bind ViewModel.ShuffleOffSlashVisibility, Mode=OneWay}" />
+                                    <Line x:Name="ShuffleStrikeLine" X1="3" Y1="21" X2="21" Y2="3" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1.8" Visibility="{x:Bind player:PlayerPage.ToVisibility(ViewModel.ShowShuffleOffSlash), Mode=OneWay}" />
                                 </Grid>
                             </ToggleButton>
-                            <ToggleButton x:Name="LyricsButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Click="OnLyricsButtonClick" IsChecked="{x:Bind ViewModel.ShowLyrics, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.LyricsButtonEnabled, Mode=OneWay}" Visibility="{x:Bind ViewModel.LyricsVisibility, Mode=OneWay}" x:Uid="Transport_Lyrics">
+                            <ToggleButton x:Name="LyricsButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Click="OnLyricsButtonClick" IsChecked="{x:Bind ViewModel.ShowLyrics, Mode=OneWay}" x:Uid="Transport_Lyrics">
                                 <FontIcon Glyph="&#xE720;" />
                             </ToggleButton>
                             <Button x:Name="TracksButton" Style="{StaticResource PlayerControlButtonStyle}" Width="40" Height="40" IsEnabled="{x:Bind ViewModel.CanShowTracks, Mode=OneWay}" x:Uid="Transport_Tracks">
@@ -514,9 +514,9 @@
                 <TranslateTransform x:Name="SidebarTransform" />
             </Grid.RenderTransform>
         <!-- Lyrics content is provided by the lyrics extension and added in code-behind. -->
-        <Grid x:Name="LyricsPanel" HorizontalAlignment="Stretch" Padding="16,16,16,0" Visibility="Collapsed" />
+        <Grid x:Name="LyricsPanel" HorizontalAlignment="Stretch" Padding="4,8,4,0" Visibility="Collapsed" />
 
-            <Grid x:Name="SettingsPanel" HorizontalAlignment="Stretch" Padding="0" Visibility="Collapsed">
+            <Grid x:Name="SettingsPanel" HorizontalAlignment="Stretch" MinWidth="280" Padding="0" Visibility="Collapsed">
                 <Grid.Background>
                     <SolidColorBrush Color="{ThemeResource LayerFillColorDefault}" />
                 </Grid.Background>

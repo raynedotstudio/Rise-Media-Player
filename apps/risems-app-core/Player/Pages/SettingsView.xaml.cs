@@ -1,9 +1,15 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using CommunityToolkit.WinUI.Controls;
 using Rise.App.Player.Extensions;
+using Rise.App.Player.Services;
 using Windows.System;
 
 namespace Rise.App.Player;
@@ -20,20 +26,34 @@ public sealed partial class SettingsView : UserControl
         ViewModel = viewModel;
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
+        lyricsDefaultIcon = LyricsSegment.Icon ?? new FontIcon();
+        ammDefaultIcon = AmmSegment.Icon ?? new FontIcon();
+
+        var segmentLabels = new (SegmentedItem Segment, string Label)[]
+        {
+            (CoreSegment, Strings.Get("Settings_Segment_Core.Content")),
+            (LyricsSegment, Strings.Get("Settings_Segment_Lyrics.Content")),
+            (AmmSegment, Strings.Get("Settings_Segment_Amm.Content")),
+        };
+        foreach (var (segment, label) in segmentLabels)
+        {
+            ToolTipService.SetToolTip(segment, label);
+            AutomationProperties.SetName(segment, label);
+        }
+        ViewModel.LyricsChanged += OnExtensionsChanged;
+        Unloaded += (_, _) => ViewModel.LyricsChanged -= OnExtensionsChanged;
 
         if (compactSidebar)
         {
             // The sidebar shows only the sections that matter while playing; the full page keeps all of them.
             SettingsTitle.Visibility = Visibility.Collapsed;
             AppearanceSection.Visibility = Visibility.Collapsed;
-            AmmSection.Visibility = Visibility.Collapsed;
-            ExtensionsSection.Visibility = Visibility.Collapsed;
             AboutSection.Visibility = Visibility.Collapsed;
-            ResetSection.Visibility = Visibility.Collapsed;
         }
 
         UpdateComponentStates();
         RefreshExtensionList();
+        ShowPage(0);
 
         RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
         SyncControlsFromState();
@@ -41,22 +61,151 @@ public sealed partial class SettingsView : UserControl
 
     private void RefreshExtensionList()
     {
-        InstalledExtensionsList.ItemsSource = ExtensionStore.ListInstalled()
-            .Select(m => new InstalledExtensionItem(m.Id, m.Name, m.Version))
-            .ToList();
+        BuildSegmentFlyout(LyricsSegmentFlyout, ExtensionStore.LyricsExtensionId);
+        BuildSegmentFlyout(AmmSegmentFlyout, ExtensionStore.AmmExtensionId);
+        UpdateSegmentGlyphs();
+        UpdateComponentStates();
     }
 
+    private readonly IconElement lyricsDefaultIcon;
+    private readonly IconElement ammDefaultIcon;
+
+    // Shows each extension's manifest glyph on its segment, when the extension is installed.
+    private void UpdateSegmentGlyphs()
+    {
+        var installed = ExtensionStore.ListInstalled();
+        SetSegmentGlyph(LyricsSegment, lyricsDefaultIcon, installed.FirstOrDefault(m => m.Id == ExtensionStore.LyricsExtensionId)?.Glyph);
+        SetSegmentGlyph(AmmSegment, ammDefaultIcon, installed.FirstOrDefault(m => m.Id == ExtensionStore.AmmExtensionId)?.Glyph);
+    }
+
+    private static void SetSegmentGlyph(SegmentedItem segment, IconElement defaultIcon, string? glyph)
+    {
+        var character = ExtensionManifest.ToGlyph(glyph);
+        segment.Icon = character is not null ? new FontIcon { Glyph = character } : defaultIcon;
+    }
+
+    // Right-click on an extension segment: name and version as a disabled header, then Remove.
+    private void BuildSegmentFlyout(MenuFlyout flyout, string id)
+    {
+        flyout.Items.Clear();
+        var manifest = ExtensionStore.ListInstalled().FirstOrDefault(m => m.Id == id);
+        if (manifest is null) return;
+
+        var header = new MenuFlyoutItem
+        {
+            Text = $"{manifest.Name} {manifest.Version}",
+            IsEnabled = false
+        };
+        var remove = new MenuFlyoutItem { Tag = id, Icon = new FontIcon { Glyph = "\uE74D" } };
+        remove.Text = Strings.Get("Settings_RemoveExtension.Content");
+        remove.Click += OnRemoveExtensionClick;
+
+        flyout.Items.Add(header);
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(remove);
+    }
+
+    private void OnSegmentChanged(object sender, SelectionChangedEventArgs args) =>
+        ShowPage(segmentedControl.SelectedIndex);
+
+    private void OnExtensionsChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshExtensionList);
+
+    // Index order matches the segmented items: 0 Core, 1 Lyrics, 2 AMM.
+    private void ShowPage(int index)
+    {
+        // The segmented control can raise SelectionChanged while InitializeComponent is still
+        // building the tree, before the page fields are assigned.
+        if (CorePage is null || LyricsPage is null || AmmPage is null) return;
+
+        CorePage.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
+        LyricsPage.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
+        AmmPage.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Builds the install menu: catalogue packages first, then a local import below them.
     private async void OnInstallExtensionClick(object sender, RoutedEventArgs e)
     {
-        var owner = App.CurrentWindowHandle;
-        await ViewModel.InstallExtensionAsync(owner);
+        if (sender is not FrameworkElement anchor) return;
+        var flyout = new MenuFlyout();
+        var entries = await ExtensionStore.FetchCatalogAsync();
+        var installed = ExtensionStore.ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries)
+        {
+            // Only offer packages that are missing or newer than the installed copy.
+            if (installed.TryGetValue(entry.Id, out var currentVersion)
+                && !ExtensionStore.IsNewerVersion(entry.Version, currentVersion)) continue;
+
+            var label = string.IsNullOrEmpty(entry.Version) ? entry.Name : $"{entry.Name} {entry.Version}";
+            var item = new MenuFlyoutItem { Text = label, Tag = entry };
+            var glyph = ExtensionManifest.ToGlyph(entry.Glyph);
+            if (glyph is not null) item.Icon = new FontIcon { Glyph = glyph };
+            item.Click += OnCatalogItemClick;
+            flyout.Items.Add(item);
+        }
+        if (entries.Count > 0) flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var import = new MenuFlyoutItem { Text = Strings.Get("Settings_ImportLocalExtension.Text") };
+        import.Click += OnImportLocalClick;
+        flyout.Items.Add(import);
+
+        flyout.ShowAt(anchor);
+    }
+
+    private async void OnCatalogItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: CatalogEntry entry }) return;
+        if (!await ConfirmInstallAsync(entry.Name, entry.Version)) return;
+        await ViewModel.InstallFromCatalogAsync(entry);
         RefreshExtensionList();
     }
 
-    private void OnRemoveExtensionClick(object sender, RoutedEventArgs e)
+    private async void OnImportLocalClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string id }) return;
+        var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
+        if (path == null) return;
+
+        var manifest = ExtensionStore.ReadLocalPackage(path);
+        if (manifest == null)
+        {
+            ViewModel.Error = Strings.Get("Settings_InvalidPackage.Text");
+            return;
+        }
+        if (!await ConfirmInstallAsync(manifest.Name, manifest.Version)) return;
+
+        ViewModel.InstallLocalExtension(path);
+        RefreshExtensionList();
+    }
+
+    private async Task<bool> ConfirmInstallAsync(string name, string version)
+    {
+        var confirm = new ContentDialog
+        {
+            Title = Strings.Get("Settings_InstallExtensionConfirm.Title"),
+            Content = Strings.Format("Settings_InstallExtensionConfirm.Content", name, version),
+            PrimaryButtonText = Strings.Get("Settings_InstallExtensionConfirm.PrimaryButtonText"),
+            CloseButtonText = Strings.Get("Settings_InstallExtensionConfirm.CloseButtonText"),
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+        return await confirm.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private async void OnRemoveExtensionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string id }) return;
         var name = ExtensionStore.ListInstalled().FirstOrDefault(m => m.Id == id)?.Name ?? id;
+
+        var confirm = new ContentDialog
+        {
+            Title = Strings.Get("Settings_RemoveExtensionConfirm.Title"),
+            Content = Strings.Format("Settings_RemoveExtensionConfirm.Content", name),
+            PrimaryButtonText = Strings.Get("Settings_RemoveExtensionConfirm.PrimaryButtonText"),
+            CloseButtonText = Strings.Get("Settings_RemoveExtensionConfirm.CloseButtonText"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+
         ViewModel.RemoveExtension(id, name);
         RefreshExtensionList();
     }
@@ -514,8 +663,14 @@ public sealed partial class SettingsView : UserControl
         var eqEnabled = PlayerSettings.IsComponentEnabled("Equaliser");
         var eqInstalled = eqEnabled && ViewModel.IsEqualiserInstalled;
         var ammInstalled = ViewModel.AmmExtensionLoaded;
+        var lyricsInstalled = ViewModel.LyricsExtensionLoaded;
 
         EqualiserSection.Visibility = eqInstalled ? Visibility.Visible : Visibility.Collapsed;
-        AmmSection.Visibility = ammInstalled ? Visibility.Visible : Visibility.Collapsed;
+        LyricsSegment.IsEnabled = lyricsInstalled;
+        AmmSegment.IsEnabled = ammInstalled;
+
+        // Hide a segment's page if its extension is gone while it was showing.
+        if (!lyricsInstalled && LyricsPage.Visibility == Visibility.Visible) segmentedControl.SelectedIndex = 0;
+        if (!ammInstalled && AmmPage.Visibility == Visibility.Visible) segmentedControl.SelectedIndex = 0;
     }
 }

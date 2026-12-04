@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -155,10 +156,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
 
     public void SetNextPath(string? path)
     {
+        // File-system checks run before taking the lock so playback callbacks are not held up.
+        var candidate = !string.IsNullOrEmpty(path) && IsGaplessCandidate(path);
         lock (gate)
         {
             nextPath = path ?? "";
-            queuedPending = !string.IsNullOrEmpty(nextPath) && crossfadeSeconds <= 0 && IsGaplessCandidate(nextPath);
+            queuedPending = !string.IsNullOrEmpty(nextPath) && crossfadeSeconds <= 0 && candidate;
             // The current track is usually already loaded by now, so EventFileLoaded will not run again.
             if (queuedPending && player != IntPtr.Zero && !IsTrue(MpvNative.GetProperty(player, "idle-active")))
                 QueueGaplessNext();
@@ -359,6 +362,20 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     }
 
     public Task<MediaProperties> OpenAsync(string path) => OpenAsync(path, AudioVisualisation.AlbumArt);
+
+    // Creates libmpv ahead of the first open, so the first file does not pay for initialisation.
+    public void WarmUp() => Task.Run(() =>
+    {
+        try
+        {
+            lock (gate)
+            {
+                ThrowIfDisposed();
+                EnsurePlayer();
+            }
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+    });
 
     public async Task<MediaProperties> OpenAsync(string path, AudioVisualisation visualisation, long position = 0, bool paused = false)
     {

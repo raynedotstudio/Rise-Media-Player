@@ -4,37 +4,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Rise.Lyrics;
 
 namespace Rise.App.Player;
-
-public sealed class LyricWord
-{
-    public LyricWord(long timeMs, string text)
-    {
-        TimeMs = timeMs;
-        Text = text;
-    }
-
-    public long TimeMs { get; }
-    public string Text { get; }
-}
-
-public sealed class LyricLine
-{
-    public LyricLine(long timeMs, string text, bool hasTimestamp = true, IReadOnlyList<LyricWord>? words = null)
-    {
-        TimeMs = timeMs;
-        Text = text;
-        HasTimestamp = hasTimestamp;
-        Words = words ?? Array.Empty<LyricWord>();
-    }
-
-    public long TimeMs { get; }
-    public string Text { get; }
-    public bool HasTimestamp { get; }
-    public IReadOnlyList<LyricWord> Words { get; }
-    public bool HasWordTiming => Words.Count > 0;
-}
 
 internal static partial class LrcParser
 {

@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using Rise.Lyrics;
 
 namespace Rise.App.Player;
 

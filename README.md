@@ -48,7 +48,7 @@ These can be installed from supported apps, or imported manually from local stor
 #### Available on release day for Rise Media Player
 - [CD and DVD support extension](https://github.com/raynedotstudio/risems_core_extensions/cd_dvd)
 - [Live lyrics, LRC and enhanced LRC support via LRCLIB and ](https://github.com/raynedotstudio/risems_core_extensions/lyrics)
-- [Manage properties and convert between file types extension - Advanced Media Manager](https://github.com/raynedotstudio/risems_core_extensions/amm)
+- [Manage properties and convert between file types extension - Advanced Metadata Manager](https://github.com/raynedotstudio/risems_core_extensions/amm)
 
 #### Coming later
 
@@ -65,7 +65,7 @@ Stay tuned!
 ### MPV Media Player and libmpv
 [libmpv](https://github.com/mpv-player/mpv) is used for the base of Rise Media Player, and helps provide all our support for as many codecs and file extensions as possible. 
 ### VLC Media Player and libvlc
-[vlc](https://github.com/videolan/vlc) is vital for our advanced media manager and conversion backend. Really important.
+[vlc](https://github.com/videolan/vlc) is vital for our Advanced Metadata Manager and conversion backend. Really important.
 
 
 ### LRCLIB - Open source LRC library*

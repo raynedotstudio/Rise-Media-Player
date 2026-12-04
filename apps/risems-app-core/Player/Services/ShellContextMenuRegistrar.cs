@@ -40,7 +40,7 @@ internal static class ShellContextMenuRegistrar
 
                 using var parent = Registry.CurrentUser.CreateSubKey($@"{shellPath}\{MenuKeyName}");
                 if (parent == null) continue;
-                parent.SetValue("MUIVerb", "Advanced Media Manager");
+                parent.SetValue("MUIVerb", "Advanced Metadata Manager");
                 parent.SetValue("Icon", $"\"{PropertiesIconPath}\",0");
                 parent.SetValue("SubCommands", "");
 
@@ -60,7 +60,7 @@ internal static class ShellContextMenuRegistrar
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Unable to register Advanced Media Manager context menu: {ex.Message}");
+            Debug.WriteLine($"Unable to register Advanced Metadata Manager context menu: {ex.Message}");
         }
     }
 

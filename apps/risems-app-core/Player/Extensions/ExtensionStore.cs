@@ -26,17 +26,23 @@ internal static class ExtensionStore
 
     internal static string InstallFolderFor(string id) => Path.Combine(RootFolder, id);
 
-    // Loads the installed lyrics and AMM extensions, if any, into their host providers.
-    // Folders marked for removal are deleted first, before any DLL is loaded.
+    // Runs before the window exists: removes folders marked for removal and loads the AMM provider,
+    // which a cold start from Explorer needs to handle AMM launches.
     internal static void LoadInstalled()
     {
         ProcessPendingRemovals();
         CleanStaleShadowCopies();
-        LyricsExtensionHost.Provider = LoadProvider<ILyricsProvider>(LyricsExtensionId);
-        LyricsExtensionHost.View = LoadProvider<ILyricsView>(LyricsExtensionId);
         var ammProvider = LoadProvider<IAmmProvider>(AmmExtensionId);
         if (ammProvider != null || !Directory.Exists(InstallFolderFor(AmmExtensionId)))
             AmmExtensionHost.Provider = ammProvider;
+    }
+
+    // Loads the lyrics provider and view. Call after the window is shown, off the UI thread,
+    // and never concurrently with LoadInstalled, because LoadProvider updates shared shadow-copy state.
+    internal static void LoadLyricsInstalled()
+    {
+        LyricsExtensionHost.Provider = LoadProvider<ILyricsProvider>(LyricsExtensionId);
+        LyricsExtensionHost.View = LoadProvider<ILyricsView>(LyricsExtensionId);
     }
 
     // Returns every installed extension's manifest, in folder order.
@@ -123,7 +129,7 @@ internal static class ExtensionStore
     {
         using var archive = ZipFile.OpenRead(risexPath);
         var manifestEntry = archive.GetEntry(ManifestName)
-            ?? throw new InvalidDataException("The package has no manifest.json.");
+            ?? throw new InvalidDataException("The package isn't a valid .risex extension.");
 
         ExtensionManifest manifest;
         using (var stream = manifestEntry.Open())
@@ -131,6 +137,8 @@ internal static class ExtensionStore
                 ?? throw new InvalidDataException("The manifest is empty.");
 
         ValidateManifest(manifest);
+        // Verify before anything is extracted: unsigned or tampered packages never reach the disk.
+        ExtensionSignature.Verify(archive);
 
         _ = archive.GetEntry(manifest.Entry)
             ?? throw new InvalidDataException($"The package is missing {manifest.Entry}.");
@@ -224,16 +232,157 @@ internal static class ExtensionStore
         }
     }
 
-    // Picks a .risex file and installs it. Returns the installed manifest, or null if the user cancelled.
-    internal static async Task<ExtensionManifest?> PickAndInstallAsync(IntPtr owner)
+    internal const string CatalogReleasesUrl = "https://api.github.com/repos/raynedotstudio/risems-core-extensions/releases";
+
+    // Returns the newest .risex asset for each extension across the catalogue's releases (newest release first).
+    // Returns an empty list if there are no releases or the API is unreachable.
+    internal static async Task<List<CatalogEntry>> FetchCatalogAsync()
+    {
+        var result = new List<CatalogEntry>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var http = new System.Net.Http.HttpClient();
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("RiseMediaPlayer");
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            using var doc = JsonDocument.Parse(await http.GetStringAsync(CatalogReleasesUrl));
+            foreach (var release in doc.RootElement.EnumerateArray())
+            {
+                if (release.GetProperty("draft").GetBoolean()) continue;
+                foreach (var asset in release.GetProperty("assets").EnumerateArray())
+                {
+                    var name = asset.GetProperty("name").GetString() ?? "";
+                    if (!name.EndsWith(".risex", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!seen.Add(name)) continue;
+                    var url = asset.GetProperty("browser_download_url").GetString();
+                    if (url == null) continue;
+                    var info = await ReadCatalogManifestAsync(http, url, name);
+                    if (info == null) continue;
+                    result.Add(new CatalogEntry(name, url, info.Id, info.Name, info.Version, info.Glyph));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Catalogue lookup failed: {ex.Message}");
+        }
+        return result;
+    }
+
+    // Returns the catalogue packages that are newer than the installed copy of the same extension.
+    internal static async Task<List<CatalogEntry>> FindUpdatesAsync()
+    {
+        var installed = ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
+        var updates = new List<CatalogEntry>();
+        foreach (var entry in await FetchCatalogAsync())
+        {
+            if (installed.TryGetValue(entry.Id, out var currentVersion) && IsNewerVersion(entry.Version, currentVersion))
+                updates.Add(entry);
+        }
+        return updates;
+    }
+
+    private static readonly Dictionary<string, CatalogManifestInfo> CatalogManifestCache = new(StringComparer.OrdinalIgnoreCase);
+
+    internal sealed record CatalogManifestInfo(string Id, string Name, string Version, string? Glyph);
+
+    // Reads id, name and version from a package's manifest.json. Results are cached per download URL, so each
+    // package is downloaded once per session. Returns null if the manifest can't be read, so the package is skipped.
+    private static async Task<CatalogManifestInfo?> ReadCatalogManifestAsync(System.Net.Http.HttpClient http, string url, string fileName)
+    {
+        if (CatalogManifestCache.TryGetValue(url, out var cached)) return cached;
+
+        var temp = Path.Combine(Path.GetTempPath(), $"risems-probe-{Guid.NewGuid():N}.risex");
+        try
+        {
+            using (var response = await http.GetAsync(url))
+            {
+                response.EnsureSuccessStatusCode();
+                await File.WriteAllBytesAsync(temp, await response.Content.ReadAsByteArrayAsync());
+            }
+            using var archive = ZipFile.OpenRead(temp);
+            var entry = archive.GetEntry(ManifestName);
+            if (entry == null) return null;
+            using var stream = entry.Open();
+            var manifest = JsonSerializer.Deserialize<ExtensionManifest>(stream);
+            if (manifest == null || string.IsNullOrWhiteSpace(manifest.Id)) return null;
+            var info = new CatalogManifestInfo(manifest.Id, string.IsNullOrWhiteSpace(manifest.Name) ? manifest.Id : manifest.Name, manifest.Version, manifest.Glyph);
+            CatalogManifestCache[url] = info;
+            return info;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not read manifest for {fileName}: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            try { File.Delete(temp); } catch { /* Temp file; the OS cleans it up. */ }
+        }
+    }
+
+    // True when the catalogue version is newer than the installed one. Unparseable versions compare as strings.
+    internal static bool IsNewerVersion(string candidate, string installed)
+    {
+        if (Version.TryParse(candidate, out var c) && Version.TryParse(installed, out var i)) return c > i;
+        return string.Compare(candidate, installed, StringComparison.OrdinalIgnoreCase) > 0;
+    }
+
+    // Downloads a catalogue package to a temp file and installs it. Returns the installed manifest.
+    internal static async Task<ExtensionManifest> InstallFromCatalogAsync(CatalogEntry entry)
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"risems-{Guid.NewGuid():N}.risex");
+        try
+        {
+            using var http = new System.Net.Http.HttpClient();
+            using (var response = await http.GetAsync(entry.DownloadUrl))
+            {
+                response.EnsureSuccessStatusCode();
+                await File.WriteAllBytesAsync(temp, await response.Content.ReadAsByteArrayAsync());
+            }
+            var manifest = Install(temp);
+            LoadInstalled();
+            return manifest;
+        }
+        finally
+        {
+            try { File.Delete(temp); } catch { /* Temp file; the OS cleans it up. */ }
+        }
+    }
+
+    // Lets the user pick a .risex file. Returns its path, or null if the user cancelled.
+    internal static async Task<string?> PickPackageAsync(IntPtr owner)
     {
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, owner);
         picker.FileTypeFilter.Add(".risex");
         var file = await picker.PickSingleFileAsync();
-        if (file == null) return null;
+        return file?.Path;
+    }
 
-        var manifest = Install(file.Path);
+    // Reads name and version from a local package so the user can confirm before installing. Returns null if unreadable.
+    internal static ExtensionManifest? ReadLocalPackage(string path)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(path);
+            var entry = archive.GetEntry(ManifestName);
+            if (entry == null) return null;
+            using var stream = entry.Open();
+            var manifest = JsonSerializer.Deserialize<ExtensionManifest>(stream);
+            return manifest == null || string.IsNullOrWhiteSpace(manifest.Id) ? null : manifest;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not read package {path}: {ex.Message}");
+            return null;
+        }
+    }
+
+    // Installs a local .risex file after the caller has confirmed it.
+    internal static ExtensionManifest InstallLocalPackage(string path)
+    {
+        var manifest = Install(path);
         LoadInstalled();
         return manifest;
     }

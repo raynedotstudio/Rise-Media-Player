@@ -19,6 +19,9 @@ namespace Rise.App.Player;
 
 public sealed partial class PlayerPage : UserControl, IDisposable
 {
+    // TEMP DIAGNOSTIC: remove with App.ProbeNegativeLayout.
+    internal static PlayerPage? DiagnosticInstance { get; private set; }
+
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer timer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer hoverTimer;
     private ILyricsActivation? lyricsView;
@@ -27,7 +30,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private const double PanelColumnDefaultWidth = 360;
     private const double PanelColumnMinWidth = 280;
     private const double PanelColumnMinVideoWidth = 420;
-    private const double PanelColumnDurationMs = 260;
+    private const double PanelColumnDurationMs = 160;
     private double panelColumnWidth = PanelColumnDefaultWidth;
     private double lastMusicShiftX;
     private double lastMusicShiftY = double.NaN;
@@ -74,6 +77,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     public PlayerPage(PlayerViewModel viewModel, IntPtr owner)
     {
         windowHandle = owner;
+        DiagnosticInstance = this;
         ViewModel = viewModel;
         InitializeComponent();
         AttachLyricsView();
@@ -90,6 +94,12 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ViewModel.VisualisationChanging += (_, _) => AnimateVisualiserTransition(fadeOut: true);
         ViewModel.VisualisationChanged += (_, _) => AnimateVisualiserTransition(fadeOut: false);
         ViewModel.PlaybackEnded += OnPlaybackEnded;
+        ViewModel.LyricsChanged += (_, _) =>
+        {
+            AttachLyricsView();
+            UpdateTransportLayout();
+            UpdateControls();
+        };
         UpdatePanelBackgrounds();
         Loaded += (_, _) =>
         {
@@ -471,12 +481,20 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         UpdateControls();
     }
 
+    // The XamlRoot can be detached while the window is loading or closing, and WinRT throws in that state.
+    private object? FocusedElement()
+    {
+        var root = WindowLayout.XamlRoot;
+        if (root == null) return null;
+        return FocusManager.GetFocusedElement(root);
+    }
+
     private void UpdateControls()
     {
         var active = System.Diagnostics.Stopwatch.GetElapsedTime(lastInteraction) < TimeSpan.FromSeconds(3);
         var leaving = !pointerInside && leftTimestamp != 0
             && System.Diagnostics.Stopwatch.GetElapsedTime(leftTimestamp) < TimeSpan.FromSeconds(2);
-        var keyboardFocus = keyboardControls && FocusManager.GetFocusedElement(WindowLayout.XamlRoot) is Control { FocusState: FocusState.Keyboard };
+        var keyboardFocus = keyboardControls && FocusedElement() is Control { FocusState: FocusState.Keyboard };
         var reveal = !ViewModel.HasMedia || !ViewModel.IsPlaying || (active && pointerInside) || leaving
             || (active && (keyboardControls || touchControls))
             || keyboardFocus || openFlyouts > 0 || seeking || ViewModel.ShowProperties || ViewModel.IsBusy || ViewModel.Error.Length > 0;
@@ -579,21 +597,21 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     internal void HandleKeyDown(KeyRoutedEventArgs args)
     {
-        if (FocusManager.GetFocusedElement(WindowLayout.XamlRoot) is TextBox) return;
+        if (FocusedElement() is TextBox) return;
         if (ViewModel.HasMedia)
         {
             keyboardControls = true;
             RecordInteraction();
             UpdateControls();
         }
-        if (args.Key == VirtualKey.Tab && ViewModel.HasMedia && FocusManager.GetFocusedElement(WindowLayout.XamlRoot) is not Control)
+        if (args.Key == VirtualKey.Tab && ViewModel.HasMedia && FocusedElement() is not Control)
         {
             PlayPauseButton.Focus(FocusState.Keyboard);
             args.Handled = true;
             return;
         }
         if (!ViewModel.HasMedia) return;
-        var focused = FocusManager.GetFocusedElement(WindowLayout.XamlRoot);
+        var focused = FocusedElement();
         switch (args.Key)
         {
             case VirtualKey.Space when focused is not Button and not Microsoft.UI.Xaml.Controls.Primitives.ToggleButton:
@@ -874,7 +892,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         storyboard.Begin();
     }
 
-    private static T FindDescendant<T>(DependencyObject root, Func<T, bool> predicate) where T : DependencyObject
+    private static T? FindDescendant<T>(DependencyObject root, Func<T, bool> predicate) where T : DependencyObject
     {
         var count = VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
@@ -906,12 +924,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         menus.Hide();
         UpdatePopupSizes();
         AdvancedConsoleAnchor.Flyout.ShowAt(OptionsButton);
-    }
-
-    private void OnVolumeRequested(object? sender, EventArgs args)
-    {
-        menus.Hide();
-        VolumeFlyout.ShowAt(OptionsButton);
     }
 
     private void OnVideoRightTapped(object sender, RightTappedRoutedEventArgs args)
@@ -1370,14 +1382,18 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     internal void OpenSettingsSidebar()
     {
         if (ShowSettingsPanel) return;
-        if (ViewModel.ShowQueue) ViewModel.ToggleQueueCommand.Execute(null);
-        if (ViewModel.ShowLyrics) ViewModel.ToggleLyricsCommand.Execute(null);
-        ShowSettingsPanelContent();
+        ShowSettingsPanelExclusive();
     }
 
     private void OnSettingsPanelButtonClick(object sender, RoutedEventArgs e)
     {
         if (ShowSettingsPanel) { HideSettingsPanel(); return; }
+        ShowSettingsPanelExclusive();
+    }
+
+    // Queue and lyrics share the sidebar with settings, so close them first.
+    private void ShowSettingsPanelExclusive()
+    {
         if (ViewModel.ShowQueue) ViewModel.ToggleQueueCommand.Execute(null);
         if (ViewModel.ShowLyrics) ViewModel.ToggleLyricsCommand.Execute(null);
         ShowSettingsPanelContent();
@@ -1459,7 +1475,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         var target = open ? ClampPanelWidth(panelColumnWidth) : 0;
         if (open) panelColumnWidth = target;
         PanelSplitter.Visibility = open && IsTouchPresent() ? Visibility.Visible : Visibility.Collapsed;
-        var from = PanelColumn.ActualWidth > 0 ? PanelColumn.ActualWidth : PanelColumn.Width.Value;
+        // Auto/Star columns report a negative Width.Value, so the starting width is clamped to zero.
+        var from = Math.Max(0, PanelColumn.ActualWidth > 0 ? PanelColumn.ActualWidth : PanelColumn.Width.Value);
         panelColumnTimer?.Stop();
         panelColumnTimer = null;
         if (Math.Abs(from - target) < 0.5)
@@ -1476,7 +1493,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         {
             var t = Math.Clamp((DateTime.UtcNow - started).TotalMilliseconds / PanelColumnDurationMs, 0, 1);
             var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
-            PanelColumn.Width = new GridLength(from + (target - from) * eased);
+            PanelColumn.Width = new GridLength(Math.Max(0, from + (target - from) * eased));
             if (t < 1) return;
             timer.Stop();
             if (panelColumnTimer == timer) panelColumnTimer = null;
@@ -1517,7 +1534,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         transform.Y = fromOffset;
         var offset = new DoubleAnimation
         {
-            From = fromOffset, To = 0, Duration = TimeSpan.FromMilliseconds(260),
+            From = fromOffset, To = 0, Duration = TimeSpan.FromMilliseconds(160),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
         };
         Storyboard.SetTarget(offset, transform);

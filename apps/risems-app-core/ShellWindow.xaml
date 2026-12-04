@@ -2,6 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
+    xmlns:local="using:Rise.App"
     Title="Rise Media Player">
     <Window.SystemBackdrop>
         <MicaBackdrop Kind="Base" />
@@ -22,10 +23,35 @@
                 <TextBlock Text="{x:Bind ViewModel.StreamError, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
             </StackPanel>
         </ContentDialog>
+        <ContentDialog x:Name="ExtensionUpdateDialog" Grid.RowSpan="2" DefaultButton="Primary" PrimaryButtonClick="OnUpdateAllClick">
+            <StackPanel Spacing="12">
+                <TextBlock x:Name="ExtensionUpdateMessage" TextWrapping="Wrap" />
+                <ItemsControl x:Name="ExtensionUpdateList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,4" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="{Binding VersionText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Update" Click="OnUpdateOneClick" Tag="{Binding}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ContentDialog>
         <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <ProgressRing x:Name="LoadingRing" IsActive="True" Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </ContentControl>
-        <Border x:Name="NotificationBanner" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center" MinWidth="340" MaxWidth="560" Margin="16,56,16,0" Padding="16,12" CornerRadius="8" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Visibility="Collapsed">
+        <Border x:Name="NotificationBanner" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center" MinWidth="340" MaxWidth="560" Margin="16,56,16,0" Padding="16,12" CornerRadius="8" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Visibility="Collapsed" Translation="0,0,32">
+            <Border.Shadow>
+                <ThemeShadow />
+            </Border.Shadow>
             <Border.RenderTransform>
                 <TranslateTransform x:Name="NotificationTransform" Y="-18" />
             </Border.RenderTransform>
@@ -38,7 +64,14 @@
                     <TextBlock x:Name="NotificationTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock x:Name="NotificationBody" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <Button Grid.Column="1" x:Uid="Common_Ok" VerticalAlignment="Center" MinWidth="68" Click="OnDismissNotificationClick" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="NotificationCopyButton" Width="36" Height="36" Padding="0" Click="OnCopyNotificationClick">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                    </Button>
+                    <Button x:Name="NotificationCloseButton" Width="36" Height="36" Padding="0" Click="OnDismissNotificationClick">
+                        <FontIcon Glyph="&#xE8BB;" FontSize="14" />
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
         <TitleBar x:Name="PlayerTitleBar" Title="Rise Media Player" Height="48" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
@@ -62,6 +95,11 @@
                     </Button>
                 </StackPanel>
             </TitleBar.LeftHeader>
+            <TitleBar.RightHeader>
+                <Button x:Name="FeedbackButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Margin="0,0,8,0" Click="OnFeedbackButtonClick" x:Uid="Shell_Feedback">
+                    <FontIcon Glyph="&#xED15;" FontSize="14" />
+                </Button>
+            </TitleBar.RightHeader>
         </TitleBar>
     </Grid>
 </Window>

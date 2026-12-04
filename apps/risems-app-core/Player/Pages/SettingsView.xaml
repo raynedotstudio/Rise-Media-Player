@@ -17,24 +17,41 @@
             <StackPanel Spacing="2" HorizontalAlignment="Stretch" Padding="0,0,0,28">
 
                 <TextBlock x:Name="SettingsTitle" x:Uid="Settings_Title" Margin="0,24,0,4" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
-    
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
 
+                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                        <!-- The segmented bar gets its own row so it is never squeezed to a negative width in the narrow sidebar. -->
                         <controls:Segmented x:Name="segmentedControl"
                             HorizontalAlignment="Stretch"
+                            SelectionChanged="OnSegmentChanged"
                             SelectedIndex="0">
-                            <controls:SegmentedItem Content="Media Player Core"/>
-                            <controls:SegmentedItem Content="Lyrics" />
-                            <controls:SegmentedItem Content="Advanced Media Manager"/>
+                            <controls:SegmentedItem x:Name="CoreSegment" MinWidth="64">
+                                <controls:SegmentedItem.Icon>
+                                    <FontIcon Glyph="&#xE768;" />
+                                </controls:SegmentedItem.Icon>
+                            </controls:SegmentedItem>
+                            <controls:SegmentedItem x:Name="LyricsSegment" MinWidth="64">
+                                <controls:SegmentedItem.Icon>
+                                    <FontIcon Glyph="&#xE8D6;" />
+                                </controls:SegmentedItem.Icon>
+                                                            <FrameworkElement.ContextFlyout>
+                                                                <MenuFlyout x:Name="LyricsSegmentFlyout" />
+                                                            </FrameworkElement.ContextFlyout>
+                                                        </controls:SegmentedItem>
+                            <controls:SegmentedItem x:Name="AmmSegment" MinWidth="64">
+                                                            <controls:SegmentedItem.Icon>
+                                                                <FontIcon Glyph="&#xF0E3;" />
+                                                            </controls:SegmentedItem.Icon>
+                                                            <FrameworkElement.ContextFlyout>
+                                                                <MenuFlyout x:Name="AmmSegmentFlyout" />
+                                                            </FrameworkElement.ContextFlyout>
+                                                        </controls:SegmentedItem>
                         </controls:Segmented>
 
-                        <Button Grid.Column="1" Content="Add"/>
+                        <Button HorizontalAlignment="Stretch" x:Uid="Settings_InstallExtension" Click="OnInstallExtensionClick" />
+                    </StackPanel>
 
-                    </Grid>
+                    <!-- Core: About, appearance, playback, audio, advanced, reset -->
+                    <StackPanel x:Name="CorePage" Spacing="2">
 
                     <!-- About -->
                     <StackPanel x:Name="AboutSection" Spacing="2">
@@ -44,14 +61,50 @@
                             <controls:SettingsExpander.HeaderIcon>
                                 <ImageIcon Source="ms-appx:///Assets/App/StoreLogo.scale-400.png" />
                             </controls:SettingsExpander.HeaderIcon>
+                            <controls:SettingsExpander.Content>
+                                <HyperlinkButton x:Name="AboutGitHubButton" NavigateUri="https://github.com/raynedotstudio/rise-media-player" x:Uid="Settings_AboutGitHubLink" />
+                            </controls:SettingsExpander.Content>
                             <controls:SettingsExpander.Items>
-                                <controls:SettingsCard x:Uid="Settings_PlaybackEngine">
-                                    <controls:SettingsCard.HeaderIcon>
-                                        <FontIcon Glyph="&#xE714;" />
-                                    </controls:SettingsCard.HeaderIcon>
+                                <controls:SettingsCard x:Uid="Settings_Credits_Mpv">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/mpv-player/mpv" Content="github.com/mpv-player/mpv" />
+                                    </controls:SettingsCard.Content>
                                 </controls:SettingsCard>
-
-
+                                <controls:SettingsCard x:Uid="Settings_Credits_Ffmpeg">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/shinchiro/mpv-winbuild-cmake" Content="github.com/shinchiro/mpv-winbuild-cmake" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="Settings_Credits_Vlc">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/videolan/vlc" Content="github.com/videolan/vlc" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="Settings_Credits_Lrclib">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/tranxuanthang/lrclib" Content="github.com/tranxuanthang/lrclib" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="Settings_Credits_Unison">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://docs.betterlyrics.org/unison" Content="docs.betterlyrics.org/unison" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="Settings_Credits_WindowsAppSdk">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/microsoft/WindowsAppSDK" Content="github.com/microsoft/WindowsAppSDK" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="Settings_Credits_CommunityToolkit">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/CommunityToolkit/Windows" Content="github.com/CommunityToolkit/Windows" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="Settings_Credits_TagLib">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/mono/taglib-sharp" Content="github.com/mono/taglib-sharp" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
                             </controls:SettingsExpander.Items>
                         </controls:SettingsExpander>
                         <controls:SettingsCard
@@ -246,30 +299,21 @@ x:Uid="Settings_DefaultPlayer">
                     </controls:SettingsExpander.Items>
                 </controls:SettingsExpander>
 
-                <!-- Extensions -->
-                <StackPanel x:Name="ExtensionsSection" Spacing="2">
-                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionExtensions" />
-
-                                <controls:SettingsExpander x:Name="ExtensionsExpander" x:Uid="Settings_Extensions">
-                    <controls:SettingsExpander.HeaderIcon>
-                        <FontIcon Glyph="&#xE74C;" />
-                    </controls:SettingsExpander.HeaderIcon>
-                    <Button x:Uid="Settings_InstallExtension" Click="OnInstallExtensionClick" />
-                    <controls:SettingsExpander.Items>
-                        <ItemsRepeater x:Name="InstalledExtensionsList">
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="local:InstalledExtensionItem">
-                                    <controls:SettingsCard Header="{x:Bind Name}" Description="{x:Bind VersionText}">
-                                        <Button x:Uid="Settings_RemoveExtension" Tag="{x:Bind Id}" Click="OnRemoveExtensionClick" />
-                                    </controls:SettingsCard>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
-                    </controls:SettingsExpander.Items>
-                </controls:SettingsExpander>
+                <!-- Reset -->
+                <StackPanel x:Name="ResetSection" Spacing="2">
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionReset" />
+                    <controls:SettingsCard x:Uid="Settings_Reset">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE777;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <Button MinWidth="120" x:Uid="Settings_ResetButton" Click="OnResetSettingsClick" />
+                    </controls:SettingsCard>
                 </StackPanel>
 
-                <!-- Lyrics -->
+                </StackPanel>
+
+                <!-- Lyrics page -->
+                <StackPanel x:Name="LyricsPage" Spacing="2" Visibility="Collapsed">
                 <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionLyrics" />
 
                 <controls:SettingsExpander x:Uid="Settings_LyricsInternet" IsEnabled="{x:Bind ViewModel.LyricsExtensionLoaded, Mode=OneWay}">
@@ -299,8 +343,11 @@ x:Uid="Settings_DefaultPlayer">
                     </controls:SettingsExpander.Items>
                 </controls:SettingsExpander>
 
-                <!-- AMM -->
-                    <StackPanel x:Name="AmmSection" Spacing="4">
+                </StackPanel>
+
+                <!-- AMM page -->
+                    <StackPanel x:Name="AmmPage" Spacing="2" Visibility="Collapsed">
+                        <StackPanel x:Name="AmmSection" Spacing="4">
                         <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAmm" />
 
                         <controls:SettingsExpander
@@ -327,17 +374,8 @@ x:Uid="Settings_DefaultPlayer">
                                 </controls:SettingsCard>
                             </controls:SettingsExpander.Items>
                         </controls:SettingsExpander>
+                        </StackPanel>
                     </StackPanel>
-
-                    <StackPanel x:Name="ResetSection" Spacing="2">
-                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionReset" />
-                <controls:SettingsCard x:Uid="Settings_Reset">
-                    <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE777;" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <Button MinWidth="120" x:Uid="Settings_ResetButton" Click="OnResetSettingsClick" />
-                </controls:SettingsCard>
-                </StackPanel>
             </StackPanel>
             </Grid>
         </ScrollViewer>

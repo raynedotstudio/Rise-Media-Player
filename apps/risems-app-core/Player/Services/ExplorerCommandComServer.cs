@@ -109,7 +109,7 @@ internal static class ExplorerCommandComServer
         public int GetTitle(IShellItemArray? psiItemArray, out IntPtr ppszName)
         {
             TouchActivity();
-            ppszName = Marshal.StringToCoTaskMemUni("Advanced Media Manager");
+            ppszName = Marshal.StringToCoTaskMemUni("Advanced Metadata Manager");
             return 0;
         }
 

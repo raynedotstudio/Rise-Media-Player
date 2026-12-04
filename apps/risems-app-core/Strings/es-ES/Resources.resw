@@ -243,13 +243,43 @@
     <value>Extensiones instaladas</value>
   </data>
   <data name="Settings_Extensions.Description" xml:space="preserve">
-    <value>Instala extensiones .risex para añadir letras, Advanced Media Manager y más</value>
+    <value>Instala extensiones .risex para añadir letras, Advanced Metadata Manager y más</value>
   </data>
   <data name="Settings_InstallExtension.Content" xml:space="preserve">
-    <value>Instalar extensión...</value>
+    <value>&#191;Instalar extensi&#243;n?</value>
+  </data>
+  <data name="Settings_RemoveExtensionConfirm.Title" xml:space="preserve">
+    <value>Quitar extension</value>
+  </data>
+  <data name="Settings_RemoveExtensionConfirm.Content" xml:space="preserve">
+    <value>Seguro que quieres quitar {0}?</value>
+  </data>
+  <data name="Settings_RemoveExtensionConfirm.PrimaryButtonText" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="Settings_RemoveExtensionConfirm.CloseButtonText" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Settings_InstallExtensionConfirm.Title" xml:space="preserve">
+    <value>&#191;Instalar extensi&#243;n?</value>
+  </data>
+  <data name="Settings_InstallExtensionConfirm.Content" xml:space="preserve">
+    <value>&#191;Instalar {0} {1}? Las extensiones se ejecutan dentro del reproductor con sus permisos.</value>
+  </data>
+  <data name="Settings_InstallExtensionConfirm.PrimaryButtonText" xml:space="preserve">
+    <value>Instalar</value>
+  </data>
+  <data name="Settings_InstallExtensionConfirm.CloseButtonText" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Settings_InvalidPackage.Text" xml:space="preserve">
+    <value>El paquete no es una extensi&#243;n .risex v&#225;lida.</value>
   </data>
   <data name="Settings_RemoveExtension.Content" xml:space="preserve">
     <value>Quitar</value>
+  </data>
+  <data name="Settings_ImportLocalExtension.Text" xml:space="preserve">
+    <value>Importar .risex local</value>
   </data>
   <data name="Settings_SectionLyrics.Text" xml:space="preserve">
     <value>Letras</value>
@@ -279,13 +309,13 @@
     <value>Guarda las letras en las etiquetas del archivo cuando el formato lo permite (MP3, FLAC, OGG, Opus, M4A, MP4). Los archivos que ya tienen letras no se modifican.</value>
   </data>
   <data name="Settings_SectionAmm.Text" xml:space="preserve">
-    <value>Advanced Media Manager</value>
+    <value>Advanced Metadata Manager</value>
   </data>
   <data name="Settings_AmmMenu.Header" xml:space="preserve">
     <value>Mostrar AMM en el menú contextual de Windows</value>
   </data>
   <data name="Settings_AmmMenu.Description" xml:space="preserve">
-    <value>Añade acciones de Advanced Media Manager al menú contextual del Explorador de archivos para los medios compatibles</value>
+    <value>Añade acciones de Advanced Metadata Manager al menú contextual del Explorador de archivos para los medios compatibles</value>
   </data>
   <data name="Settings_AmmProperties.Header" xml:space="preserve">
     <value>Propiedades</value>
@@ -306,13 +336,31 @@
     <value>Rise Media Player</value>
   </data>
   <data name="Settings_About.Description" xml:space="preserve">
-    <value>Versión 1.0.0.0</value>
+    <value>Versi&#243;n 1.0.0.0</value>
   </data>
-  <data name="Settings_PlaybackEngine.Header" xml:space="preserve">
-    <value>Motor de reproducción</value>
+  <data name="Settings_Credits_Mpv.Header" xml:space="preserve">
+    <value>libmpv (mpv) - GPL-2.0-or-later</value>
   </data>
-  <data name="Settings_PlaybackEngine.Description" xml:space="preserve">
-    <value>libmpv + FFmpeg (shinchiro 20261111)</value>
+  <data name="Settings_Credits_Ffmpeg.Header" xml:space="preserve">
+    <value>FFmpeg y mpv-winbuild - shinchiro</value>
+  </data>
+  <data name="Settings_Credits_Vlc.Header" xml:space="preserve">
+    <value>VLC y libvlc - GPL-2.0-or-later</value>
+  </data>
+  <data name="Settings_Credits_Lrclib.Header" xml:space="preserve">
+    <value>LRCLIB - biblioteca abierta de letras LRC</value>
+  </data>
+  <data name="Settings_Credits_Unison.Header" xml:space="preserve">
+    <value>Unison - letras sincronizadas por la comunidad</value>
+  </data>
+  <data name="Settings_Credits_WindowsAppSdk.Header" xml:space="preserve">
+    <value>Windows App SDK - MIT</value>
+  </data>
+  <data name="Settings_Credits_CommunityToolkit.Header" xml:space="preserve">
+    <value>Windows Community Toolkit (Mvvm, Settings Controls, Segmented, Sizers) - MIT</value>
+  </data>
+  <data name="Settings_Credits_TagLib.Header" xml:space="preserve">
+    <value>TagLib# - LGPL-2.1</value>
   </data>
   <data name="Settings_DefaultPlayer.Header" xml:space="preserve">
     <value>Establecer como reproductor multimedia predeterminado</value>
@@ -322,6 +370,15 @@
   </data>
   <data name="Settings_OpenDefaultApps.Content" xml:space="preserve">
     <value>Abrir Aplicaciones predeterminadas</value>
+  </data>
+  <data name="Settings_Segment_Core.Content" xml:space="preserve">
+    <value>Reproductor</value>
+  </data>
+  <data name="Settings_Segment_Lyrics.Content" xml:space="preserve">
+    <value>Letras</value>
+  </data>
+  <data name="Settings_Segment_Amm.Content" xml:space="preserve">
+    <value>Administrador de medios avanzado</value>
   </data>
   <data name="Settings_SectionReset.Text" xml:space="preserve">
     <value>Restablecer</value>
@@ -382,6 +439,21 @@
   </data>
   <data name="Shell_Open.ToolTipService.ToolTip" xml:space="preserve">
     <value>Abrir</value>
+  </data>
+  <data name="Shell_Feedback.AutomationProperties.Name" xml:space="preserve">
+    <value>Enviar comentarios</value>
+  </data>
+  <data name="Shell_Feedback.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Enviar comentarios</value>
+  </data>
+  <data name="Settings_AboutGitHub.AutomationProperties.Name" xml:space="preserve">
+    <value>Abrir Rise Media Player en GitHub</value>
+  </data>
+  <data name="Settings_AboutGitHub.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Abrir Rise Media Player en GitHub</value>
+  </data>
+  <data name="Settings_AboutGitHubLink.Content" xml:space="preserve">
+    <value>GitHub</value>
   </data>
   <data name="NowPlaying_Bar.AutomationProperties.Name" xml:space="preserve">
     <value>Reproduciendo</value>
@@ -608,6 +680,9 @@
   <data name="Common_Ok.Content" xml:space="preserve">
     <value>Aceptar</value>
   </data>
+  <data name="Common_Copy.Content" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
   <data name="SettingsWindow.Title" xml:space="preserve"><value>Configuración</value></data>
   <data name="SettingsWindow_Heading.Text" xml:space="preserve"><value>Configuración</value></data>
   <data name="Vm_Play.Text" xml:space="preserve">
@@ -754,6 +829,24 @@
   <data name="Ui_Notice.Text" xml:space="preserve">
     <value>Aviso</value>
   </data>
+  <data name="Ui_Update_Title.Text" xml:space="preserve">
+    <value>Hay actualizaciones de extensiones disponibles</value>
+  </data>
+  <data name="Ui_Update_Body.Text" xml:space="preserve">
+    <value>Hay nuevas versiones de tus extensiones disponibles en GitHub.</value>
+  </data>
+  <data name="Ui_Update_All.Text" xml:space="preserve">
+    <value>Actualizar todas</value>
+  </data>
+  <data name="Ui_Update_One.Text" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="Ui_Update_Later.Text" xml:space="preserve">
+    <value>Recordar m&#225;s tarde</value>
+  </data>
+  <data name="Ui_Update_Version.Text" xml:space="preserve">
+    <value>Versi&#243;n {0} disponible</value>
+  </data>
   <data name="Ui_Error_Title.Text" xml:space="preserve">
     <value>Algo salió mal</value>
   </data>
@@ -879,6 +972,9 @@
   </data>
   <data name="Menu_Equaliser.Text" xml:space="preserve">
     <value>Ecualizador...</value>
+  </data>
+  <data name="Menu_Install_Equaliser.Text" xml:space="preserve">
+    <value>Instalar ecualizador...</value>
   </data>
   <data name="Menu_Take_Snapshot.Text" xml:space="preserve">
     <value>Hacer captura</value>
