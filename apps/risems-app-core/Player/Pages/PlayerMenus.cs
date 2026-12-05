@@ -88,6 +88,13 @@ internal sealed class PlayerMenus : IDisposable
         AddToggle(speedMenu.Items, Strings.Get("Menu_Preserve_Pitch.Text"), "\uE8D6", model.TogglePreservePitchCommand,
             () => model.IsPitchPreserved, () => model.CanUseAdvanced, () => true);
 
+        // Subtitles > (video only; the right-click menu surfaces it directly)
+        if (context)
+        {
+            var subtitlesTop = Submenu(items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanShowTracks, () => model.CanShowTracks);
+            AddSubtitleMenu(subtitlesTop.Items);
+        }
+
         items.Add(new MenuFlyoutSeparator());
 
         // Share, Cast
@@ -159,10 +166,14 @@ internal sealed class PlayerMenus : IDisposable
         Radio(layoutMenu.Items, Strings.Get("Menu_Layout_Wmp.Text"), null, model.SelectPlayerLayoutCommand, PlayerLayoutMode.WindowsMediaPlayer.ToString(),
             () => model.LayoutMode == PlayerLayoutMode.WindowsMediaPlayer);
 
-        // Subtitles > & Audio tracks >
-        var subtitles = Submenu(moreSub.Items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanShowTracks, () => model.CanSetVideoFit);
-        AddSubtitleMenu(subtitles.Items);
+        // Subtitles > (also in the options menu; the right-click menu has its own copy)
+        if (!context)
+        {
+            var subtitles = Submenu(moreSub.Items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanShowTracks, () => model.CanShowTracks);
+            AddSubtitleMenu(subtitles.Items);
+        }
 
+        // Audio tracks >
         var audioTracks = Submenu(moreSub.Items, Strings.Get("Menu_Audio_Tracks.Text"), "\uE8D6", () => model.CanShowTracks, () => model.CanSetVideoFit);
         AddAudioTrackMenu(audioTracks.Items);
 

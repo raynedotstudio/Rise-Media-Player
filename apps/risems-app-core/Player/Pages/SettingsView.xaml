@@ -218,6 +218,41 @@ x:Uid="Settings_DefaultPlayer">
                     </controls:SettingsExpander.Items>
                 </controls:SettingsExpander>
 
+                <controls:SettingsExpander x:Uid="Settings_Subtitles">
+                    <controls:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xED1E;" />
+                    </controls:SettingsExpander.HeaderIcon>
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleSize">
+                            <Slider x:Name="SubtitleSizeSlider" Minimum="20" Maximum="100" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleTextColour">
+                            <ComboBox x:Name="SubtitleTextColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleOutline">
+                            <ToggleSwitch x:Name="SubtitleOutlineToggle" Toggled="OnSubtitleStyleToggled" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleOutlineColour">
+                            <ComboBox x:Name="SubtitleOutlineColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleShadow">
+                            <Slider x:Name="SubtitleShadowSlider" Minimum="0" Maximum="6" StepFrequency="1" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleBackground">
+                            <ToggleSwitch x:Name="SubtitleBackgroundToggle" Toggled="OnSubtitleStyleToggled" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundColour">
+                            <ComboBox x:Name="SubtitleBackgroundColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundOpacity">
+                            <Slider x:Name="SubtitleBackgroundOpacitySlider" Minimum="0" Maximum="100" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Uid="Settings_SubtitleBottomMargin">
+                            <Slider x:Name="SubtitleBottomMarginSlider" Minimum="0" Maximum="50" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                </controls:SettingsExpander>
+
 
                 
 

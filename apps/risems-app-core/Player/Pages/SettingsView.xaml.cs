@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,6 +26,8 @@ public sealed partial class SettingsView : UserControl
     {
         ViewModel = viewModel;
         this.onThemeChanged = onThemeChanged;
+        // Controls raise change events while XAML loads and while combos are filled; those must not save.
+        initializing = true;
         InitializeComponent();
         FeedbackButton.Visibility = GitHubFeedback.Available ? Visibility.Visible : Visibility.Collapsed;
         lyricsDefaultIcon = LyricsSegment.Icon ?? new FontIcon();
@@ -59,6 +62,7 @@ public sealed partial class SettingsView : UserControl
         ShowPage(0);
 
         RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
+        initializing = false;
         SyncControlsFromState();
     }
 
@@ -220,11 +224,42 @@ public sealed partial class SettingsView : UserControl
             AmmShowConvertToggle.IsOn = ammConv;
             AmmShowPropertiesToggle.IsEnabled = ammMenu;
             AmmShowConvertToggle.IsEnabled = ammMenu;
+            SyncSubtitleControls(PlayerSettings.LoadSubtitleStyle());
         }
         finally
         {
             initializing = false;
         }
+    }
+
+    private static readonly (string Name, string Hex)[] SubtitleColours =
+    [
+        ("White", "#FFFFFF"),
+        ("Yellow", "#FFFF00"),
+        ("Black", "#000000"),
+        ("Grey", "#808080"),
+        ("Red", "#FF0000"),
+        ("Blue", "#0000FF"),
+    ];
+
+    private void SyncSubtitleControls(PlayerSettings.SubtitleStyle style)
+    {
+        SubtitleSizeSlider.Value = style.FontSize;
+        SubtitleShadowSlider.Value = style.ShadowDepth;
+        SubtitleBackgroundOpacitySlider.Value = style.BackgroundOpacity;
+        SubtitleBottomMarginSlider.Value = style.BottomMargin;
+        SubtitleOutlineToggle.IsOn = style.Outline;
+        SubtitleBackgroundToggle.IsOn = style.Background;
+        FillColourCombo(SubtitleTextColourCombo, style.TextColour);
+        FillColourCombo(SubtitleOutlineColourCombo, style.OutlineColour);
+        FillColourCombo(SubtitleBackgroundColourCombo, style.BackgroundColour);
+    }
+
+    private static void FillColourCombo(ComboBox combo, string hex)
+    {
+        combo.Items.Clear();
+        foreach (var (name, value) in SubtitleColours) combo.Items.Add(new ComboBoxItem { Content = name, Tag = value });
+        SelectByTag(combo, hex);
     }
 
     private static void SelectByTag(ComboBox combo, string tag)
@@ -313,6 +348,34 @@ public sealed partial class SettingsView : UserControl
     }
 
     private void ApplyCrossfadeToPlayback() => ViewModel.ApplyCrossfadeSettings();
+
+    private void OnSubtitleStyleChanged(object sender, RangeBaseValueChangedEventArgs e) => SaveSubtitleFromControls();
+
+    private void OnSubtitleStyleToggled(object sender, RoutedEventArgs e) => SaveSubtitleFromControls();
+
+    private void OnSubtitleStyleComboChanged(object sender, SelectionChangedEventArgs e) => SaveSubtitleFromControls();
+
+    private void SaveSubtitleFromControls()
+    {
+        if (initializing || ViewModel is null) return;
+        var text = SubtitleTextColourCombo?.SelectedItem as ComboBoxItem;
+        var outline = SubtitleOutlineColourCombo?.SelectedItem as ComboBoxItem;
+        var background = SubtitleBackgroundColourCombo?.SelectedItem as ComboBoxItem;
+        if (text is null || outline is null || background is null || SubtitleSizeSlider is null) return;
+        var style = new PlayerSettings.SubtitleStyle(
+            FontSize: (int)SubtitleSizeSlider.Value,
+            TextColour: (string)text.Tag,
+            Outline: SubtitleOutlineToggle.IsOn,
+            OutlineColour: (string)outline.Tag,
+            OutlineSize: PlayerSettings.SubtitleStyle.Default.OutlineSize,
+            ShadowDepth: (int)SubtitleShadowSlider.Value,
+            Background: SubtitleBackgroundToggle.IsOn,
+            BackgroundColour: (string)background.Tag,
+            BackgroundOpacity: (int)SubtitleBackgroundOpacitySlider.Value,
+            BottomMargin: (int)SubtitleBottomMarginSlider.Value);
+        PlayerSettings.SaveSubtitleStyle(style);
+        ViewModel.ApplySubtitleStyle();
+    }
 
     private void OnPreservePitchToggled(object sender, RoutedEventArgs e)
     {
@@ -654,7 +717,10 @@ public sealed partial class SettingsView : UserControl
         var visualiserInstalled = ViewModel.VisualiserExtensionLoaded;
 
         EqualiserSection.Visibility = eqInstalled ? Visibility.Visible : Visibility.Collapsed;
+        FeedbackButton.Visibility = GitHubFeedback.Available ? Visibility.Visible : Visibility.Collapsed;
         VisualiserSegment.IsEnabled = visualiserInstalled;
+        VisualisationCombo.IsEnabled = visualiserInstalled;
+        VisualiserModeToggle.IsEnabled = visualiserInstalled;
         LyricsSegment.IsEnabled = lyricsInstalled;
         AmmSegment.IsEnabled = ammInstalled;
 

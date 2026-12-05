@@ -119,6 +119,39 @@
   <data name="Settings_CrossfadeLength.Header" xml:space="preserve">
     <value>Duración del fundido cruzado</value>
   </data>
+  <data name="Settings_Subtitles.Header" xml:space="preserve">
+    <value>Subtítulos</value>
+  </data>
+  <data name="Settings_Subtitles.Description" xml:space="preserve">
+    <value>Cómo se ven los subtítulos al reproducir vídeo</value>
+  </data>
+  <data name="Settings_SubtitleSize.Header" xml:space="preserve">
+    <value>Tamaño</value>
+  </data>
+  <data name="Settings_SubtitleTextColour.Header" xml:space="preserve">
+    <value>Color del texto</value>
+  </data>
+  <data name="Settings_SubtitleOutline.Header" xml:space="preserve">
+    <value>Contorno</value>
+  </data>
+  <data name="Settings_SubtitleOutlineColour.Header" xml:space="preserve">
+    <value>Color del contorno</value>
+  </data>
+  <data name="Settings_SubtitleShadow.Header" xml:space="preserve">
+    <value>Sombra</value>
+  </data>
+  <data name="Settings_SubtitleBackground.Header" xml:space="preserve">
+    <value>Recuadro de fondo</value>
+  </data>
+  <data name="Settings_SubtitleBackgroundColour.Header" xml:space="preserve">
+    <value>Color del fondo</value>
+  </data>
+  <data name="Settings_SubtitleBackgroundOpacity.Header" xml:space="preserve">
+    <value>Opacidad del fondo</value>
+  </data>
+  <data name="Settings_SubtitleBottomMargin.Header" xml:space="preserve">
+    <value>Margen inferior</value>
+  </data>
   <data name="Settings_CrossfadeLength.Description" xml:space="preserve">
     <value>Duración del fundido en segundos</value>
   </data>

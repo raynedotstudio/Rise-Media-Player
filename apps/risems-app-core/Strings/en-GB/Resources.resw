@@ -119,6 +119,39 @@
   <data name="Settings_CrossfadeLength.Header" xml:space="preserve">
     <value>Crossfade length</value>
   </data>
+  <data name="Settings_Subtitles.Header" xml:space="preserve">
+    <value>Subtitles</value>
+  </data>
+  <data name="Settings_Subtitles.Description" xml:space="preserve">
+    <value>How subtitles look when playing video</value>
+  </data>
+  <data name="Settings_SubtitleSize.Header" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Settings_SubtitleTextColour.Header" xml:space="preserve">
+    <value>Text colour</value>
+  </data>
+  <data name="Settings_SubtitleOutline.Header" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="Settings_SubtitleOutlineColour.Header" xml:space="preserve">
+    <value>Outline colour</value>
+  </data>
+  <data name="Settings_SubtitleShadow.Header" xml:space="preserve">
+    <value>Shadow</value>
+  </data>
+  <data name="Settings_SubtitleBackground.Header" xml:space="preserve">
+    <value>Background box</value>
+  </data>
+  <data name="Settings_SubtitleBackgroundColour.Header" xml:space="preserve">
+    <value>Background colour</value>
+  </data>
+  <data name="Settings_SubtitleBackgroundOpacity.Header" xml:space="preserve">
+    <value>Background opacity</value>
+  </data>
+  <data name="Settings_SubtitleBottomMargin.Header" xml:space="preserve">
+    <value>Bottom margin</value>
+  </data>
   <data name="Settings_CrossfadeLength.Description" xml:space="preserve">
     <value>Length of the fade in seconds</value>
   </data>

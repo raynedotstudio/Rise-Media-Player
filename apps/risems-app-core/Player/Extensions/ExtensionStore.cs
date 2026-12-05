@@ -31,8 +31,8 @@ internal static class ExtensionStore
 
     internal static string InstallFolderFor(string id) => Path.Combine(RootFolder, id);
 
-    // Installs the .risex packages shipped in the app's BundledExtensions folder, skipping any that are
-    // already installed at the same or a newer version. Packages still pass signature verification.
+    // Installs the bundled .risex packages that are missing or older than the shipped version.
+    // An extension the user removed stays removed until a newer version ships or the user installs it again.
     internal static void InstallBundled()
     {
         var bundledFolder = Path.Combine(AppContext.BaseDirectory, BundledFolderName);
@@ -47,6 +47,8 @@ internal static class ExtensionStore
                 if (bundled == null) continue;
                 if (installed.TryGetValue(bundled.Id, out var currentVersion)
                     && !IsNewerVersion(bundled.Version, currentVersion)) continue;
+                if (File.Exists(RemovedMarkerPath(bundled.Id))
+                    && !IsNewerVersion(bundled.Version, File.ReadAllText(RemovedMarkerPath(bundled.Id)).Trim())) continue;
                 Install(package);
             }
             catch (Exception ex)
@@ -186,6 +188,7 @@ internal static class ExtensionStore
             ?? throw new InvalidDataException($"The package is missing {manifest.Entry}.");
 
         var target = InstallFolderFor(manifest.Id);
+        File.Delete(RemovedMarkerPath(manifest.Id));
         var staging = target + ".installing";
         if (Directory.Exists(staging)) Directory.Delete(staging, true);
         Directory.CreateDirectory(staging);
@@ -229,6 +232,12 @@ internal static class ExtensionStore
     {
         var folder = InstallFolderFor(id);
         if (!Directory.Exists(folder)) return RemoveResult.NotFound;
+
+        // Record the removed version so bundled packages of the same or older version are not reinstalled.
+        var version = ReadManifest(Path.Combine(folder, ManifestName))?.Version ?? string.Empty;
+        Directory.CreateDirectory(RootFolder);
+        File.WriteAllText(RemovedMarkerPath(id), version);
+
         try
         {
             Directory.Delete(folder, true);
@@ -241,7 +250,6 @@ internal static class ExtensionStore
         {
         }
 
-        Directory.CreateDirectory(RootFolder);
         File.WriteAllText(PendingRemovalPath(id), id);
         return RemoveResult.PendingRestart;
     }
@@ -249,6 +257,8 @@ internal static class ExtensionStore
     internal enum RemoveResult { NotFound, Removed, PendingRestart }
 
     private static string PendingRemovalPath(string id) => Path.Combine(RootFolder, $"{id}.pending-remove");
+
+    private static string RemovedMarkerPath(string id) => Path.Combine(RootFolder, $"{id}.removed");
 
     private static void ProcessPendingRemovals()
     {

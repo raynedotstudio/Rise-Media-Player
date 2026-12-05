@@ -182,7 +182,7 @@
                                                     <FontIcon Glyph="&#xE8A5;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
-                                            <MenuFlyoutItem x:Uid="Feedback_Report" Click="OnFeedbackClick" Tag="feedback">
+                                            <MenuFlyoutItem x:Uid="Feedback_Report" Click="OnFeedbackClick" Tag="feedback" Visibility="Collapsed">
                                                 <MenuFlyoutItem.Icon>
                                                     <FontIcon Glyph="&#xED15;" />
                                                 </MenuFlyoutItem.Icon>

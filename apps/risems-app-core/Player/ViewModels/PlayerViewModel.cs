@@ -663,6 +663,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         catch (Exception ex) { AdvancedOutput = ex.Message; Report(ex); }
     }
 
+    public void ApplySubtitleStyle()
+    {
+        if (!CanUseAdvanced) return;
+        var style = PlayerSettings.LoadSubtitleStyle();
+        UseAdvanced(service =>
+        {
+            foreach (var (name, value) in style.ToMpvProperties())
+                service.WriteProperty(name, value);
+        });
+    }
+
     public string VideoVisibility => HasMedia && (Properties?.IsVideo == true || UsesVisualisation) ? "Visible" : "Collapsed";
     public string ArtworkVisibility => HasMedia && Properties?.IsVideo != true && (!UsesVisualisation || !VisualiserMode) ? "Visible" : "Collapsed";
     public string VisualiserBackdropVisibility => HasMedia && Properties?.IsVideo != true && UsesVisualisation && !VisualiserMode ? "Visible" : "Collapsed";
@@ -674,7 +685,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public bool HasNext => CanControl && files.Count > 1 && (RepeatMode == RepeatMode.All || (IsShuffling ? shufflePosition + 1 < shuffleOrder.Count : index + 1 < files.Count));
     private bool SupportsVisualisation => playback is IVisualisationPlaybackService && Properties is { IsVideo: false }
         && !MediaSource.IsMidi(Properties.Path);
-    private bool UsesVisualisation => SupportsVisualisation && Visualisation != AudioVisualisation.AlbumArt;
+    private bool UsesVisualisation => SupportsVisualisation && EffectiveVisualisation != AudioVisualisation.AlbumArt;
+
+    // Without the visualiser extension, every visualisation falls back to album art.
+    public AudioVisualisation EffectiveVisualisation =>
+        VisualiserExtensionLoaded ? Visualisation : AudioVisualisation.AlbumArt;
     public bool IsVisualisationActive => HasMedia && UsesVisualisation;
     public bool IsVisualising => HasMedia && UsesVisualisation && VisualiserMode;
     public bool IsImmersive => HasMedia && (Properties?.IsVideo == true || UsesVisualisation);
@@ -954,7 +969,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         try
         {
             Properties = playback is IVisualisationPlaybackService visualPlayback
-                ? await visualPlayback.OpenAsync(files[index], Visualisation)
+                ? await visualPlayback.OpenAsync(files[index], EffectiveVisualisation)
                 : await playback.OpenAsync(files[index]);
             if (disposed) return;
             HasMedia = true;
@@ -963,6 +978,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             if (!string.IsNullOrEmpty(Properties.ArtworkError)) Error = Properties.ArtworkError;
             CanSetVolume = playback.CanSetVolume;
             if (CanSetVolume) playback.Volume = Volume;
+            ApplySubtitleStyle();
             if (CanUseAdvanced)
             {
                 // The equaliser state file is read off the UI thread; only the profile is applied here.
@@ -1198,7 +1214,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             {
                 MediaProperties reloaded;
                 if (playback is IVisualisationPlaybackService vis)
-                    reloaded = await vis.OpenAsync(update.Path, Visualisation, state.Position, !state.IsPlaying);
+                    reloaded = await vis.OpenAsync(update.Path, EffectiveVisualisation, state.Position, !state.IsPlaying);
                 else
                 {
                     reloaded = await playback.OpenAsync(update.Path);
@@ -1550,6 +1566,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             if (id == ExtensionStore.AmmExtensionId)
             {
                 AmmExtensionHost.Provider = null;
+            }
+            if (id == ExtensionStore.VisualiserExtensionId)
+            {
+                VisualiserExtensionHost.Renderer = null;
+            }
+            if (id == ExtensionStore.GitHubExtensionId)
+            {
+                GitHubExtensionHost.Provider = null;
             }
             RaiseExtensionState();
             RefreshShellMenu();
