@@ -182,6 +182,11 @@
                                                     <FontIcon Glyph="&#xE8A5;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Uid="Feedback_Report" Click="OnFeedbackClick" Tag="feedback">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xED15;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
                                             <MenuFlyoutSeparator />
                                             <MenuFlyoutItem x:Uid="Home_RecentRemove" Click="OnRemoveRecentClick">
                                                 <MenuFlyoutItem.Icon>

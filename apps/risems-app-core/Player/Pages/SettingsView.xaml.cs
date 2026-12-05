@@ -26,12 +26,15 @@ public sealed partial class SettingsView : UserControl
         ViewModel = viewModel;
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
+        FeedbackButton.Visibility = GitHubFeedback.Available ? Visibility.Visible : Visibility.Collapsed;
         lyricsDefaultIcon = LyricsSegment.Icon ?? new FontIcon();
         ammDefaultIcon = AmmSegment.Icon ?? new FontIcon();
+        visualiserDefaultIcon = VisualiserSegment.Icon ?? new FontIcon();
 
         var segmentLabels = new (SegmentedItem Segment, string Label)[]
         {
             (CoreSegment, Strings.Get("Settings_Segment_Core.Content")),
+            (VisualiserSegment, Strings.Get("Settings_Segment_Visualiser.Content")),
             (LyricsSegment, Strings.Get("Settings_Segment_Lyrics.Content")),
             (AmmSegment, Strings.Get("Settings_Segment_Amm.Content")),
         };
@@ -61,6 +64,7 @@ public sealed partial class SettingsView : UserControl
 
     private void RefreshExtensionList()
     {
+        BuildSegmentFlyout(VisualiserSegmentFlyout, ExtensionStore.VisualiserExtensionId);
         BuildSegmentFlyout(LyricsSegmentFlyout, ExtensionStore.LyricsExtensionId);
         BuildSegmentFlyout(AmmSegmentFlyout, ExtensionStore.AmmExtensionId);
         UpdateSegmentGlyphs();
@@ -69,11 +73,13 @@ public sealed partial class SettingsView : UserControl
 
     private readonly IconElement lyricsDefaultIcon;
     private readonly IconElement ammDefaultIcon;
+    private readonly IconElement visualiserDefaultIcon;
 
     // Shows each extension's manifest glyph on its segment, when the extension is installed.
     private void UpdateSegmentGlyphs()
     {
         var installed = ExtensionStore.ListInstalled();
+        SetSegmentGlyph(VisualiserSegment, visualiserDefaultIcon, installed.FirstOrDefault(m => m.Id == ExtensionStore.VisualiserExtensionId)?.Glyph);
         SetSegmentGlyph(LyricsSegment, lyricsDefaultIcon, installed.FirstOrDefault(m => m.Id == ExtensionStore.LyricsExtensionId)?.Glyph);
         SetSegmentGlyph(AmmSegment, ammDefaultIcon, installed.FirstOrDefault(m => m.Id == ExtensionStore.AmmExtensionId)?.Glyph);
     }
@@ -110,16 +116,17 @@ public sealed partial class SettingsView : UserControl
 
     private void OnExtensionsChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshExtensionList);
 
-    // Index order matches the segmented items: 0 Core, 1 Lyrics, 2 AMM.
+    // Index order matches the segmented items: 0 Core, 1 Visualiser, 2 Lyrics, 3 AMM.
     private void ShowPage(int index)
     {
         // The segmented control can raise SelectionChanged while InitializeComponent is still
         // building the tree, before the page fields are assigned.
-        if (CorePage is null || LyricsPage is null || AmmPage is null) return;
+        if (CorePage is null || VisualiserPage is null || LyricsPage is null || AmmPage is null) return;
 
         CorePage.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
-        LyricsPage.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
-        AmmPage.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        VisualiserPage.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
+        LyricsPage.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        AmmPage.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Builds the install menu: catalogue packages first, then a local import below them.
@@ -248,7 +255,7 @@ public sealed partial class SettingsView : UserControl
         var tag = item.Tag?.ToString();
         if (string.IsNullOrEmpty(tag) || tag == PlayerSettings.LoadLanguage()) return;
         PlayerSettings.SaveLanguage(tag);
-        LanguageRestartNote.Visibility = Visibility.Visible;
+        ViewModel.RequestRestart(Strings.Format("Settings_Language_RestartBar.Title", item.Content?.ToString() ?? tag));
     }
 
     private void OnLayoutSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -351,9 +358,16 @@ public sealed partial class SettingsView : UserControl
         PlayerSettings.SaveLyricsLrclib(LyricsLrclibCheck.IsChecked == true);
     }
 
+    private async void OnFeedbackClick(object sender, RoutedEventArgs e)
+        => await GitHubFeedback.OpenAsync();
+
     private async void OnOpenDefaultAppsClick(object sender, RoutedEventArgs e)
     {
-        await Launcher.LaunchUriAsync(new Uri("ms-settings:defaultapps"));
+        // Packaged apps that declare file types are addressed by their AUMID rather than a registered app name.
+        var aumid = Uri.EscapeDataString($"{Windows.ApplicationModel.Package.Current.Id.FamilyName}!App");
+        var launched = await Launcher.LaunchUriAsync(new Uri($"ms-settings:defaultapps?registeredAUMID={aumid}"));
+        if (!launched)
+            await Launcher.LaunchUriAsync(new Uri("ms-settings:defaultapps"));
     }
 
     private void OnLyricsInternetToggled(object sender, RoutedEventArgs e)
@@ -397,7 +411,7 @@ public sealed partial class SettingsView : UserControl
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(AudioVisualisation.AlbumArt.ToString());
             ViewModel.VisualiserMode = false;
             PlayerSettings.SaveUseAlbumArtVisualiserColors(false);
-            ClassicVisualiser.UseAlbumArtColors = false;
+            VisualiserExtensionHost.Renderer?.SetUseAlbumArtColors(false);
             PlayerSettings.SaveNowPlayingBackdrop("Acrylic");
             ViewModel.NotifyBackdropChanged();
             PlayerSettings.SaveAdvancedMode(false);
@@ -567,7 +581,7 @@ public sealed partial class SettingsView : UserControl
 
             VisualiserModeToggle.IsOn = !origVisMode;
             await System.Threading.Tasks.Task.Delay(50);
-            Check("VisualiserMode", ViewModel.VisualiserMode == !origVisMode && ClassicVisualiser.TransparentBackground == origVisMode);
+            Check("VisualiserMode", ViewModel.VisualiserMode == !origVisMode);
 
             SelectByTag(VisualiserColourSourceCombo, "Custom");
             await System.Threading.Tasks.Task.Delay(50);
@@ -621,7 +635,7 @@ public sealed partial class SettingsView : UserControl
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(origVis.ToString());
             ViewModel.VisualiserMode = origVisMode;
             PlayerSettings.SaveVisualiserColourSource(origColourSource);
-            ClassicVisualiser.UseAlbumArtColors = origArtColors;
+            VisualiserExtensionHost.Renderer?.SetUseAlbumArtColors(origArtColors);
             PlayerSettings.SaveNowPlayingBackdrop(origBackdrop);
             ViewModel.NotifyBackdropChanged();
             PlayerSettings.SaveAdvancedMode(origAdv);
@@ -637,12 +651,15 @@ public sealed partial class SettingsView : UserControl
         var eqInstalled = eqEnabled && ViewModel.IsEqualiserInstalled;
         var ammInstalled = ViewModel.AmmExtensionLoaded;
         var lyricsInstalled = ViewModel.LyricsExtensionLoaded;
+        var visualiserInstalled = ViewModel.VisualiserExtensionLoaded;
 
         EqualiserSection.Visibility = eqInstalled ? Visibility.Visible : Visibility.Collapsed;
+        VisualiserSegment.IsEnabled = visualiserInstalled;
         LyricsSegment.IsEnabled = lyricsInstalled;
         AmmSegment.IsEnabled = ammInstalled;
 
         // Hide a segment's page if its extension is gone while it was showing.
+        if (!visualiserInstalled && VisualiserPage.Visibility == Visibility.Visible) segmentedControl.SelectedIndex = 0;
         if (!lyricsInstalled && LyricsPage.Visibility == Visibility.Visible) segmentedControl.SelectedIndex = 0;
         if (!ammInstalled && AmmPage.Visibility == Visibility.Visible) segmentedControl.SelectedIndex = 0;
     }

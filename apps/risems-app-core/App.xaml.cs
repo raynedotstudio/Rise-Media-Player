@@ -22,6 +22,8 @@ public sealed partial class App : Application
 
     public App()
     {
+        // Must be set before any XAML or resources are loaded, otherwise the new language only applies after a second launch.
+        Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = PlayerSettings.LoadLanguage();
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
@@ -81,9 +83,6 @@ public sealed partial class App : Application
     {
         _ = System.Threading.Tasks.Task.Run(DiscHelper.RegisterWindowsShellVerbs);
         _ = System.Threading.Tasks.Task.Run(ShellContextMenuRegistrar.Register);
-
-        // The override only applies on the next launch; the window's strings are resolved when it is created.
-        Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = PlayerSettings.LoadLanguage();
 
         var cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();
         var launchArgs = args.Arguments ?? string.Empty;

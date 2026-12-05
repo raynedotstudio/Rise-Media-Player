@@ -13,9 +13,11 @@ internal static class ShellContextMenuRegistrar
     [DllImport("shell32.dll")]
     private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
 
-    internal static string PropertiesIconPath => Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), "Assets", "properties.ico");
+    private static string IconFolder => Path.Combine(AppContext.BaseDirectory, "Assets", "Amm");
 
-    internal static string ConvertIconPath => Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), "Assets", "convert.ico");
+    internal static string PropertiesIconPath => Path.Combine(IconFolder, "properties.ico");
+
+    internal static string ConvertIconPath => Path.Combine(IconFolder, "convert.ico");
 
     internal static bool IsAmmInstalled() =>
         PlayerSettings.IsComponentEnabled("Amm") &&

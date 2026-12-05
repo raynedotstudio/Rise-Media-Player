@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Rise.App.Player.Extensions;
+using Rise.Visualiser;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +24,6 @@ public class MpvVideoView : UserControl, IDisposable
     private readonly GCHandle renderStrideHandle;
     private readonly IntPtr renderFormat;
     private readonly IntPtr noTimingWait;
-    private readonly ClassicVisualiser classicVisualiser = new();
     private Stream? bitmapStream;
     private readonly MpvNative.RenderParam[] renderParameters;
     private readonly List<(DependencyObject Element, long Token)> visibilityWatchers = new();
@@ -185,11 +186,13 @@ public class MpvVideoView : UserControl, IDisposable
             renderParameters[3] = new MpvNative.RenderParam(20, frameHandle.AddrOfPinnedObject());
             if (!service.Render(renderParameters)) return;
             var effect = service.RenderVisualisation;
-            var classic = ClassicVisualiser.UsesFrequencyData(effect);
+            var renderer = VisualiserExtensionHost.Renderer;
+            var effectId = effect.ToString();
+            var classic = renderer != null && renderer.UsesFrequencyData(effectId);
             ReadOnlySpan<byte> frame;
             if (classic)
             {
-                frame = classicVisualiser.Draw(effect, nativeFrame, width, height, stride);
+                frame = renderer!.Draw(effectId, nativeFrame, width, height, stride);
             }
             else
             {
@@ -204,8 +207,8 @@ public class MpvVideoView : UserControl, IDisposable
                 frame = bitmapFrame;
             }
 
-            var outputWidth = classic ? ClassicVisualiser.Width : width;
-            var outputHeight = classic ? ClassicVisualiser.Height : height;
+            var outputWidth = classic ? renderer!.OutputWidth : width;
+            var outputHeight = classic ? renderer!.OutputHeight : height;
             if (bitmap == null || bitmap.PixelWidth != outputWidth || bitmap.PixelHeight != outputHeight)
             {
                 bitmapStream?.Dispose();

@@ -68,9 +68,7 @@
                     <TextBlock x:Name="NotificationBody" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button x:Name="NotificationCopyButton" Width="36" Height="36" Padding="0" Click="OnCopyNotificationClick">
-                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
-                    </Button>
+                    <Button x:Name="NotificationRestartButton" Padding="12,4" Height="36" Visibility="Collapsed" Click="OnRestartNotificationClick" x:Uid="Settings_Language_RestartButton" />
                     <Button x:Name="NotificationCloseButton" Width="36" Height="36" Padding="0" Click="OnDismissNotificationClick">
                         <FontIcon Glyph="&#xE8BB;" FontSize="14" />
                     </Button>
@@ -98,11 +96,6 @@
                     </Button>
                 </StackPanel>
             </TitleBar.LeftHeader>
-            <TitleBar.RightHeader>
-                <Button x:Name="FeedbackButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Margin="0,0,8,0" Click="OnFeedbackButtonClick" x:Uid="Shell_Feedback">
-                    <FontIcon Glyph="&#xED15;" FontSize="14" />
-                </Button>
-            </TitleBar.RightHeader>
         </TitleBar>
     </Grid>
 </Window>

@@ -104,7 +104,6 @@ public sealed partial class ShellWindow : Window
         ViewModel.PropertyChanged += OnPlayerChanged;
         ViewModel.PropertyChanged += OnNotificationChanged;
         PageHost.Shadow = new Microsoft.UI.Xaml.Media.ThemeShadow();
-        ToolTipService.SetToolTip(NotificationCopyButton, Strings.Get("Common_Copy.Content"));
         ToolTipService.SetToolTip(NotificationCloseButton, Strings.Get("Common_Ok.Content"));
         captionTimer = DispatcherQueue.CreateTimer();
         captionTimer.Interval = System.TimeSpan.FromMilliseconds(250);
@@ -129,7 +128,7 @@ public sealed partial class ShellWindow : Window
 
     private void OnNotificationChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is nameof(PlayerViewModel.Error) or nameof(PlayerViewModel.StatusMessage))
+        if (args.PropertyName is nameof(PlayerViewModel.Error) or nameof(PlayerViewModel.StatusMessage) or nameof(PlayerViewModel.RestartPending))
             UpdateNotificationBanner();
     }
 
@@ -137,22 +136,12 @@ public sealed partial class ShellWindow : Window
     {
         ViewModel.Error = "";
         ViewModel.StatusMessage = "";
+        ViewModel.RestartPending = false;
     }
 
-    private void OnCopyNotificationClick(object sender, RoutedEventArgs args)
+    private void OnRestartNotificationClick(object sender, RoutedEventArgs args)
     {
-        var title = NotificationTitle.Text ?? string.Empty;
-        var body = NotificationBody.Text ?? string.Empty;
-        var text = string.IsNullOrEmpty(body) ? title : $"{title}{Environment.NewLine}{body}";
-        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        package.SetText(text);
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-        Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
-    }
-
-    private async void OnFeedbackButtonClick(object sender, RoutedEventArgs args)
-    {
-        await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/raynedotstudio/rise-media-player/issues/new/choose"));
+        Microsoft.Windows.AppLifecycle.AppInstance.Restart(string.Empty);
     }
 
     private void UpdateNotificationBanner()
@@ -187,6 +176,7 @@ public sealed partial class ShellWindow : Window
             ? Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush
             : Application.Current.Resources["TextFillColorPrimaryBrush"] as Brush;
         NotificationBody.Text = hasError ? ViewModel.Error : ViewModel.StatusMessage;
+        NotificationRestartButton.Visibility = !hasError && ViewModel.RestartPending ? Visibility.Visible : Visibility.Collapsed;
 
         var wasCollapsed = NotificationBanner.Visibility != Visibility.Visible;
         NotificationBanner.Visibility = Visibility.Visible;

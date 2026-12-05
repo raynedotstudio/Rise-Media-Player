@@ -7,7 +7,9 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Rise.Amm;
+using Rise.GitHub;
 using Rise.Lyrics;
+using Rise.Visualiser;
 using Windows.Storage.Pickers;
 
 namespace Rise.App.Player.Extensions;
@@ -17,7 +19,9 @@ internal static class ExtensionStore
 {
     internal const int HostApiVersion = 1;
     internal const string LyricsExtensionId = "risems-ex-lyrics";
+    internal const string VisualiserExtensionId = "risems-ex-visualiser";
     internal const string AmmExtensionId = "risems-ex-amm";
+    internal const string GitHubExtensionId = "risems-ex-github";
     internal const string ManifestName = "manifest.json";
     internal const string BundledFolderName = "BundledExtensions";
 
@@ -69,6 +73,18 @@ internal static class ExtensionStore
     {
         LyricsExtensionHost.Provider = LoadProvider<ILyricsProvider>(LyricsExtensionId);
         LyricsExtensionHost.View = LoadProvider<ILyricsView>(LyricsExtensionId);
+    }
+
+    // Loads the visualiser renderer. Null until the visualiser extension is installed.
+    internal static void LoadVisualiserInstalled()
+    {
+        VisualiserExtensionHost.Renderer = LoadProvider<IVisualiserRenderer>(VisualiserExtensionId);
+    }
+
+    // Loads the GitHub provider. Null until the GitHub extension is installed.
+    internal static void LoadGitHubInstalled()
+    {
+        GitHubExtensionHost.Provider = LoadProvider<IGitHubProvider>(GitHubExtensionId);
     }
 
     // Returns every installed extension's manifest, in folder order.

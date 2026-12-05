@@ -27,6 +27,7 @@
     <Content Remove="Assets\**;Strings\**" />
     <Content Include="Assets\App\**" />
     <Content Include="Assets\Fonts\**" />
+    <Content Include="Assets\Amm\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Native\$(Platform)\libmpv-2.dll" Condition="Exists('Native\$(Platform)\libmpv-2.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Native\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="BundledExtensions\*.risex" Condition="Exists('BundledExtensions')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

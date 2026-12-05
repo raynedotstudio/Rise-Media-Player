@@ -154,11 +154,13 @@ internal static class ExplorerCommandComServer
         public int EnumSubCommands(out IEnumExplorerCommand? ppEnum)
         {
             TouchActivity();
-            ppEnum = new SubCommandEnum(new IExplorerCommand[]
-            {
-                new AmmSubCommand("Properties", "--amm-properties", PropsCanonicalGuid, ShellContextMenuRegistrar.PropertiesIconPath),
-                new AmmSubCommand("Convert...", "--amm-convert", ConvertCanonicalGuid, ShellContextMenuRegistrar.ConvertIconPath)
-            });
+            var (_, showProps, showConv) = PlayerSettings.LoadAmmContextMenu();
+            var commands = new List<IExplorerCommand>();
+            if (showProps)
+                commands.Add(new AmmSubCommand("Properties", "--amm-properties", PropsCanonicalGuid, ShellContextMenuRegistrar.PropertiesIconPath));
+            if (showConv)
+                commands.Add(new AmmSubCommand("Convert...", "--amm-convert", ConvertCanonicalGuid, ShellContextMenuRegistrar.ConvertIconPath));
+            ppEnum = new SubCommandEnum(commands);
             return 0;
         }
     }

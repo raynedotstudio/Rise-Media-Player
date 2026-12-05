@@ -377,6 +377,12 @@
   <data name="Settings_Segment_Lyrics.Content" xml:space="preserve">
     <value>Lyrics</value>
   </data>
+  <data name="Settings_Segment_Visualiser.Content" xml:space="preserve">
+    <value>Visualiser</value>
+  </data>
+  <data name="Settings_SectionVisualiser.Text" xml:space="preserve">
+    <value>Visualiser</value>
+  </data>
   <data name="Settings_Segment_Amm.Content" xml:space="preserve">
     <value>Advanced Metadata Manager</value>
   </data>
@@ -392,8 +398,11 @@
   <data name="Settings_ResetButton.Content" xml:space="preserve">
     <value>Reset</value>
   </data>
-  <data name="Settings_Language_RestartNote.Text" xml:space="preserve">
-    <value>Restart Rise Media Player to apply the new language.</value>
+  <data name="Settings_Language_RestartBar.Title" xml:space="preserve">
+    <value>Language changed to {0}</value>
+  </data>
+  <data name="Settings_Language_RestartButton.Content" xml:space="preserve">
+    <value>Restart now</value>
   </data>
   <data name="Welcome_Title.Text" xml:space="preserve">
     <value>Welcome to Rise Media Player</value>
@@ -595,6 +604,12 @@
   </data>
   <data name="Home_RecentProperties.Text" xml:space="preserve">
     <value>Properties</value>
+  </data>
+  <data name="Feedback_ReportLabel.Text" xml:space="preserve">
+    <value>Send feedback</value>
+  </data>
+  <data name="Feedback_Report.Text" xml:space="preserve">
+    <value>Send feedback</value>
   </data>
   <data name="Home_RecentRemove.Text" xml:space="preserve">
     <value>Remove</value>

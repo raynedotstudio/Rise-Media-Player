@@ -16,7 +16,15 @@
             <Grid HorizontalAlignment="Center" VerticalAlignment="Top" MaxWidth="920">
             <StackPanel Spacing="2" HorizontalAlignment="Stretch" Padding="0,0,0,28">
 
-                <TextBlock x:Name="SettingsTitle" x:Uid="Settings_Title" Margin="0,24,0,4" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <Grid Margin="0,24,0,4">
+                    <TextBlock x:Name="SettingsTitle" x:Uid="Settings_Title" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" VerticalAlignment="Center" />
+                    <Button x:Name="FeedbackButton" HorizontalAlignment="Right" Visibility="Collapsed" Click="OnFeedbackClick">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xED15;" FontSize="14" />
+                            <TextBlock x:Uid="Feedback_ReportLabel" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
 
                     <StackPanel Spacing="8" Margin="0,8,0,0">
                         <!-- The segmented bar gets its own row so it is never squeezed to a negative width in the narrow sidebar. -->
@@ -29,9 +37,17 @@
                                     <FontIcon Glyph="&#xE768;" />
                                 </controls:SegmentedItem.Icon>
                             </controls:SegmentedItem>
+                            <controls:SegmentedItem x:Name="VisualiserSegment" MinWidth="64">
+                                <controls:SegmentedItem.Icon>
+                                    <FontIcon Glyph="&#xEDA8;" />
+                                </controls:SegmentedItem.Icon>
+                                <FrameworkElement.ContextFlyout>
+                                    <MenuFlyout x:Name="VisualiserSegmentFlyout" />
+                                </FrameworkElement.ContextFlyout>
+                            </controls:SegmentedItem>
                             <controls:SegmentedItem x:Name="LyricsSegment" MinWidth="64">
                                 <controls:SegmentedItem.Icon>
-                                    <FontIcon Glyph="&#xE8D6;" />
+                                    <FontIcon Glyph="&#xF12E;" />
                                 </controls:SegmentedItem.Icon>
                                                             <FrameworkElement.ContextFlyout>
                                                                 <MenuFlyout x:Name="LyricsSegmentFlyout" />
@@ -142,7 +158,6 @@ x:Uid="Settings_DefaultPlayer">
                                 <ComboBoxItem x:Uid="Settings_Language_EnUS" Tag="en-US" />
                                 <ComboBoxItem x:Uid="Settings_Language_EsES" Tag="es-ES" />
                             </ComboBox>
-                            <TextBlock x:Name="LanguageRestartNote" x:Uid="Settings_Language_RestartNote" Visibility="Collapsed" TextWrapping="Wrap" Opacity="0.7" />
                         </StackPanel>
                     </controls:SettingsCard>
 
@@ -194,43 +209,6 @@ x:Uid="Settings_DefaultPlayer">
                     </controls:SettingsExpander.Items>
                 </controls:SettingsExpander>
 
-                <controls:SettingsCard x:Uid="Settings_Visualisation">
-                    <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xEDA8;" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <ComboBox x:Name="VisualisationCombo" MinWidth="180" SelectionChanged="OnVisualisationSelectionChanged">
-                        <ComboBoxItem x:Uid="Settings_Visualisation_AlbumArt" Tag="AlbumArt" />
-                        <ComboBoxItem x:Uid="Settings_Visualisation_Bars" Tag="Bars" />
-                        <ComboBoxItem x:Uid="Settings_Visualisation_Waves" Tag="Ambience" />
-                        <ComboBoxItem x:Uid="Settings_Visualisation_Alchemy" Tag="Alchemy" />
-                        <ComboBoxItem x:Uid="Settings_Visualisation_Panoptic" Tag="Plenoptic" />
-                    </ComboBox>
-                </controls:SettingsCard>
-
-                <controls:SettingsCard x:Uid="Settings_VisualiserMode">
-                    <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE8C8;" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <ToggleSwitch x:Name="VisualiserModeToggle" Toggled="OnVisualiserModeToggled" />
-                </controls:SettingsCard>
-
-                <controls:SettingsCard x:Uid="Settings_VisualiserColours">
-                    <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE93C;" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <ComboBox x:Name="VisualiserColourSourceCombo" MinWidth="180" SelectionChanged="OnVisualiserColourSourceChanged">
-                        <ComboBoxItem x:Uid="Settings_ColourSource_AlbumArt" Tag="AlbumArt" />
-                        <ComboBoxItem x:Uid="Settings_ColourSource_SystemAccent" Tag="SystemAccent" />
-                        <ComboBoxItem x:Uid="Settings_ColourSource_BuiltIn" Tag="BuiltIn" />
-                        <ComboBoxItem x:Uid="Settings_ColourSource_Custom" Tag="Custom" />
-                    </ComboBox>
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Name="CustomColoursCard" x:Uid="Settings_CustomColours" Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <StackPanel x:Name="CustomColourSwatches" Orientation="Horizontal" Spacing="6" />
-                        <Button x:Name="AddCustomColourButton" x:Uid="Settings_CustomColours_Add" Click="OnAddCustomColourClick" />
-                    </StackPanel>
-                </controls:SettingsCard>
 
                 
 
@@ -345,6 +323,49 @@ x:Uid="Settings_DefaultPlayer">
 
                 </StackPanel>
 
+                <!-- Visualiser page -->
+                <StackPanel x:Name="VisualiserPage" Spacing="2" Visibility="Collapsed">
+                <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionVisualiser" />
+
+                <controls:SettingsCard x:Uid="Settings_Visualisation">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xEDA8;" />
+                        </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="VisualisationCombo" MinWidth="180" SelectionChanged="OnVisualisationSelectionChanged">
+                        <ComboBoxItem x:Uid="Settings_Visualisation_AlbumArt" Tag="AlbumArt" />
+                        <ComboBoxItem x:Uid="Settings_Visualisation_Bars" Tag="Bars" />
+                        <ComboBoxItem x:Uid="Settings_Visualisation_Waves" Tag="Ambience" />
+                        <ComboBoxItem x:Uid="Settings_Visualisation_Alchemy" Tag="Alchemy" />
+                        <ComboBoxItem x:Uid="Settings_Visualisation_Panoptic" Tag="Plenoptic" />
+                    </ComboBox>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard x:Uid="Settings_VisualiserMode">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8C8;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="VisualiserModeToggle" Toggled="OnVisualiserModeToggled" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard x:Uid="Settings_VisualiserColours">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE93C;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="VisualiserColourSourceCombo" MinWidth="180" SelectionChanged="OnVisualiserColourSourceChanged">
+                        <ComboBoxItem x:Uid="Settings_ColourSource_AlbumArt" Tag="AlbumArt" />
+                        <ComboBoxItem x:Uid="Settings_ColourSource_SystemAccent" Tag="SystemAccent" />
+                        <ComboBoxItem x:Uid="Settings_ColourSource_BuiltIn" Tag="BuiltIn" />
+                        <ComboBoxItem x:Uid="Settings_ColourSource_Custom" Tag="Custom" />
+                    </ComboBox>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Name="CustomColoursCard" x:Uid="Settings_CustomColours" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel x:Name="CustomColourSwatches" Orientation="Horizontal" Spacing="6" />
+                        <Button x:Name="AddCustomColourButton" x:Uid="Settings_CustomColours_Add" Click="OnAddCustomColourClick" />
+                    </StackPanel>
+                </controls:SettingsCard>
+                </StackPanel>
+
                 <!-- AMM page -->
                     <StackPanel x:Name="AmmPage" Spacing="2" Visibility="Collapsed">
                         <StackPanel x:Name="AmmSection" Spacing="4">
@@ -361,7 +382,7 @@ x:Uid="Settings_DefaultPlayer">
                                 <controls:SettingsCard
                                 x:Uid="Settings_AmmProperties">
                                     <controls:SettingsCard.HeaderIcon>
-                                        <FontIcon Glyph="&#xE946;" />
+                                        <FontIcon Glyph="&#xF0E3;" />
                                     </controls:SettingsCard.HeaderIcon>
                                     <ToggleSwitch x:Name="AmmShowPropertiesToggle" Toggled="OnAmmContextMenuToggled" IsEnabled="{x:Bind AmmShowMenuToggle.IsOn, Mode=OneWay}" />
                                 </controls:SettingsCard>

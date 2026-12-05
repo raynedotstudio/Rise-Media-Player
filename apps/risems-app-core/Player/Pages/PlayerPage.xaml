@@ -431,7 +431,7 @@
                                 </Grid>
                             </ToggleButton>
                             <ToggleButton x:Name="LyricsButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Click="OnLyricsButtonClick" IsChecked="{x:Bind ViewModel.ShowLyrics, Mode=OneWay}" x:Uid="Transport_Lyrics">
-                                <FontIcon Glyph="&#xE720;" />
+                                <FontIcon Glyph="&#xF12E;" />
                             </ToggleButton>
                             <Button x:Name="TracksButton" Style="{StaticResource PlayerControlButtonStyle}" Width="40" Height="40" IsEnabled="{x:Bind ViewModel.CanShowTracks, Mode=OneWay}" x:Uid="Transport_Tracks">
                                 <FontIcon Glyph="&#xE7F0;" />

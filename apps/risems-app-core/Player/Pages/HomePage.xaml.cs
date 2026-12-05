@@ -1,6 +1,7 @@
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rise.App.Player.Services;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -113,9 +114,16 @@ public sealed partial class HomePage : UserControl
 
         contextItem = (flyout.Target as Button)?.Tag as RecentlyPlayedItem;
         foreach (var entry in flyout.Items)
+        {
             if (entry is MenuFlyoutItem { Text: "Properties" } props)
                 props.Visibility = ViewModel.AmmExtensionLoaded ? Visibility.Visible : Visibility.Collapsed;
+            else if (entry is MenuFlyoutItem { Tag: "feedback" } feedback)
+                feedback.Visibility = GitHubFeedback.Available ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
+
+    private async void OnFeedbackClick(object sender, RoutedEventArgs e)
+        => await GitHubFeedback.OpenAsync();
 
     private async void OnRecentPlayClick(object sender, RoutedEventArgs e)
     {

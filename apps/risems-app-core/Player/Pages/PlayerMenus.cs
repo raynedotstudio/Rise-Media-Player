@@ -70,7 +70,7 @@ internal sealed class PlayerMenus : IDisposable
         // Queue, Lyrics, Playback speed >
         AddToggle(items, Strings.Get("Menu_Queue.Text"), "\uE90B", model.ToggleQueueCommand, () => model.ShowQueue,
             () => model.HasMultipleFiles, () => true);
-        AddToggle(items, Strings.Get("Menu_Lyrics.Text"), "\uE720", model.ToggleLyricsCommand, () => model.ShowLyrics,
+        AddToggle(items, Strings.Get("Menu_Lyrics.Text"), "\uF12E", model.ToggleLyricsCommand, () => model.ShowLyrics,
             () => model.CanShowLyrics, () => model.LyricsExtensionLoaded);
 
         var speedMenu = Submenu(items, Strings.Get("Menu_Playback_Speed.Text"), "\uEC57", () => model.CanUseAdvanced);
@@ -100,8 +100,10 @@ internal sealed class PlayerMenus : IDisposable
 
         // Open file location, Properties
         Add(items, Strings.Get("Menu_Open_File_Location.Text"), "\uEC50", model.OpenFileLocationCommand, enabled: () => model.CanOpenFileLocation);
-        Add(items, Strings.Get("Menu_Properties.Text"), "\uE8A5", model.TogglePropertiesCommand, enabled: () => model.HasMedia,
+        Add(items, Strings.Get("Menu_Properties.Text"), "\uF0E3", model.TogglePropertiesCommand, enabled: () => model.HasMedia,
             visible: () => model.AmmExtensionLoaded);
+        Add(items, Strings.Get("Feedback_Report.Text"), "\uED15", new RelayCommand(() => _ = GitHubFeedback.OpenAsync()),
+            visible: () => GitHubFeedback.Available);
 
         items.Add(new MenuFlyoutSeparator());
 
@@ -109,7 +111,7 @@ internal sealed class PlayerMenus : IDisposable
         var moreSub = Submenu(items, Strings.Get("Menu_Show_More.Text"), "\uE712", () => true);
 
         // Visuals >
-        var visuals = Submenu(moreSub.Items, Strings.Get("Menu_Visuals.Text"), "\uE9D9", () => model.CanVisualise,
+        var visuals = Submenu(moreSub.Items, Strings.Get("Menu_Visuals.Text"), "\uEDA8", () => model.CanVisualise,
             () => model.CanVisualise && model.Properties?.IsVideo != true);
         AddToggle(visuals.Items, Strings.Get("Menu_Visualiser_Mode.Text"), null, model.ToggleVisualiserModeCommand,
             () => model.VisualiserMode, () => model.CanVisualise, () => true);
@@ -166,17 +168,28 @@ internal sealed class PlayerMenus : IDisposable
 
         // Sound profile >
         var soundProfile = Submenu(moreSub.Items, Strings.Get("Menu_Sound_Profile.Text"), "\uE9E9", () => model.CanUseAdvanced);
+        var presetItems = new List<MenuFlyoutItemBase>();
         foreach (var (label, profile) in new[]
         {
             (Strings.Get("Menu_Profile_Off.Text"), SoundProfile.Off), (Strings.Get("Menu_Profile_Flat.Text"), SoundProfile.Flat), (Strings.Get("Menu_Profile_Bass.Text"), SoundProfile.BassBoost),
             (Strings.Get("Menu_Profile_Vocal.Text"), SoundProfile.Vocal), (Strings.Get("Menu_Profile_Treble.Text"), SoundProfile.TrebleBoost),
             (Strings.Get("Menu_Profile_Night.Text"), SoundProfile.NightMode), (Strings.Get("Menu_Profile_Cinema.Text"), SoundProfile.Cinema)
         })
+        {
+            var before = soundProfile.Items.Count;
             Radio(soundProfile.Items, label, null, model.SelectSoundProfileCommand, profile.ToString(),
                 () => model.SoundProfile == profile);
+            presetItems.AddRange(soundProfile.Items.Skip(before));
+        }
         var eqSep = new MenuFlyoutSeparator();
         soundProfile.Items.Add(eqSep);
-        updates.Add(() => eqSep.Visibility = model.IsEqualiserInstalled ? Visibility.Visible : Visibility.Collapsed);
+        updates.Add(() =>
+        {
+            var installed = model.IsEqualiserInstalled;
+            var presetVisibility = installed ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var item in presetItems) item.Visibility = presetVisibility;
+            eqSep.Visibility = presetVisibility;
+        });
         Add(soundProfile.Items, Strings.Get("Menu_Equaliser.Text"), "\uE9E9", model.OpenEqualiserCommand,
             enabled: () => model.IsEqualiserInstalled, visible: () => model.IsEqualiserInstalled);
         Add(soundProfile.Items, Strings.Get("Menu_Install_Equaliser.Text"), "\uE896", model.InstallEqualiserCommand,

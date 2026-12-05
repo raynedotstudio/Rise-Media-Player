@@ -83,7 +83,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         {
             // An AMM launch may already have loaded lyrics synchronously.
             if (LyricsExtensionHost.Provider == null) ExtensionStore.LoadLyricsInstalled();
-            dispatcher.Enqueue(RaiseExtensionState);
+            if (VisualiserExtensionHost.Renderer == null) ExtensionStore.LoadVisualiserInstalled();
+            if (GitHubExtensionHost.Provider == null) ExtensionStore.LoadGitHubInstalled();
+            dispatcher.Enqueue(() =>
+            {
+                ApplyVisualiserState();
+                RaiseExtensionState();
+            });
         });
     }
 
@@ -105,8 +111,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             LayoutMode = savedLayout;
         }
         finally { restoringSettings = false; }
-        ClassicVisualiser.TransparentBackground = !VisualiserMode;
-        ClassicVisualiser.UseAlbumArtColors = PlayerSettings.LoadUseAlbumArtVisualiserColors();
+        ApplyVisualiserState();
         ApplyCrossfadeSettings();
         _ = RefreshEqualiserStatusAsync();
         RefreshDiscAvailability();
@@ -192,6 +197,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] public partial string Error { get; set; } = "";
     [ObservableProperty] public partial string StatusMessage { get; set; } = "";
+
+    [ObservableProperty] public partial bool RestartPending { get; set; }
+
+    public void RequestRestart(string message)
+    {
+        StatusMessage = message;
+        RestartPending = true;
+    }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VideoVisibility))]
     [NotifyPropertyChangedFor(nameof(ArtworkVisibility))]
@@ -342,161 +355,34 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public string WmpLayoutVisibility => LayoutMode == PlayerLayoutMode.WindowsMediaPlayer ? "Visible" : "Collapsed";
     public string WmpSubtitle => Properties == null ? "" : string.Join(" • ", new[] { Properties.Artist, Properties.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
-    public void RefreshVisualiserPalette()
+    // Pushes the background and palette options to the visualiser renderer, if one is loaded.
+    private void ApplyVisualiserState()
     {
-        ClassicVisualiser.UseAlbumArtColors = PlayerSettings.LoadUseAlbumArtVisualiserColors();
-        _ = UpdateVisualiserAccentAsync(Properties?.AlbumArt);
+        var renderer = VisualiserExtensionHost.Renderer;
+        if (renderer == null) return;
+        renderer.SetTransparentBackground(!VisualiserMode);
+        renderer.SetUseAlbumArtColors(PlayerSettings.LoadUseAlbumArtVisualiserColors());
+        ApplyVisualiserPalette(Properties?.AlbumArt);
+        ApplyCustomPreset();
     }
 
-    // Extracts the album-art palette, sorted by how common each colour is (most common first).
-    public static async Task<(byte R, byte G, byte B)[]?> ExtractAlbumArtPaletteAsync(byte[]? albumArt)
+    private void ApplyVisualiserPalette(byte[]? albumArt)
     {
-        if (albumArt == null || albumArt.Length == 0) return null;
-        try
-        {
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            using (var writer = new Windows.Storage.Streams.DataWriter(stream.GetOutputStreamAt(0)))
-            {
-                writer.WriteBytes(albumArt);
-                await writer.StoreAsync();
-            }
-            stream.Seek(0);
-            var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
-            var transform = new Windows.Graphics.Imaging.BitmapTransform { ScaledWidth = 16, ScaledHeight = 16 };
-            var pixelProvider = await decoder.GetPixelDataAsync(
-                Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
-                Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
-                transform,
-                Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
-                Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
-            var bytes = pixelProvider.DetachPixelData();
-            var samples = new List<(double R, double G, double B)>();
-            for (int i = 0; i + 3 < bytes.Length; i += 4)
-            {
-                byte b = bytes[i], g = bytes[i + 1], r = bytes[i + 2];
-                int max = Math.Max(r, Math.Max(g, b));
-                int min = Math.Min(r, Math.Min(g, b));
-                if (max > 35 && max - min > 20)
-                    samples.Add((r, g, b));
-            }
-            if (samples.Count == 0)
-            {
-                for (int i = 0; i + 3 < bytes.Length; i += 4)
-                    samples.Add((bytes[i + 2], bytes[i + 1], bytes[i]));
-            }
-            return ExtractPalette(samples, ClassicVisualiser.PaletteSize);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static async Task UpdateVisualiserAccentAsync(byte[]? albumArt)
-    {
+        var renderer = VisualiserExtensionHost.Renderer;
+        if (renderer == null) return;
         var source = PlayerSettings.LoadVisualiserColourSource();
         if (source != "AlbumArt")
         {
-            ClassicVisualiser.AlbumArtPalette = ClassicVisualiser.BuildPalette(source, PlayerSettings.LoadCustomVisualiserColours());
+            renderer.SetPaletteFromSource(source, PlayerSettings.LoadCustomVisualiserColours());
             return;
         }
-        if (albumArt == null || albumArt.Length == 0)
-        {
-            ClassicVisualiser.AlbumArtPalette = null;
-            return;
-        }
-        try
-        {
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            using (var writer = new Windows.Storage.Streams.DataWriter(stream.GetOutputStreamAt(0)))
-            {
-                writer.WriteBytes(albumArt);
-                await writer.StoreAsync();
-            }
-            stream.Seek(0);
-            var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
-            var transform = new Windows.Graphics.Imaging.BitmapTransform { ScaledWidth = 16, ScaledHeight = 16 };
-            var pixelProvider = await decoder.GetPixelDataAsync(
-                Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
-                Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
-                transform,
-                Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
-                Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
-            var bytes = pixelProvider.DetachPixelData();
-            var samples = new List<(double R, double G, double B)>();
-            for (int i = 0; i + 3 < bytes.Length; i += 4)
-            {
-                byte b = bytes[i], g = bytes[i + 1], r = bytes[i + 2];
-                int max = Math.Max(r, Math.Max(g, b));
-                int min = Math.Min(r, Math.Min(g, b));
-                if (max > 35 && max - min > 20)
-                    samples.Add((r, g, b));
-            }
-            if (samples.Count == 0)
-            {
-                for (int i = 0; i + 3 < bytes.Length; i += 4)
-                    samples.Add((bytes[i + 2], bytes[i + 1], bytes[i]));
-            }
-            ClassicVisualiser.AlbumArtPalette = ExtractPalette(samples, ClassicVisualiser.PaletteSize);
-        }
-        catch
-        {
-            ClassicVisualiser.AlbumArtPalette = null;
-        }
+        _ = renderer.SetPaletteFromAlbumArtAsync(albumArt);
     }
 
-    // Simple k-means over RGB samples; returns cluster centres ordered by cluster size.
-    private static (byte R, byte G, byte B)[]? ExtractPalette(List<(double R, double G, double B)> samples, int k)
+    public void RefreshVisualiserPalette()
     {
-        if (samples.Count == 0) return null;
-        k = Math.Min(k, samples.Count);
-
-        var centres = new (double R, double G, double B)[k];
-        for (int c = 0; c < k; c++)
-            centres[c] = samples[(int)((long)c * samples.Count / k)];
-
-        var assignment = new int[samples.Count];
-        var counts = new int[k];
-        for (int iter = 0; iter < 8; iter++)
-        {
-            for (int s = 0; s < samples.Count; s++)
-            {
-                var p = samples[s];
-                int best = 0;
-                double bestDist = double.MaxValue;
-                for (int c = 0; c < k; c++)
-                {
-                    var dr = p.R - centres[c].R;
-                    var dg = p.G - centres[c].G;
-                    var db = p.B - centres[c].B;
-                    var d = dr * dr + dg * dg + db * db;
-                    if (d < bestDist) { bestDist = d; best = c; }
-                }
-                assignment[s] = best;
-            }
-
-            var sums = new (double R, double G, double B)[k];
-            Array.Clear(counts);
-            for (int s = 0; s < samples.Count; s++)
-            {
-                var a = assignment[s];
-                sums[a].R += samples[s].R;
-                sums[a].G += samples[s].G;
-                sums[a].B += samples[s].B;
-                counts[a]++;
-            }
-            for (int c = 0; c < k; c++)
-            {
-                if (counts[c] == 0) continue;
-                centres[c] = (sums[c].R / counts[c], sums[c].G / counts[c], sums[c].B / counts[c]);
-            }
-        }
-
-        return Enumerable.Range(0, k)
-            .Where(c => counts[c] > 0)
-            .OrderByDescending(c => counts[c])
-            .Select(c => ((byte)centres[c].R, (byte)centres[c].G, (byte)centres[c].B))
-            .ToArray();
+        VisualiserExtensionHost.Renderer?.SetUseAlbumArtColors(PlayerSettings.LoadUseAlbumArtVisualiserColors());
+        ApplyVisualiserPalette(Properties?.AlbumArt);
     }
 
     [RelayCommand]
@@ -809,7 +695,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     public string VideoControlsVisibility => HasMedia && Properties?.IsVideo == true ? "Visible" : "Collapsed";
-    public bool CanVisualise => CanControl && SupportsVisualisation;
+    public bool VisualiserExtensionLoaded => VisualiserExtensionHost.Renderer != null;
+
+    public bool CanVisualise => CanControl && SupportsVisualisation && VisualiserExtensionLoaded;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VideoVisibility))]
@@ -825,7 +713,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     partial void OnVisualiserModeChanged(bool value)
     {
         if (restoringSettings) return;
-        ClassicVisualiser.TransparentBackground = !value;
+        VisualiserExtensionHost.Renderer?.SetTransparentBackground(!value);
         PlayerSettings.Save(Visualisation, value, LayoutMode);
     }
 
@@ -903,6 +791,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         {
             var imported = await CustomVisualiserStore.PickAndCacheAsync(owner);
             OnPropertyChanged(nameof(CachedCustomVisualiser));
+            ApplyCustomPreset();
             if (imported != null && CanVisualise)
             {
                 if (Visualisation != AudioVisualisation.Custom)
@@ -914,10 +803,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         catch (Exception ex) { Report(ex); }
     }
 
+    // Passes the cached custom preset path to the renderer, if one is loaded.
+    private void ApplyCustomPreset() =>
+        VisualiserExtensionHost.Renderer?.SetCustomPreset(CustomVisualiserStore.ActivePresetPath);
+
     [RelayCommand]
     private async Task SelectCustomVisualiserAsync()
     {
         if (CachedCustomVisualiser == null) return;
+        ApplyCustomPreset();
         if (Visualisation != AudioVisualisation.Custom)
             await SelectVisualisationAsync(AudioVisualisation.Custom);
         else
@@ -1673,6 +1567,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(LyricsExtensionLoaded));
         OnPropertyChanged(nameof(AmmExtensionLoaded));
         OnPropertyChanged(nameof(CanShowLyrics));
+        OnPropertyChanged(nameof(VisualiserExtensionLoaded));
+        OnPropertyChanged(nameof(CanVisualise));
         LyricsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1922,7 +1818,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         VideoTracks = Array.Empty<PlaybackTrack>();
         IsMuted = false;
         AvailableFeatures = PlaybackRequirement.None;
-        _ = UpdateVisualiserAccentAsync(value?.AlbumArt);
+        ApplyVisualiserPalette(value?.AlbumArt);
     }
 
     public IReadOnlyList<RecentlyPlayedItem> RecentlyPlayed { get; private set; } = Array.Empty<RecentlyPlayedItem>();
