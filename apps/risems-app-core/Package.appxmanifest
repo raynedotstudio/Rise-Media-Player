@@ -15,8 +15,8 @@
 
 	<Identity
 	  Name="rayne.studio.risems.core"
-	  Publisher="CN=beattj04"
-	  Version="0.1.1.0" />
+	  Publisher="CN=rayne.studio"
+	  Version="0.1.2.0" />
 
 	<mp:PhoneIdentity PhoneProductId="44593a67-33b6-429d-a5f8-1a555e798a45" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

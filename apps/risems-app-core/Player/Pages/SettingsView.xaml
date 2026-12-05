@@ -84,7 +84,7 @@
 
                         <controls:SettingsExpander x:Uid="Settings_About">
                             <controls:SettingsExpander.HeaderIcon>
-                                <ImageIcon Source="ms-appx:///Assets/App/StoreLogo.scale-400.png" />
+                                <ImageIcon Source="ms-appx:///Assets/App/StoreLogo.png" />
                             </controls:SettingsExpander.HeaderIcon>
                             <controls:SettingsExpander.Content>
                                 <HyperlinkButton x:Name="AboutGitHubButton" NavigateUri="https://github.com/raynedotstudio/rise-media-player" x:Uid="Settings_AboutGitHubLink" />

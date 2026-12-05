@@ -12,7 +12,7 @@
                     Width="72"
                     Height="72"
                     HorizontalAlignment="Center"
-                    Source="ms-appx:///Assets/App/StoreLogo.scale-400.png"
+                    Source="ms-appx:///Assets/App/StoreLogo.png"
                     AutomationProperties.Name="Rise Media Player logo" />
                 <TextBlock
                     x:Uid="Welcome_Title"

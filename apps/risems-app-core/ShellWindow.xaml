@@ -90,7 +90,7 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    <Image x:Name="AppIconImage" Source="ms-appx:///Assets/App/StoreLogo.scale-400.png" Width="16" Height="20" Margin="16,0,4,0" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.NoMediaVisibility, Mode=OneWay}" />
+                    <Image x:Name="AppIconImage" Source="ms-appx:///Assets/App/StoreLogo.png" Width="16" Height="20" Margin="16,0,4,0" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.NoMediaVisibility, Mode=OneWay}" />
                     <Button x:Name="OpenMenuButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Visibility="Collapsed" x:Uid="Shell_Open">
                         <FontIcon Glyph="&#xE838;" FontSize="14" />
                     </Button>
