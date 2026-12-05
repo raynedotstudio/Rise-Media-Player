@@ -188,7 +188,7 @@ internal static class ExtensionStore
             ?? throw new InvalidDataException($"The package is missing {manifest.Entry}.");
 
         var target = InstallFolderFor(manifest.Id);
-        File.Delete(RemovedMarkerPath(manifest.Id));
+        if (File.Exists(RemovedMarkerPath(manifest.Id))) File.Delete(RemovedMarkerPath(manifest.Id));
         var staging = target + ".installing";
         if (Directory.Exists(staging)) Directory.Delete(staging, true);
         Directory.CreateDirectory(staging);
@@ -235,8 +235,18 @@ internal static class ExtensionStore
 
         // Record the removed version so bundled packages of the same or older version are not reinstalled.
         var version = ReadManifest(Path.Combine(folder, ManifestName))?.Version ?? string.Empty;
-        Directory.CreateDirectory(RootFolder);
-        File.WriteAllText(RemovedMarkerPath(id), version);
+        try
+        {
+            Directory.CreateDirectory(RootFolder);
+            File.WriteAllText(RemovedMarkerPath(id), version);
+        }
+        catch (IOException)
+        {
+            // A missing marker only means a bundled copy may be reinstalled; removal itself must still proceed.
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
 
         try
         {
@@ -250,6 +260,7 @@ internal static class ExtensionStore
         {
         }
 
+        Directory.CreateDirectory(RootFolder);
         File.WriteAllText(PendingRemovalPath(id), id);
         return RemoveResult.PendingRestart;
     }

@@ -90,6 +90,11 @@
                                 <HyperlinkButton x:Name="AboutGitHubButton" NavigateUri="https://github.com/raynedotstudio/rise-media-player" x:Uid="Settings_AboutGitHubLink" />
                             </controls:SettingsExpander.Content>
                             <controls:SettingsExpander.Items>
+                                <controls:SettingsCard x:Uid="Settings_Credits_Rayne">
+                                    <controls:SettingsCard.Content>
+                                        <HyperlinkButton NavigateUri="https://github.com/raynedotstudio" Content="github.com/raynedotstudio" />
+                                    </controls:SettingsCard.Content>
+                                </controls:SettingsCard>
                                 <controls:SettingsCard x:Uid="Settings_Credits_Mpv">
                                     <controls:SettingsCard.Content>
                                         <HyperlinkButton NavigateUri="https://github.com/mpv-player/mpv" Content="github.com/mpv-player/mpv" />

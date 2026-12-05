@@ -434,7 +434,7 @@
                                 <FontIcon Glyph="&#xF12E;" />
                             </ToggleButton>
                             <Button x:Name="TracksButton" Style="{StaticResource PlayerControlButtonStyle}" Width="40" Height="40" IsEnabled="{x:Bind ViewModel.CanShowTracks, Mode=OneWay}" x:Uid="Transport_Tracks">
-                                <FontIcon Glyph="&#xE7F0;" />
+                                <FontIcon Glyph="&#xED1E;" />
                             </Button>
                             <ToggleButton x:Name="VideoFitButton" Style="{StaticResource PlayerControlToggleButtonStyle}" Width="40" Height="40" Command="{x:Bind ViewModel.ToggleVideoFitCommand}" IsChecked="{x:Bind ViewModel.IsZoomedToFill, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSetVideoFit, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.VideoFitText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.VideoFitText, Mode=OneWay}">
                                 <FontIcon Glyph="{x:Bind ViewModel.VideoFitGlyph, Mode=OneWay}" />

@@ -374,6 +374,9 @@
   <data name="Settings_About.Description" xml:space="preserve">
     <value>Version 1.0.0.0</value>
   </data>
+  <data name="Settings_Credits_Rayne.Header" xml:space="preserve">
+    <value>Created by rayne.studio</value>
+  </data>
   <data name="Settings_Credits_Mpv.Header" xml:space="preserve">
     <value>libmpv (mpv) - GPL-2.0-or-later</value>
   </data>

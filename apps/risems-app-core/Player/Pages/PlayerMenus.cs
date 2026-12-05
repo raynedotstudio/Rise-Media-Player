@@ -91,7 +91,7 @@ internal sealed class PlayerMenus : IDisposable
         // Subtitles > (video only; the right-click menu surfaces it directly)
         if (context)
         {
-            var subtitlesTop = Submenu(items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanShowTracks, () => model.CanShowTracks);
+            var subtitlesTop = Submenu(items, Strings.Get("Menu_Subtitles.Text"), "\uED1E", () => model.CanShowTracks, () => model.CanShowTracks);
             AddSubtitleMenu(subtitlesTop.Items);
         }
 
@@ -169,12 +169,12 @@ internal sealed class PlayerMenus : IDisposable
         // Subtitles > (also in the options menu; the right-click menu has its own copy)
         if (!context)
         {
-            var subtitles = Submenu(moreSub.Items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanShowTracks, () => model.CanShowTracks);
+            var subtitles = Submenu(moreSub.Items, Strings.Get("Menu_Subtitles.Text"), "\uED1E", () => model.CanShowTracks, () => model.CanShowTracks);
             AddSubtitleMenu(subtitles.Items);
         }
 
         // Audio tracks >
-        var audioTracks = Submenu(moreSub.Items, Strings.Get("Menu_Audio_Tracks.Text"), "\uE8D6", () => model.CanShowTracks, () => model.CanSetVideoFit);
+        var audioTracks = Submenu(moreSub.Items, Strings.Get("Menu_Audio_Tracks.Text"), "\uED1F", () => model.CanShowTracks, () => model.CanSetVideoFit);
         AddAudioTrackMenu(audioTracks.Items);
 
         // Sound profile >
@@ -348,8 +348,8 @@ internal sealed class PlayerMenus : IDisposable
 
     private void AddTracks(IList<MenuFlyoutItemBase> items)
     {
-        var audio = Submenu(items, Strings.Get("Menu_Audio_Track.Text"), "\uE8D6", () => model.CanSelectAudioTracks);
-        var subtitles = Submenu(items, Strings.Get("Menu_Subtitles.Text"), "\uE7F0", () => model.CanUseAdvanced);
+        var audio = Submenu(items, Strings.Get("Menu_Audio_Track.Text"), "\uED1F", () => model.CanSelectAudioTracks);
+        var subtitles = Submenu(items, Strings.Get("Menu_Subtitles.Text"), "\uED1E", () => model.CanUseAdvanced);
         AddAudioTrackMenu(audio.Items);
         AddSubtitleMenu(subtitles.Items);
     }
@@ -369,7 +369,7 @@ internal sealed class PlayerMenus : IDisposable
         foreach (var track in tracks)
             items.Add(new RadioMenuFlyoutItem
             {
-                Text = track.Label, Icon = Icon("\uE8D6"), IsChecked = track.IsSelected,
+                Text = track.Label, Icon = Icon("\uED1F"), IsChecked = track.IsSelected,
                 Command = command, CommandParameter = track.Id.ToString(CultureInfo.InvariantCulture),
                 GroupName = group
             });

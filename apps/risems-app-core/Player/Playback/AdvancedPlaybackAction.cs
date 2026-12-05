@@ -17,12 +17,12 @@ public static class AdvancedPlaybackActions
 {
     public static IReadOnlyList<AdvancedPlaybackAction> All { get; } = Array.AsReadOnly(new[]
     {
-        new AdvancedPlaybackAction("Tracks and chapters", "Action_Next_Audio_Track", "\uE8D6", "cycle aid", PlaybackRequirement.MultipleAudio),
+        new AdvancedPlaybackAction("Tracks and chapters", "Action_Next_Audio_Track", "\uED1F", "cycle aid", PlaybackRequirement.MultipleAudio),
         new("Tracks and chapters", "Action_Next_Video_Track", "\uE714", "cycle vid", PlaybackRequirement.MultipleVideo),
-        new("Tracks and chapters", "Action_Next_Subtitle_Track", "\uE7F0", "cycle sid", PlaybackRequirement.Subtitles),
+        new("Tracks and chapters", "Action_Next_Subtitle_Track", "\uED1E", "cycle sid", PlaybackRequirement.Subtitles),
         new("Tracks and chapters", "Action_Previous_Chapter", "\uE892", "add chapter -1", PlaybackRequirement.Chapters | PlaybackRequirement.Seekable),
         new("Tracks and chapters", "Action_Next_Chapter", "\uE893", "add chapter 1", PlaybackRequirement.Chapters | PlaybackRequirement.Seekable),
-        new("Subtitles and audio", "Action_Toggle_Sub_Visibility", "\uE7F0", "cycle sub-visibility", PlaybackRequirement.Subtitles),
+        new("Subtitles and audio", "Action_Toggle_Sub_Visibility", "\uED1E", "cycle sub-visibility", PlaybackRequirement.Subtitles),
         new("Subtitles and audio", "Action_Sub_Earlier", "\uE845", "add sub-delay -0.1", PlaybackRequirement.Subtitles),
         new("Subtitles and audio", "Action_Sub_Later", "\uE846", "add sub-delay 0.1", PlaybackRequirement.Subtitles),
         new("Subtitles and audio", "Action_Reset_Sub_Delay", "\uE777", "set sub-delay 0", PlaybackRequirement.Subtitles),
