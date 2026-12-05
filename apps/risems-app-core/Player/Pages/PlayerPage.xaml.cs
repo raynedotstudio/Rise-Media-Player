@@ -65,8 +65,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     public PlayerViewModel ViewModel { get; }
     internal bool ControlsRevealed { get; private set; } = true;
     internal event EventHandler? ControlsRevealedChanged;
-    internal MenuFlyout OptionsFlyout => menus.Options;
-    internal MenuFlyout PlaybackContextFlyout => menus.Context;
     internal Flyout OpenFlyout => OpenFilesFlyout;
     internal void HideMenus() { menus.Hide(); OpenFilesFlyout.Hide(); }
     internal bool CaptionNeedsLightForeground(double width, double height) =>

@@ -245,8 +245,11 @@
   <data name="Settings_Extensions.Description" xml:space="preserve">
     <value>Instala extensiones .risex para añadir letras, Advanced Metadata Manager y más</value>
   </data>
-  <data name="Settings_InstallExtension.Content" xml:space="preserve">
-    <value>&#191;Instalar extensi&#243;n?</value>
+  <data name="Settings_InstallExtensionCommand.Label" xml:space="preserve">
+    <value>Instalar extensi&#243;n</value>
+  </data>
+  <data name="Settings_FeedbackCommand.Label" xml:space="preserve">
+    <value>Enviar comentarios</value>
   </data>
   <data name="Settings_RemoveExtensionConfirm.Title" xml:space="preserve">
     <value>Quitar extension</value>
@@ -424,6 +427,12 @@
   </data>
   <data name="Welcome_Extensions_None.Text" xml:space="preserve">
     <value>No hay extensiones instaladas.</value>
+  </data>
+  <data name="Welcome_GetStartedText.Text" xml:space="preserve">
+    <value>Empezar</value>
+  </data>
+  <data name="Welcome_Extensions_InstallText.Text" xml:space="preserve">
+    <value>Instalar una extensión</value>
   </data>
   <data name="Welcome_Extensions_Install.Content" xml:space="preserve">
     <value>Instalar extensión...</value>
@@ -604,9 +613,6 @@
   </data>
   <data name="Home_RecentProperties.Text" xml:space="preserve">
     <value>Propiedades</value>
-  </data>
-  <data name="Feedback_ReportLabel.Text" xml:space="preserve">
-    <value>Enviar comentarios</value>
   </data>
   <data name="Feedback_Report.Text" xml:space="preserve">
     <value>Enviar comentarios</value>

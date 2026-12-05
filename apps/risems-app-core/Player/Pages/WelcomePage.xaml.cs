@@ -13,24 +13,9 @@ public sealed partial class WelcomePage : UserControl
 
     public event EventHandler? GetStartedRequested;
 
-    private const double WideLayoutMinWidth = 720;
-
     public WelcomePage()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => ApplyLayout(e.NewSize.Width);
-        Loaded += (_, _) => ApplyLayout(ActualWidth);
-    }
-
-    // Two columns when wide enough, otherwise the extensions panel stacks below the hero.
-    private void ApplyLayout(double width)
-    {
-        var wide = width >= WideLayoutMinWidth;
-        SecondColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        Grid.SetColumn(ExtensionsPanel, wide ? 1 : 0);
-        Grid.SetRow(ExtensionsPanel, wide ? 0 : 1);
-        ExtensionsPanel.Margin = wide ? new Thickness(0) : new Thickness(0, 32, 0, 0);
-        HeroPanel.Margin = wide ? new Thickness(0, 0, 32, 0) : new Thickness(0);
     }
 
     // Binds the extension list to the view model. Must be called before the page is shown.

@@ -16,7 +16,6 @@ namespace Rise.App.Player;
 public class MpvVideoView : UserControl, IDisposable
 {
     private readonly Image image = new() { Stretch = Stretch.Uniform };
-    internal Image PresentedImage => image;
     private readonly DispatcherQueueTimer renderTimer;
     private readonly int[] renderSize = new int[2];
     private readonly UIntPtr[] renderStride = new UIntPtr[1];

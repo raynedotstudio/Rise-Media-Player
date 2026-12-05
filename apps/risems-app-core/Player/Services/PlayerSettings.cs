@@ -347,9 +347,4 @@ internal static class PlayerSettings
         catch { return true; }
     }
 
-    internal static void SetComponentEnabled(string key, bool enabled)
-    {
-        try { ApplicationData.Current.LocalSettings.Values[$"Component.{key}.Enabled"] = enabled; }
-        catch { }
-    }
 }

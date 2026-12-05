@@ -245,8 +245,11 @@
   <data name="Settings_Extensions.Description" xml:space="preserve">
     <value>Install .risex extensions to add lyrics, Advanced Metadata Manager and more</value>
   </data>
-  <data name="Settings_InstallExtension.Content" xml:space="preserve">
-    <value>Install extension...</value>
+  <data name="Settings_InstallExtensionCommand.Label" xml:space="preserve">
+    <value>Install extension</value>
+  </data>
+  <data name="Settings_FeedbackCommand.Label" xml:space="preserve">
+    <value>Send feedback</value>
   </data>
   <data name="Settings_RemoveExtensionConfirm.Title" xml:space="preserve">
     <value>Remove extension?</value>
@@ -408,7 +411,7 @@
     <value>Welcome to Rise Media Player</value>
   </data>
   <data name="Welcome_Subtitle.Text" xml:space="preserve">
-    <value>Play your music, videos and streams in one place.</value>
+    <value>Play your music, videos and streams in one place. Setup takes less than a minute.</value>
   </data>
   <data name="Welcome_GetStarted.Content" xml:space="preserve">
     <value>Get started</value>
@@ -417,13 +420,19 @@
     <value>Extensions</value>
   </data>
   <data name="Welcome_Extensions_Description.Text" xml:space="preserve">
-    <value>Add or remove extensions now, or later from Settings.</value>
+    <value>Extensions add lyrics, visualisers and more. Skip this step and add them later from Settings.</value>
   </data>
   <data name="Welcome_Extensions_Remove.Content" xml:space="preserve">
     <value>Remove</value>
   </data>
   <data name="Welcome_Extensions_None.Text" xml:space="preserve">
     <value>No extensions installed.</value>
+  </data>
+  <data name="Welcome_GetStartedText.Text" xml:space="preserve">
+    <value>Get started</value>
+  </data>
+  <data name="Welcome_Extensions_InstallText.Text" xml:space="preserve">
+    <value>Install an extension</value>
   </data>
   <data name="Welcome_Extensions_Install.Content" xml:space="preserve">
     <value>Install extension...</value>
@@ -604,9 +613,6 @@
   </data>
   <data name="Home_RecentProperties.Text" xml:space="preserve">
     <value>Properties</value>
-  </data>
-  <data name="Feedback_ReportLabel.Text" xml:space="preserve">
-    <value>Send feedback</value>
   </data>
   <data name="Feedback_Report.Text" xml:space="preserve">
     <value>Send feedback</value>

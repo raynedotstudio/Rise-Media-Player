@@ -17,13 +17,24 @@
             <StackPanel Spacing="2" HorizontalAlignment="Stretch" Padding="0,0,0,28">
 
                 <Grid Margin="0,24,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock x:Name="SettingsTitle" x:Uid="Settings_Title" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" VerticalAlignment="Center" />
-                    <Button x:Name="FeedbackButton" HorizontalAlignment="Right" Visibility="Collapsed" Click="OnFeedbackClick">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xED15;" FontSize="14" />
-                            <TextBlock x:Uid="Feedback_ReportLabel" />
-                        </StackPanel>
-                    </Button>
+                    <!-- The command bar collapses extra buttons into its overflow menu when the sidebar is narrow. -->
+                    <CommandBar x:Name="SettingsCommandBar" Grid.Column="1" DefaultLabelPosition="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0" Padding="0" Background="Transparent" IsOpen="False">
+                        <AppBarButton x:Name="InstallExtensionButton" x:Uid="Settings_InstallExtensionCommand" Click="OnInstallExtensionClick">
+                            <AppBarButton.Icon>
+                                <FontIcon Glyph="&#xE710;" />
+                            </AppBarButton.Icon>
+                        </AppBarButton>
+                        <AppBarButton x:Name="FeedbackButton" x:Uid="Settings_FeedbackCommand" Visibility="Collapsed" Click="OnFeedbackClick">
+                            <AppBarButton.Icon>
+                                <FontIcon Glyph="&#xED15;" FontSize="14" />
+                            </AppBarButton.Icon>
+                        </AppBarButton>
+                    </CommandBar>
                 </Grid>
 
                     <StackPanel Spacing="8" Margin="0,8,0,0">
@@ -62,8 +73,6 @@
                                                             </FrameworkElement.ContextFlyout>
                                                         </controls:SegmentedItem>
                         </controls:Segmented>
-
-                        <Button HorizontalAlignment="Stretch" x:Uid="Settings_InstallExtension" Click="OnInstallExtensionClick" />
                     </StackPanel>
 
                     <!-- Core: About, appearance, playback, audio, advanced, reset -->

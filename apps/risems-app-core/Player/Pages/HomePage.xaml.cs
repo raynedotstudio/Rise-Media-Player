@@ -74,25 +74,7 @@ public sealed partial class HomePage : UserControl
             Grid.SetColumn(card, i % columns);
         }
 
-        EqualiseCardHeights(visible);
-    }
-
-    // Cards wrap their descriptions differently, so size every card in a row to the tallest one.
-    private void EqualiseCardHeights(IReadOnlyList<SettingsCard> cards)
-    {
-        foreach (var card in cards)
-            card.ClearValue(FrameworkElement.HeightProperty);
-
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            foreach (var row in cards.GroupBy(c => Grid.GetRow(c)))
-            {
-                var height = row.Max(c => c.ActualHeight);
-                foreach (var card in row)
-                    card.Height = height;
-            }
-        });
-    }
+        }
 
     private void OnSettingsClick(object sender, RoutedEventArgs e)
         => SettingsRequested?.Invoke(this, EventArgs.Empty);
