@@ -98,9 +98,9 @@ public sealed partial class HomePage : UserControl
         foreach (var entry in flyout.Items)
         {
             if (entry is MenuFlyoutItem { Text: "Properties" } props)
-                props.Visibility = ViewModel.AmmExtensionLoaded ? Visibility.Visible : Visibility.Collapsed;
+                props.Visibility = ViewModel.AmmExtensionLoaded.ToVisibility();
             else if (entry is MenuFlyoutItem { Tag: "feedback" } feedback)
-                feedback.Visibility = GitHubFeedback.Available ? Visibility.Visible : Visibility.Collapsed;
+                feedback.Visibility = GitHubFeedback.Available.ToVisibility();
         }
     }
 

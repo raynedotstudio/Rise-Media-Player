@@ -25,7 +25,7 @@ public sealed partial class SettingsView : UserControl
         ViewModel = viewModel;
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
-        FeedbackButton.Visibility = GitHubFeedback.Available ? Visibility.Visible : Visibility.Collapsed;
+        FeedbackButton.Visibility = GitHubFeedback.Available.ToVisibility();
 
         playbackPage = new SettingsPlaybackPage { ViewModel = viewModel };
         personalisePage = new SettingsPersonalisePage { ViewModel = viewModel };
@@ -388,6 +388,6 @@ public sealed partial class SettingsView : UserControl
         var eqInstalled = eqEnabled && ViewModel.IsEqualiserInstalled;
         playbackPage.ApplyComponentStates(eqInstalled);
         personalisePage.ApplyComponentStates(ViewModel.VisualiserExtensionLoaded);
-        FeedbackButton.Visibility = GitHubFeedback.Available ? Visibility.Visible : Visibility.Collapsed;
+        FeedbackButton.Visibility = GitHubFeedback.Available.ToVisibility();
     }
 }

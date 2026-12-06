@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Rise.App.Player.Services;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 
@@ -46,23 +46,18 @@ internal static class MpvPluginStore
     internal static bool IsSupportedPlugin(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".lua" or ".js" or ".dll";
 
-    internal static async Task<IReadOnlyList<string>> PickAndImportAsync(IntPtr owner)
+    internal static async Task<IReadOnlyList<string>> PickAndImportAsync(IFilePicker picker)
     {
-        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, owner);
-        picker.FileTypeFilter.Add(".lua");
-        picker.FileTypeFilter.Add(".js");
-        picker.FileTypeFilter.Add(".dll");
-        var files = await picker.PickMultipleFilesAsync();
-        if (files == null || files.Count == 0) return Array.Empty<string>();
+        var files = await picker.PickMultipleFilesAsync(new[] { ".lua", ".js", ".dll" });
+        if (files.Count == 0) return Array.Empty<string>();
 
         var dir = GetScriptsFolder();
         var imported = new List<string>();
         foreach (var file in files)
         {
-            if (!IsSupportedPlugin(file.Path)) continue;
-            var dest = Path.Combine(dir, Path.GetFileName(file.Path));
-            File.Copy(file.Path, dest, overwrite: true);
+            if (!IsSupportedPlugin(file)) continue;
+            var dest = Path.Combine(dir, Path.GetFileName(file));
+            File.Copy(file, dest, overwrite: true);
             imported.Add(dest);
         }
         return imported;
@@ -72,8 +67,7 @@ internal static class MpvPluginStore
     {
         try
         {
-            var dir = GetScriptsFolder();
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            ShellLauncher.OpenFolderInExplorer(GetScriptsFolder());
         }
         catch { }
     }

@@ -16,11 +16,12 @@ public sealed partial class SettingsWindow : Window
 
     private readonly SettingsView settingsView;
 
-    public SettingsWindow(PlayerViewModel viewModel, Action<ElementTheme> onThemeChanged)
+    public SettingsWindow(Func<IntPtr, PlayerViewModel> createViewModel, Action<ElementTheme> onThemeChanged)
     {
         InitializeComponent();
 
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        var viewModel = createViewModel(handle);
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         SetTitleBar(SettingsTitleBar);

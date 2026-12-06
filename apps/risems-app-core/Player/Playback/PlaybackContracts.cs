@@ -168,6 +168,14 @@ public interface IPlaybackService : IDisposable
 public interface IFilePicker
 {
     Task<IReadOnlyList<string>> PickAsync();
+    Task<IReadOnlyList<string>> PickFilesAsync(IReadOnlyList<string> extensions);
+    Task<IReadOnlyList<string>> PickMultipleFilesAsync(IReadOnlyList<string> extensions);
+    Task<string?> PickSaveFileAsync(string suggestedName, IReadOnlyDictionary<string, IReadOnlyList<string>> choices);
+}
+
+public interface IClipboardImage
+{
+    Task SetImageFromFileAsync(string path);
 }
 
 public interface IFolderPicker

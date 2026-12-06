@@ -50,6 +50,9 @@
     <None Update="Player\Controls\ChapterProgressBar.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>
+    <None Update="Player\Controls\NowPlayingBar.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </None>
     <None Update="Player\Pages\WelcomePage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>

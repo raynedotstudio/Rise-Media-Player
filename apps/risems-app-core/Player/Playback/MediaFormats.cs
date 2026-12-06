@@ -20,6 +20,19 @@ public static class MediaFormats
         ".wav", ".webm", ".wma", ".wmv", ".wv", ".xm", ".it"
     });
 
+    public static IReadOnlyList<string> SubtitleExtensions { get; } = Array.AsReadOnly(new[]
+    {
+        ".srt", ".ass", ".ssa", ".vtt", ".sub", ".sup", ".idx", ".smi", ".sami",
+        ".mpl", ".jss", ".psb", ".dvbsub", ".usf", ".pjs", ".aqt", ".gsub", ".stl"
+    });
+
+    public static IReadOnlyList<string> AudioExtensions { get; } = Array.AsReadOnly(new[]
+    {
+        ".aac", ".ac3", ".aif", ".aiff", ".alac", ".amr", ".ape", ".au", ".dts", ".eac3",
+        ".flac", ".m4a", ".mka", ".mp1", ".mp2", ".mp3", ".mpa", ".mpc", ".oga", ".ogg",
+        ".opus", ".ra", ".ram", ".spx", ".tak", ".thd", ".tta", ".wav", ".wma", ".wv", ".w64"
+    });
+
     private static readonly HashSet<string> Supported = new(Extensions, StringComparer.OrdinalIgnoreCase);
 
     public static bool IsSupported(string path) => Supported.Contains(Path.GetExtension(path));

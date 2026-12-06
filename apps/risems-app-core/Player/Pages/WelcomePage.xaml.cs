@@ -36,7 +36,7 @@ public sealed partial class WelcomePage : UserControl
             .Select(m => new ExtensionItem(m))
             .ToList();
         ExtensionList.ItemsSource = items;
-        NoExtensionsText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoExtensionsText.Visibility = (items.Count == 0).ToVisibility();
     }
 
     private void OnGetStartedClick(object sender, RoutedEventArgs e)

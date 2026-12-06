@@ -110,11 +110,8 @@
   <data name="Settings_CrossfadeLength.Header" xml:space="preserve">
     <value>Crossfade length</value>
   </data>
-  <data name="Settings_Subtitles.Header" xml:space="preserve">
+  <data name="Settings_Subtitles.Text" xml:space="preserve">
     <value>Subtitles</value>
-  </data>
-  <data name="Settings_Subtitles.Description" xml:space="preserve">
-    <value>How subtitles look when playing video</value>
   </data>
   <data name="Settings_SubtitleSize.Header" xml:space="preserve">
     <value>Size</value>
@@ -153,7 +150,22 @@
     <value>Shadow blur</value>
   </data>
   <data name="Settings_SubtitleFont.Header" xml:space="preserve">
-    <value>Subtitle font</value>
+    <value>Font and size</value>
+  </data>
+  <data name="Settings_SubtitleText.Header" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Settings_SubtitleBackgroundGroup.Header" xml:space="preserve">
+    <value>Background and box</value>
+  </data>
+  <data name="Settings_SubtitlePosition.Header" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="Settings_EmbedExternalSubtitles.Header" xml:space="preserve">
+    <value>Embed external subtitles into videos</value>
+  </data>
+  <data name="Settings_EmbedExternalSubtitles.Description" xml:space="preserve">
+    <value>Automatically add external subtitle files to the video when they are loaded</value>
   </data>
   <data name="Settings_SubtitleFont_Default.Text" xml:space="preserve">
     <value>Default font</value>
@@ -1208,7 +1220,7 @@
     <value>Settings</value>
   </data>
   <data name="Menu_Load_Subtitle.Text" xml:space="preserve">
-    <value>Load external...</value>
+    <value>Load external subtitles...</value>
   </data>
   <data name="Menu_Load_Audio.Text" xml:space="preserve">
     <value>Load external audio...</value>

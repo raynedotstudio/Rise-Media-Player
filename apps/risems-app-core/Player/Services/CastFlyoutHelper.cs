@@ -72,7 +72,7 @@ internal static class CastFlyoutHelper
         var disconnectButton = new Button
         {
             Content = "Disconnect",
-            Visibility = activeConnection != null ? Visibility.Visible : Visibility.Collapsed,
+            Visibility = (activeConnection != null).ToVisibility(),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
@@ -123,7 +123,7 @@ internal static class CastFlyoutHelper
                     statusRing.IsActive = false;
                     statusRing.Visibility = Visibility.Collapsed;
                     statusText.Text = devices.Count > 0 ? Strings.Get("Cast_To_Device.Text") : Strings.Get("Cast_Title.Text");
-                    emptyText.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    emptyText.Visibility = (devices.Count == 0).ToVisibility();
                 });
             };
 
@@ -211,7 +211,7 @@ internal static class CastFlyoutHelper
             catch { }
         };
 
-        PlayerMenus.ShowAtBottomRight(flyout, anchor);
+        FlyoutPlacement.ShowAtBottomRight(flyout, anchor);
     }
 
     private static async System.Threading.Tasks.Task DisconnectAsync()

@@ -267,6 +267,12 @@
             <Border x:Name="PlayPauseOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
                 <FontIcon x:Name="PlayPauseOverlayGlyph" FontFamily="{StaticResource MediaPlayerIcons}" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
+            <Border x:Name="SeekBackOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,0" Visibility="Collapsed" IsHitTestVisible="False">
+                <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3C;" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="SeekForwardOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,48,0" Visibility="Collapsed" IsHitTestVisible="False">
+                <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3D;" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
             <Border x:Name="SubtitleOverlay" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,22" Visibility="{x:Bind ViewModel.SubtitleVisibility, Mode=OneWay}" IsHitTestVisible="False" MaxWidth="1200" RenderTransformOrigin="0.5,0.5">
                 <Grid>
                     <TextBlock x:Name="SubtitleShadowText" Text="{x:Bind ViewModel.SubtitleText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">

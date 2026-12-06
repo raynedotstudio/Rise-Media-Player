@@ -112,7 +112,6 @@ public interface IMediaPropertyStorage
 {
     Task<byte[]?> PickArtworkAsync();
     Task ExportArtworkAsync(byte[] artwork, string suggestedName);
-    Task<string?> PickLrcLyricsAsync();
     Task<string?> PickSaveDestinationAsync(string suggestedName, string extension, string fileTypeLabel);
     string GetDefaultAppName(string extensionOrPath);
     void OpenFileLocation(string path);

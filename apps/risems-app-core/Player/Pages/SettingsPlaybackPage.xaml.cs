@@ -44,6 +44,7 @@ public sealed partial class SettingsPlaybackPage : UserControl
             CrossfadeToggle.IsOn = PlayerSettings.LoadCrossfadeEnabled();
             InitializeCrossfadeLengthCombo(PlayerSettings.LoadCrossfadeSeconds());
             SelectByTag(SoundProfileCombo, ViewModel.SoundProfile.ToString());
+            EmbedExternalSubtitlesToggle.IsOn = PlayerSettings.LoadEmbedExternalSubtitles();
             SyncSubtitleControls(PlayerSettings.LoadSubtitleStyle());
         }
         finally
@@ -53,7 +54,7 @@ public sealed partial class SettingsPlaybackPage : UserControl
     }
 
     internal void ApplyComponentStates(bool equaliserInstalled) =>
-        EqualiserSection.Visibility = equaliserInstalled ? Visibility.Visible : Visibility.Collapsed;
+        EqualiserSection.Visibility = equaliserInstalled.ToVisibility();
 
     internal void SetPitchPreservedDisplay(bool on) => PreservePitchToggle.IsOn = on;
 
@@ -188,6 +189,12 @@ public sealed partial class SettingsPlaybackPage : UserControl
 
     private void OnSubtitleStyleComboChanged(object sender, SelectionChangedEventArgs e) => SaveSubtitleFromControls();
 
+    private void OnEmbedExternalSubtitlesToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveEmbedExternalSubtitles(EmbedExternalSubtitlesToggle.IsOn);
+    }
+
     private void SaveSubtitleFromControls()
     {
         if (initializing || ViewModel is null) return;
@@ -209,7 +216,7 @@ public sealed partial class SettingsPlaybackPage : UserControl
             Padding: (int)SubtitlePaddingSlider.Value,
             CornerRadius: (int)SubtitleCornerRadiusSlider.Value,
             BlurRadius: (int)SubtitleBlurSlider.Value,
-            FontFamily: (string)(SubtitleFontCombo.SelectedItem as ComboBoxItem)?.Tag ?? "");
+            FontFamily: (SubtitleFontCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty);
         PlayerSettings.SaveSubtitleStyle(style);
         ViewModel.ApplySubtitleStyle();
         RefreshSubtitlePreview(style);
@@ -219,54 +226,11 @@ public sealed partial class SettingsPlaybackPage : UserControl
     private void RefreshSubtitlePreview(PlayerSettings.SubtitleStyle style)
     {
         if (SubtitlePreviewText is null) return;
-        const double SubtitleSizeScale = 0.4;
-        SubtitlePreviewText.FontSize = style.FontSize * SubtitleSizeScale;
-        SubtitlePreviewText.Foreground = new SolidColorBrush(ParseColour(style.TextColour));
-        SubtitlePreviewText.FontFamily = string.IsNullOrWhiteSpace(style.FontFamily) ? new FontFamily("Segoe UI") : new FontFamily(style.FontFamily);
-        SubtitlePreviewShadow.FontSize = SubtitlePreviewText.FontSize;
-        SubtitlePreviewShadow.FontFamily = SubtitlePreviewText.FontFamily;
-        SubtitlePreviewShadow.Foreground = new SolidColorBrush(style.Outline ? ParseColour(style.OutlineColour) : ParseColour("#000000"));
-        SubtitlePreviewShadow.Opacity = style.Outline ? 1 : 0;
-        SubtitlePreviewShadowOffset.X = style.Outline ? 0 : style.ShadowDepth;
-        SubtitlePreviewShadowOffset.Y = style.Outline ? 0 : style.ShadowDepth;
+        SubtitleStyling.ApplyText(SubtitlePreviewText, SubtitlePreviewShadow, SubtitlePreviewShadowOffset, style);
+        SubtitleStyling.ApplyDropShadow(SubtitlePreviewText, style);
         SubtitlePreviewBox.Padding = new Thickness(style.Padding);
         SubtitlePreviewBox.CornerRadius = new CornerRadius(style.CornerRadius);
-        SubtitlePreviewBox.Background = style.Background
-            ? new SolidColorBrush(ColourWithOpacity(style.BackgroundColour, style.BackgroundOpacity))
-            : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        ApplyPreviewDropShadow(style);
-    }
-
-    private void ApplyPreviewDropShadow(PlayerSettings.SubtitleStyle style)
-    {
-        var compositor = ElementCompositionPreview.GetElementVisual(SubtitlePreviewText).Compositor;
-        if (style.Outline || style.ShadowDepth <= 0)
-        {
-            ElementCompositionPreview.SetElementChildVisual(SubtitlePreviewText, null);
-            return;
-        }
-
-        var shadow = compositor.CreateDropShadow();
-        shadow.Color = ParseColour("#000000");
-        shadow.Opacity = 0.8f;
-        shadow.BlurRadius = (float)Math.Max(0, style.BlurRadius);
-        shadow.Offset = new Vector3((float)style.ShadowDepth, (float)style.ShadowDepth, 0);
-        var shadowVisual = compositor.CreateSpriteVisual();
-        shadowVisual.Brush = compositor.CreateColorBrush(Microsoft.UI.Colors.Transparent);
-        shadowVisual.Shadow = shadow;
-        ElementCompositionPreview.SetElementChildVisual(SubtitlePreviewText, shadowVisual);
-    }
-
-    private static Windows.UI.Color ParseColour(string hex)
-    {
-        var value = Convert.ToUInt32(hex.TrimStart('#'), 16);
-        return Windows.UI.Color.FromArgb(0xFF, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
-    }
-
-    private static Windows.UI.Color ColourWithOpacity(string hex, int opacityPercent)
-    {
-        var colour = ParseColour(hex);
-        return Windows.UI.Color.FromArgb((byte)Math.Round(opacityPercent / 100.0 * 255), colour.R, colour.G, colour.B);
+        SubtitlePreviewBox.Background = SubtitleStyling.BoxBackground(style);
     }
 
     private void OnPreservePitchToggled(object sender, RoutedEventArgs e)

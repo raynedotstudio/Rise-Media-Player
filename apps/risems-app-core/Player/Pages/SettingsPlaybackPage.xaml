@@ -35,24 +35,31 @@
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
 
-        <controls:SettingsExpander x:Uid="Settings_Subtitles">
+        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_Subtitles" />
+
+        <Border x:Name="SubtitlePreviewHost" Background="#FF1B1B1B" CornerRadius="6" Padding="12" HorizontalAlignment="Stretch" MinHeight="110" Margin="0,0,0,8">
+            <Border x:Name="SubtitlePreviewBox" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="8" CornerRadius="6">
+                <Grid>
+                    <TextBlock x:Name="SubtitlePreviewShadow" Text="Every time God closes a door, he opens up the opportunity for a much bigger wedding venue." TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <TranslateTransform x:Name="SubtitlePreviewShadowOffset" />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="SubtitlePreviewText" Text="Every time God closes a door, he opens up the opportunity for a much bigger wedding venue." TextAlignment="Center" TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+        </Border>
+
+        <controls:SettingsExpander x:Uid="Settings_SubtitleText">
             <controls:SettingsExpander.HeaderIcon>
-                <FontIcon Glyph="&#xED1E;" />
+                <FontIcon Glyph="&#xE8D2;" />
             </controls:SettingsExpander.HeaderIcon>
             <controls:SettingsExpander.Items>
-                <controls:SettingsCard>
-                    <Border x:Name="SubtitlePreviewHost" Background="#FF1B1B1B" CornerRadius="6" Padding="12" HorizontalAlignment="Stretch" MinHeight="90">
-                        <Border x:Name="SubtitlePreviewBox" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="8" CornerRadius="6">
-                            <Grid>
-                                <TextBlock x:Name="SubtitlePreviewShadow" Text="Sample subtitle text" TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">
-                                    <TextBlock.RenderTransform>
-                                        <TranslateTransform x:Name="SubtitlePreviewShadowOffset" />
-                                    </TextBlock.RenderTransform>
-                                </TextBlock>
-                                <TextBlock x:Name="SubtitlePreviewText" Text="Sample subtitle text" TextAlignment="Center" TextWrapping="Wrap" />
-                            </Grid>
-                        </Border>
-                    </Border>
+                <controls:SettingsCard x:Uid="Settings_SubtitleFont">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <ComboBox x:Name="SubtitleFontCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="200" />
+                        <Slider x:Name="SubtitleSizeSlider" Minimum="20" Maximum="100" Width="160" ValueChanged="OnSubtitleStyleChanged" />
+                    </StackPanel>
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleTextColour">
                     <ComboBox x:Name="SubtitleTextColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
@@ -66,6 +73,14 @@
                 <controls:SettingsCard x:Uid="Settings_SubtitleShadow">
                     <Slider x:Name="SubtitleShadowSlider" Minimum="0" Maximum="6" StepFrequency="1" Width="200" ValueChanged="OnSubtitleStyleChanged" />
                 </controls:SettingsCard>
+            </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
+
+        <controls:SettingsExpander x:Uid="Settings_SubtitleBackgroundGroup">
+            <controls:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE81E;" />
+            </controls:SettingsExpander.HeaderIcon>
+            <controls:SettingsExpander.Items>
                 <controls:SettingsCard x:Uid="Settings_SubtitleBackground">
                     <ToggleSwitch x:Name="SubtitleBackgroundToggle" Toggled="OnSubtitleStyleToggled" />
                 </controls:SettingsCard>
@@ -74,9 +89,6 @@
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundOpacity">
                     <Slider x:Name="SubtitleBackgroundOpacitySlider" Minimum="0" Maximum="100" Width="200" ValueChanged="OnSubtitleStyleChanged" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleBottomMargin">
-                    <Slider x:Name="SubtitleBottomMarginSlider" Minimum="0" Maximum="50" Width="200" ValueChanged="OnSubtitleStyleChanged" />
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitlePadding">
                     <Slider x:Name="SubtitlePaddingSlider" Minimum="0" Maximum="40" Width="200" ValueChanged="OnSubtitleStyleChanged" />
@@ -87,14 +99,26 @@
                 <controls:SettingsCard x:Uid="Settings_SubtitleBlur">
                     <Slider x:Name="SubtitleBlurSlider" Minimum="0" Maximum="30" Width="200" ValueChanged="OnSubtitleStyleChanged" />
                 </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleFont">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <ComboBox x:Name="SubtitleFontCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="200" />
-                        <Slider x:Name="SubtitleSizeSlider" Minimum="20" Maximum="100" Width="160" ValueChanged="OnSubtitleStyleChanged" />
-                    </StackPanel>
+            </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
+
+        <controls:SettingsExpander x:Uid="Settings_SubtitlePosition">
+            <controls:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE8A0;" />
+            </controls:SettingsExpander.HeaderIcon>
+            <controls:SettingsExpander.Items>
+                <controls:SettingsCard x:Uid="Settings_SubtitleBottomMargin">
+                    <Slider x:Name="SubtitleBottomMarginSlider" Minimum="0" Maximum="50" Width="200" ValueChanged="OnSubtitleStyleChanged" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
+
+        <controls:SettingsCard x:Uid="Settings_EmbedExternalSubtitles">
+            <controls:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE8B7;" />
+            </controls:SettingsCard.HeaderIcon>
+            <ToggleSwitch x:Name="EmbedExternalSubtitlesToggle" Toggled="OnEmbedExternalSubtitlesToggled" />
+        </controls:SettingsCard>
 
         <!-- Equaliser -->
         <StackPanel x:Name="EqualiserSection" Spacing="4">

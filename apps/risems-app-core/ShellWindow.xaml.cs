@@ -59,7 +59,7 @@ public sealed partial class ShellWindow : Window
     {
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var playback = new MpvPlaybackService();
-        ViewModel = new PlayerViewModel(playback, new WindowsFilePicker(handle), new WindowsFolderPicker(handle), new UiDispatcher(DispatcherQueue));
+        ViewModel = new PlayerViewModel(playback, new WindowsFilePicker(handle), new WindowsFolderPicker(handle), new UiDispatcher(DispatcherQueue), new WindowsClipboardImage());
         InitializeComponent();
         playerPage = new PlayerPage(ViewModel, handle);
         homePage = new HomePage(ViewModel);
@@ -85,6 +85,7 @@ public sealed partial class ShellWindow : Window
             ViewModel.TransportStateChanged += (_, _) => UpdateMediaControls();
         }
         WindowLayout.RequestedTheme = PlayerSettings.LoadTheme();
+        WindowLayout.ActualThemeChanged += OnWindowActualThemeChanged;
         AppWindow.Changed += OnAppWindowChanged;
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -176,7 +177,7 @@ public sealed partial class ShellWindow : Window
             ? Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush
             : Application.Current.Resources["TextFillColorPrimaryBrush"] as Brush;
         NotificationBody.Text = hasError ? ViewModel.Error : ViewModel.StatusMessage;
-        NotificationRestartButton.Visibility = !hasError && ViewModel.RestartPending ? Visibility.Visible : Visibility.Collapsed;
+        NotificationRestartButton.Visibility = (!hasError && ViewModel.RestartPending).ToVisibility();
 
         var wasCollapsed = NotificationBanner.Visibility != Visibility.Visible;
         NotificationBanner.Visibility = Visibility.Visible;
@@ -354,8 +355,8 @@ public sealed partial class ShellWindow : Window
         {
             SwapPage(targetPage);
         }
-        NavButtons.Visibility = ViewModel.HasMedia || inShellSettingsOpen ? Visibility.Visible : Visibility.Collapsed;
-        OpenMenuButton.Visibility = ViewModel.HasMedia ? Visibility.Visible : Visibility.Collapsed;
+        NavButtons.Visibility = (ViewModel.HasMedia || inShellSettingsOpen).ToVisibility();
+        OpenMenuButton.Visibility = ViewModel.HasMedia.ToVisibility();
         var underTitleBar = ReferenceEquals(targetPage, playerPage);
         Grid.SetRow(PageHost, underTitleBar ? 0 : 1);
         Grid.SetRowSpan(PageHost, underTitleBar ? 2 : 1);
@@ -522,7 +523,7 @@ public sealed partial class ShellWindow : Window
             PlayerTitleBar.ClearValue(Control.ForegroundProperty);
         }
         caption.ButtonForegroundColor = hidden ? transparent : foreground;
-        caption.ButtonInactiveForegroundColor = hidden ? transparent : foreground;
+        caption.ButtonInactiveForegroundColor = hidden ? transparent : (foreground ?? InactiveCaptionForeground());
         caption.ButtonBackgroundColor = transparent;
         caption.ButtonInactiveBackgroundColor = transparent;
         caption.ButtonHoverForegroundColor = hidden ? transparent : null;
@@ -530,6 +531,17 @@ public sealed partial class ShellWindow : Window
         caption.ButtonPressedForegroundColor = hidden ? transparent : null;
         caption.ButtonPressedBackgroundColor = hidden ? transparent : null;
     }
+
+    private Windows.UI.Color InactiveCaptionForeground()
+    {
+        return ActualThemeIsLight()
+            ? Windows.UI.Color.FromArgb(255, 96, 96, 96)
+            : Windows.UI.Color.FromArgb(255, 170, 170, 170);
+    }
+
+    private bool ActualThemeIsLight() => WindowLayout.ActualTheme == ElementTheme.Light;
+
+    private void OnWindowActualThemeChanged(FrameworkElement sender, object args) => UpdateTitleBarVisibility();
 
     private void OnFullScreenRequested(object? sender, System.EventArgs args) => SetFullScreen(!ViewModel.IsFullScreen);
 

@@ -163,7 +163,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
         if (initializing || VisualiserColourSourceCombo.SelectedItem is not ComboBoxItem item) return;
         var source = item.Tag?.ToString() ?? "AlbumArt";
         PlayerSettings.SaveVisualiserColourSource(source);
-        CustomColoursCard.Visibility = source == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+        CustomColoursCard.Visibility = (source == "Custom").ToVisibility();
         ViewModel.RefreshVisualiserPalette();
     }
 
@@ -181,7 +181,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         CustomColourSwatches.Children.Clear();
         var colours = PlayerSettings.LoadCustomVisualiserColours();
-        CustomColoursCard.Visibility = PlayerSettings.LoadVisualiserColourSource() == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+        CustomColoursCard.Visibility = (PlayerSettings.LoadVisualiserColourSource() == "Custom").ToVisibility();
         AddCustomColourButton.IsEnabled = colours.Count < 8;
         for (var i = 0; i < colours.Count; i++)
         {

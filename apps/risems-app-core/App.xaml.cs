@@ -231,7 +231,7 @@ public sealed partial class App : Application
         try { shellWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 420)); } catch { }
         try
         {
-            var sw = new SettingsWindow(shellWindow.ViewModel, _ => { });
+            var sw = new SettingsWindow(_ => shellWindow.ViewModel, _ => { });
             sw.Activate();
             await sw.RunSettingsSelfTestAsync(Log);
             sw.Close();
@@ -265,16 +265,15 @@ public sealed partial class App : Application
         }
 
         var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-        var owner = IntPtr.Zero;
-        var vm = new PlayerViewModel(
+        PlayerViewModel? vm = null;
+        var settingsWin = new SettingsWindow(handle => vm = new PlayerViewModel(
             new MpvPlaybackService(),
-            new WindowsFilePicker(owner),
-            new WindowsFolderPicker(owner),
-            new UiDispatcher(dispatcher));
-
-        var settingsWin = new SettingsWindow(vm, _ => { });
+            new WindowsFilePicker(handle),
+            new WindowsFolderPicker(handle),
+            new UiDispatcher(dispatcher),
+            new WindowsClipboardImage()), _ => { });
         instance.Activated += (_, _) => dispatcher.TryEnqueue(() => settingsWin.Activate());
-        settingsWin.Closed += (_, _) => vm.Dispose();
+        settingsWin.Closed += (_, _) => vm?.Dispose();
         standaloneAmmWindow = settingsWin;
         settingsWin.Activate();
         return true;

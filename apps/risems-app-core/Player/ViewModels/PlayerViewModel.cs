@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Rise.Lyrics;
+using Windows.System;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
 using System;
@@ -19,8 +20,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 {
     private const int SeekBackSeconds = 10;
     private const int SeekForwardSeconds = 30;
+    private const double ArrowSeekMilliseconds = 5000;
     private readonly IPlaybackService playback;
     private readonly IFilePicker picker;
+    private readonly IClipboardImage clipboardImage;
     private readonly IFolderPicker folderPicker;
     private readonly IUiDispatcher dispatcher;
     private readonly List<string> files = new();
@@ -62,11 +65,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public void NotifyBackdropChanged() => BackdropChanged?.Invoke(this, EventArgs.Empty);
     public event EventHandler? FullScreenRequested;
     public event EventHandler? AdvancedConsoleRequested;
-    public event EventHandler? AddCustomVisualiserRequested;
-    public event EventHandler? AddMpvPluginRequested;
-    public event EventHandler? CopySnapshotRequested;
-    public event EventHandler? SaveSnapshotRequested;
-    public event EventHandler? LoadLrcRequested;
     public event EventHandler? LyricsChanged;
     public event EventHandler<LyricLine?>? ActiveLyricLineChanged;
     public event EventHandler? VisualisationChanging;
@@ -102,12 +100,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         });
     }
 
-    public PlayerViewModel(IPlaybackService playback, IFilePicker picker, IFolderPicker folderPicker, IUiDispatcher dispatcher)
+    public PlayerViewModel(IPlaybackService playback, IFilePicker picker, IFolderPicker folderPicker, IUiDispatcher dispatcher, IClipboardImage clipboardImage)
     {
         this.playback = playback;
         this.picker = picker;
         this.folderPicker = folderPicker;
         this.dispatcher = dispatcher;
+        this.clipboardImage = clipboardImage;
         playback.Failed += OnPlaybackFailed;
         if (playback is IPlaybackCompletionSource completion) completion.Completed += OnPlaybackCompleted;
         if (playback is MpvPlaybackService mpvOverlap) mpvOverlap.TrackAdvanced += OnOverlapTrackAdvanced;
@@ -280,7 +279,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     // Set only while playback is inside a chapter whose title marks it as an intro.
     public ChapterItem? IntroChapter { get; private set; }
-    public Visibility SkipIntroVisibility => IntroChapter != null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SkipIntroVisibility => (IntroChapter != null).ToVisibility();
 
     private static bool IsIntroTitle(string title) =>
         title.Contains("intro", StringComparison.OrdinalIgnoreCase) || title.Contains("opening", StringComparison.OrdinalIgnoreCase);
@@ -843,7 +842,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    public Visibility SubtitleVisibility => SubtitleText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SubtitleVisibility => (SubtitleText.Length > 0).ToVisibility();
 
     public string VideoVisibility => HasMedia && (Properties?.IsVideo == true || UsesVisualisation) ? "Visible" : "Collapsed";
     public string ArtworkVisibility => HasMedia && Properties?.IsVideo != true && (!UsesVisualisation || !VisualiserMode) ? "Visible" : "Collapsed";
@@ -875,7 +874,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (!CanOpenFileLocation) return;
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{files[index]}\"") { UseShellExecute = true });
+            ShellLauncher.RevealInExplorer(files[index]);
         }
         catch (Exception ex) { Report(ex); }
     }
@@ -969,13 +968,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public CustomVisualiserPreset? CachedCustomVisualiser => CustomVisualiserStore.GetCachedPreset();
 
     [RelayCommand]
-    private void AddCustomVisualiser() => AddCustomVisualiserRequested?.Invoke(this, EventArgs.Empty);
-
-    public async Task ImportCustomVisualisersAsync(IntPtr owner)
+    private async Task AddCustomVisualiser()
     {
         try
         {
-            var imported = await CustomVisualiserStore.PickAndCacheAsync(owner);
+            var imported = await CustomVisualiserStore.PickAndCacheAsync(picker);
             OnPropertyChanged(nameof(CachedCustomVisualiser));
             ApplyCustomPreset();
             if (imported != null && CanVisualise)
@@ -1416,7 +1413,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void LoadLrc() => LoadLrcRequested?.Invoke(this, EventArgs.Empty);
+    private async Task LoadLrcAsync()
+    {
+        try
+        {
+            var selected = await picker.PickFilesAsync(LyricExtensions);
+            if (selected.Count == 0) return;
+            var content = await File.ReadAllTextAsync(selected[0]);
+            SetLyrics(LyricFileLoader.ParseSynced(content));
+        }
+        catch (Exception ex) { Report(ex); }
+    }
 
     public void SetLyrics(IReadOnlyList<LyricLine> lines)
     {
@@ -1641,7 +1648,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (MediaSource.IsStream(path) || MediaSource.IsDisc(path) || !File.Exists(path)) return;
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            ShellLauncher.RevealInExplorer(path);
         }
         catch (Exception ex) { Report(ex); }
     }
@@ -1671,15 +1678,40 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void CopySnapshot()
+    private async Task CopySnapshot()
     {
-        if (CanSetVideoFit && CanUseAdvanced) CopySnapshotRequested?.Invoke(this, EventArgs.Empty);
+        if (!CanSetVideoFit || !CanUseAdvanced) return;
+        try
+        {
+            var temp = Path.Combine(Path.GetTempPath(), $"rise_snap_{Guid.NewGuid():N}.png");
+            if (!CaptureSnapshotToFile(temp, "png")) return;
+            await clipboardImage.SetImageFromFileAsync(temp);
+            StatusMessage = Strings.Get("Ui_Snapshot_Copied.Text");
+        }
+        catch (Exception ex) { Report(ex); }
     }
 
     [RelayCommand]
-    private void SaveSnapshotAs()
+    private async Task SaveSnapshotAs()
     {
-        if (CanSetVideoFit && CanUseAdvanced) SaveSnapshotRequested?.Invoke(this, EventArgs.Empty);
+        if (!CanSetVideoFit || !CanUseAdvanced) return;
+        try
+        {
+            var choices = new Dictionary<string, IReadOnlyList<string>>
+            {
+                ["PNG Image (Lossless)"] = new[] { ".png" },
+                ["JPEG Image"] = new[] { ".jpg" },
+                ["WebP Image"] = new[] { ".webp" }
+            };
+            var suggested = $"{Properties?.Title ?? "Snapshot"} {DateTime.Now:yyyyMMdd_HHmmss}";
+            var path = await picker.PickSaveFileAsync(suggested, choices);
+            if (path == null) return;
+            var fmt = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+            if (fmt is not ("png" or "jpg" or "webp")) fmt = "png";
+            if (CaptureSnapshotToFile(path, fmt))
+                StatusMessage = Strings.Format("Ui_Snapshot_Saved.Text", path);
+        }
+        catch (Exception ex) { Report(ex); }
     }
 
     public bool CaptureSnapshotToFile(string path, string format = "png")
@@ -1698,16 +1730,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void AddMpvPlugin() => AddMpvPluginRequested?.Invoke(this, EventArgs.Empty);
-
-    [RelayCommand]
     private void OpenMpvPluginsFolder() => MpvPluginStore.OpenFolder();
 
-    public async Task ImportMpvPluginsAsync(IntPtr owner)
+    [RelayCommand]
+    private async Task AddMpvPlugin()
     {
         try
         {
-            var imported = await MpvPluginStore.PickAndImportAsync(owner);
+            var imported = await MpvPluginStore.PickAndImportAsync(picker);
             if (imported.Count == 0) return;
             if (CanUseAdvanced)
             {
@@ -1810,38 +1840,28 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task LoadExternalSubtitleAsync()
-    {
-        if (!CanUseAdvanced || IsBusy) return;
-        try
-        {
-            var selected = await picker.PickAsync();
-            if (selected.Count == 0) return;
-            var escaped = selected[0].Replace("\\", "\\\\").Replace("\"", "\\\"");
-            UseAdvanced(service =>
-            {
-                service.ExecuteCommand($"sub-add \"{escaped}\" select");
-                Refresh();
-                StatusMessage = Strings.Format("Vm_Loaded_Subtitle.Text", Path.GetFileName(selected[0]));
-            });
-        }
-        catch (Exception ex) { Report(ex); }
-    }
+    private Task LoadExternalSubtitleAsync() =>
+        LoadExternalTrackAsync(MediaFormats.SubtitleExtensions, "sub-add", "Vm_Loaded_Subtitle.Text");
+
+    private static readonly string[] LyricExtensions = [".lrc", ".elrc"];
 
     [RelayCommand]
-    private async Task LoadExternalAudioAsync()
+    private Task LoadExternalAudioAsync() =>
+        LoadExternalTrackAsync(MediaFormats.AudioExtensions, "audio-add", "Vm_Loaded_Audio.Text");
+
+    private async Task LoadExternalTrackAsync(IReadOnlyList<string> extensions, string mpvCommand, string loadedStatusKey)
     {
         if (!CanUseAdvanced || IsBusy) return;
         try
         {
-            var selected = await picker.PickAsync();
+            var selected = await picker.PickFilesAsync(extensions);
             if (selected.Count == 0) return;
             var escaped = selected[0].Replace("\\", "\\\\").Replace("\"", "\\\"");
             UseAdvanced(service =>
             {
-                service.ExecuteCommand($"audio-add \"{escaped}\" select");
+                service.ExecuteCommand($"{mpvCommand} \"{escaped}\" select");
                 Refresh();
-                StatusMessage = Strings.Format("Vm_Loaded_Audio.Text", Path.GetFileName(selected[0]));
+                StatusMessage = Strings.Format(loadedStatusKey, Path.GetFileName(selected[0]));
             });
         }
         catch (Exception ex) { Report(ex); }
@@ -1988,6 +2008,86 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         showRemainingTime = !showRemainingTime;
         Refresh();
+    }
+
+    public void SeekByArrow(bool forward) => SeekRelative(forward ? ArrowSeekMilliseconds : -ArrowSeekMilliseconds);
+
+    /// <summary>
+    /// Routes a keyboard shortcut that does not depend on page focus or overlays.
+    /// Returns true when the shortcut was handled.
+    /// </summary>
+    public bool TryHandleShortcut(VirtualKey key, bool ctrl, bool shift)
+    {
+        if (!ctrl && !shift)
+        {
+            switch (key)
+            {
+                case VirtualKey.F or VirtualKey.F11 when CanFullScreen:
+                    ToggleFullScreenCommand.Execute(null);
+                    return true;
+                case VirtualKey.P when HasMedia:
+                    TogglePauseCommand.Execute(null);
+                    return true;
+                case VirtualKey.S when Properties?.IsVideo == true:
+                    SaveSnapshotAsCommand.Execute(null);
+                    return true;
+            }
+        }
+        if (!ctrl && shift)
+        {
+            switch (key)
+            {
+                case VirtualKey.P when HasMedia:
+                    PreviousCommand.Execute(null);
+                    return true;
+                case VirtualKey.N when HasMedia:
+                    NextCommand.Execute(null);
+                    return true;
+                case VirtualKey.S when Properties?.IsVideo == true:
+                    SaveSnapshotAsCommand.Execute(null);
+                    return true;
+            }
+        }
+        if (!ctrl) return false;
+        if (shift)
+        {
+            switch (key)
+            {
+                case VirtualKey.E when IsEqualiserInstalled && HasMedia:
+                    OpenEqualiserCommand.Execute(null);
+                    return true;
+                case VirtualKey.R when Properties?.IsVideo == true:
+                    RunAdvancedActionCommand.Execute(AdvancedPlaybackActions.All.First(a => a.Label == "Action_Rotate_Clockwise"));
+                    return true;
+                case VirtualKey.Z when CanSetVideoFit:
+                    ToggleVideoFitCommand.Execute(null);
+                    return true;
+            }
+            return false;
+        }
+        switch (key)
+        {
+            case VirtualKey.O when CanOpenSource:
+                OpenFilesCommand.Execute(null);
+                return true;
+            case VirtualKey.I when AmmExtensionLoaded && HasMedia:
+                TogglePropertiesCommand.Execute(null);
+                return true;
+            case VirtualKey.Q when HasMultipleFiles:
+                ToggleQueueCommand.Execute(null);
+                return true;
+            case VirtualKey.P when HasMedia:
+                TogglePauseCommand.Execute(null);
+                return true;
+            case VirtualKey.S when CanShuffle:
+                ToggleShuffleCommand.Execute(null);
+                return true;
+            case VirtualKey.R when CanRepeat:
+                ToggleRepeatCommand.Execute(null);
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void SeekRelative(double deltaMilliseconds)
@@ -2310,6 +2410,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         Debug.WriteLine(ex);
         Error = ex.Message;
     }
+
 
     public void Dispose()
     {
