@@ -23,7 +23,10 @@ public sealed partial class App : Application
     public App()
     {
         // Must be set before any XAML or resources are loaded, otherwise the new language only applies after a second launch.
-        Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = PlayerSettings.LoadLanguage();
+        var appLanguage = PlayerSettings.LoadLanguage();
+        Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = appLanguage;
+        // Language names (e.g. subtitle tracks) use the app language rather than the system culture.
+        System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo(appLanguage);
         InitializeComponent();
         UnhandledException += (_, e) =>
         {

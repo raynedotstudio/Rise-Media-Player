@@ -23,12 +23,6 @@ public enum RepeatMode
     One
 }
 
-public enum PlayerLayoutMode
-{
-    Default,
-    WindowsMediaPlayer
-}
-
 public enum TransportCommand
 {
     Play,
@@ -108,9 +102,35 @@ public sealed record PlaybackTrack(PlaybackTrackType Type, int Id, string Title,
                 var codec = string.IsNullOrWhiteSpace(Codec) ? "" : $" [{Codec}]";
                 return string.IsNullOrWhiteSpace(Title) ? $"{res}{rate}{codec}" : $"{Title} ({res}{rate})";
             }
+            if (Type == PlaybackTrackType.Subtitle && !string.IsNullOrWhiteSpace(Language))
+            {
+                // Language name is shown in the app language; the track title adds a qualifier such as SDH or Traditional.
+                var name = LanguageDisplayName(Language);
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    var qualifier = string.IsNullOrWhiteSpace(Title) || Title.Equals(Language, StringComparison.OrdinalIgnoreCase)
+                        ? null
+                        : Title.Trim();
+                    return qualifier == null || qualifier.Equals(name, StringComparison.OrdinalIgnoreCase)
+                        ? name
+                        : $"{name} ({qualifier})";
+                }
+            }
             return string.IsNullOrWhiteSpace(Title)
                 ? $"{Type} {Id}" + (string.IsNullOrWhiteSpace(Language) ? "" : $" ({Language})")
                 : Title + (string.IsNullOrWhiteSpace(Language) ? "" : $" ({Language})");
+        }
+    }
+
+    private static string? LanguageDisplayName(string code)
+    {
+        try
+        {
+            return new System.Globalization.CultureInfo(code.Trim()).DisplayName;
+        }
+        catch (System.Globalization.CultureNotFoundException)
+        {
+            return null;
         }
     }
 }

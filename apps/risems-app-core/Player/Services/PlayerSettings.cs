@@ -10,14 +10,12 @@ internal static class PlayerSettings
 {
     private const string KeyVisualisation = "Player.Visualisation";
     private const string KeyVisualiserMode = "Player.VisualiserMode";
-    private const string KeyLayoutMode = "Player.LayoutMode";
     private const string KeyAppTheme = "App.Theme";
 
-    internal static (AudioVisualisation Visualisation, bool VisualiserMode, PlayerLayoutMode LayoutMode) Load()
+    internal static (AudioVisualisation Visualisation, bool VisualiserMode) Load()
     {
         var vis = AudioVisualisation.Ambience;
         var visMode = false;
-        var layout = PlayerLayoutMode.Default;
 
         try
         {
@@ -31,25 +29,19 @@ internal static class PlayerSettings
             {
                 visMode = b;
             }
-            if (values.TryGetValue(KeyLayoutMode, out var layoutObj) && layoutObj is string layoutStr &&
-                Enum.TryParse<PlayerLayoutMode>(layoutStr, out var parsedLayout) && Enum.IsDefined(parsedLayout))
-            {
-                layout = parsedLayout;
+                }
+                catch { }
+
+                return (vis, visMode);
             }
-        }
-        catch { }
 
-        return (vis, visMode, layout);
-    }
-
-    internal static void Save(AudioVisualisation visualisation, bool visualiserMode, PlayerLayoutMode layoutMode)
-    {
-        try
-        {
-            var values = ApplicationData.Current.LocalSettings.Values;
-            values[KeyVisualisation] = visualisation.ToString();
-            values[KeyVisualiserMode] = visualiserMode;
-            values[KeyLayoutMode] = layoutMode.ToString();
+            internal static void Save(AudioVisualisation visualisation, bool visualiserMode)
+            {
+                try
+                {
+                    var values = ApplicationData.Current.LocalSettings.Values;
+                    values[KeyVisualisation] = visualisation.ToString();
+                    values[KeyVisualiserMode] = visualiserMode;
         }
         catch { }
     }
@@ -110,9 +102,13 @@ internal static class PlayerSettings
         bool Background,
         string BackgroundColour,
         int BackgroundOpacity,
-        int BottomMargin)
+        int BottomMargin,
+        int Padding = 8,
+        int CornerRadius = 6,
+        int BlurRadius = 6,
+        string FontFamily = "")
     {
-        public static SubtitleStyle Default { get; } = new(55, "#FFFFFF", true, "#000000", 3, 0, false, "#000000", 75, 22);
+        public static SubtitleStyle Default { get; } = new(55, "#FFFFFF", false, "#000000", 3, 2, false, "#000000", 75, 22, 8, 6, 6, "");
 
         // mpv property writes for this style, as (name, value) pairs.
         public IEnumerable<(string Name, string Value)> ToMpvProperties()
@@ -127,6 +123,9 @@ internal static class PlayerSettings
             yield return ("sub-back-color", Background ? MpvColour(BackgroundColour, opacity) : MpvColour("#000000", 0));
             yield return ("sub-margin-y", BottomMargin.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
+
+        // The WinUI overlay renders the subtitles, so mpv's own drawing is switched off.
+        public static string MpvVisibility => "no";
 
         // mpv colours are #AARRGGBB.
         private static string MpvColour(string rgb, int alpha) => $"#{alpha:X2}{rgb.Substring(1)}";
@@ -148,7 +147,11 @@ internal static class PlayerSettings
                 Background: v.TryGetValue("Subtitle.Background", out var bg) && bg is bool bgb && bgb,
                 BackgroundColour: ReadColour(v, "Subtitle.BackgroundColour", d.BackgroundColour),
                 BackgroundOpacity: ReadInt(v, "Subtitle.BackgroundOpacity", d.BackgroundOpacity, 0, 100),
-                BottomMargin: ReadInt(v, "Subtitle.BottomMargin", d.BottomMargin, 0, 60));
+                BottomMargin: ReadInt(v, "Subtitle.BottomMargin", d.BottomMargin, 0, 60),
+                Padding: ReadInt(v, "Subtitle.Padding", d.Padding, 0, 40),
+                CornerRadius: ReadInt(v, "Subtitle.CornerRadius", d.CornerRadius, 0, 40),
+                BlurRadius: ReadInt(v, "Subtitle.BlurRadius", d.BlurRadius, 0, 30),
+                FontFamily: v.TryGetValue("Subtitle.FontFamily", out var ff) && ff is string ffs ? ffs : d.FontFamily);
         }
         catch { return d; }
     }
@@ -168,6 +171,10 @@ internal static class PlayerSettings
             v["Subtitle.BackgroundColour"] = style.BackgroundColour;
             v["Subtitle.BackgroundOpacity"] = style.BackgroundOpacity;
             v["Subtitle.BottomMargin"] = style.BottomMargin;
+            v["Subtitle.Padding"] = style.Padding;
+            v["Subtitle.CornerRadius"] = style.CornerRadius;
+            v["Subtitle.BlurRadius"] = style.BlurRadius;
+            v["Subtitle.FontFamily"] = style.FontFamily;
         }
         catch { }
     }
@@ -190,6 +197,23 @@ internal static class PlayerSettings
     internal static void SaveAdvancedMode(bool enabled)
     {
         try { ApplicationData.Current.LocalSettings.Values["Player.AdvancedMode"] = enabled; }
+        catch { }
+    }
+
+    internal static int LoadVolume()
+    {
+        try
+        {
+            return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.Volume", out var obj) && obj is int i
+                ? Math.Clamp(i, 0, 100)
+                : 100;
+        }
+        catch { return 100; }
+    }
+
+    internal static void SaveVolume(int volume)
+    {
+        try { ApplicationData.Current.LocalSettings.Values["Player.Volume"] = Math.Clamp(volume, 0, 100); }
         catch { }
     }
 

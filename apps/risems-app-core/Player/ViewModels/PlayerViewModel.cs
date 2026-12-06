@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
 using Rise.Lyrics;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
@@ -44,6 +45,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private bool disposed;
     private bool isPickingFolder;
     private long lastEqualiserRevision;
+    private bool chaptersLoaded;
+    [ObservableProperty] public partial double[] ChapterPositions { get; set; } = Array.Empty<double>();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChapters))]
+    public partial IReadOnlyList<ChapterItem> Chapters { get; set; } = Array.Empty<ChapterItem>();
+
+    public bool HasChapters => Chapters.Count > 0;
 
     public event EventHandler? StreamRequested;
     public event EventHandler? PropertiesRequested;
@@ -102,13 +111,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         playback.Failed += OnPlaybackFailed;
         if (playback is IPlaybackCompletionSource completion) completion.Completed += OnPlaybackCompleted;
         if (playback is MpvPlaybackService mpvOverlap) mpvOverlap.TrackAdvanced += OnOverlapTrackAdvanced;
-        var (savedVis, savedVisMode, savedLayout) = PlayerSettings.Load();
+        var (savedVis, savedVisMode) = PlayerSettings.Load();
         restoringSettings = true;
         try
         {
             Visualisation = savedVis;
             VisualiserMode = savedVisMode;
-            LayoutMode = savedLayout;
         }
         finally { restoringSettings = false; }
         ApplyVisualiserState();
@@ -220,7 +228,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanOpenFileLocation))]
     [NotifyPropertyChangedFor(nameof(IsMusic))]
     [NotifyPropertyChangedFor(nameof(CanShowTracks))]
-    [NotifyPropertyChangedFor(nameof(WmpSubtitle))]
+    [NotifyPropertyChangedFor(nameof(TrackArtistAlbum))]
     [NotifyPropertyChangedFor(nameof(FullTrackInfoSummary))]
     [NotifyPropertyChangedFor(nameof(CanUseAdvanced))]
     [NotifyPropertyChangedFor(nameof(CanMute))]
@@ -240,24 +248,69 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public partial bool CanSetVolume { get; set; }
     [ObservableProperty] public partial double Position { get; set; }
     [ObservableProperty] public partial double Duration { get; set; } = 1;
+
+    // Overall playback progress 0..1, used by the chapter progress row under the seek slider.
+    public double SeekProgress => Duration > 0 ? Math.Clamp(Position / Duration, 0, 1) : 0;
+
+    partial void OnPositionChanged(double value)
+    {
+        OnPropertyChanged(nameof(SeekProgress));
+        UpdateCurrentChapter(value);
+    }
+
+    // The chapter the playhead is currently inside: the last chapter starting at or before Position.
+    [ObservableProperty] public partial ChapterItem? CurrentChapter { get; set; }
+
+    private void UpdateCurrentChapter(double positionMs)
+    {
+        ChapterItem? current = null;
+        foreach (var chapter in Chapters)
+        {
+            if (chapter.TimeMs > positionMs) break;
+            current = chapter;
+        }
+        if (!Equals(CurrentChapter, current)) CurrentChapter = current;
+        var intro = current is { EndMs: > 0 } c && IsIntroTitle(c.Title) && positionMs < c.EndMs ? c : null;
+        if (!Equals(IntroChapter, intro))
+        {
+            IntroChapter = intro;
+            OnPropertyChanged(nameof(SkipIntroVisibility));
+        }
+    }
+
+    // Set only while playback is inside a chapter whose title marks it as an intro.
+    public ChapterItem? IntroChapter { get; private set; }
+    public Visibility SkipIntroVisibility => IntroChapter != null ? Visibility.Visible : Visibility.Collapsed;
+
+    private static bool IsIntroTitle(string title) =>
+        title.Contains("intro", StringComparison.OrdinalIgnoreCase) || title.Contains("opening", StringComparison.OrdinalIgnoreCase);
+
+    public void SkipIntro()
+    {
+        if (IntroChapter is { } intro) SeekToChapterAt(intro.EndMs);
+    }
+    partial void OnDurationChanged(double value) => OnPropertyChanged(nameof(SeekProgress));
     [ObservableProperty] public partial string Elapsed { get; set; } = "0:00 / 0:00";
     [ObservableProperty] public partial string CurrentTimeText { get; set; } = "0:00";
     [ObservableProperty] public partial string TotalTimeText { get; set; } = "0:00";
-    [ObservableProperty] public partial bool ShowTrackInfoInMenu { get; set; }
 
-    public string FullTrackInfoSummary => Properties == null ? "" : string.IsNullOrWhiteSpace(WmpSubtitle)
+    public string FullTrackInfoSummary => Properties == null ? "" : string.IsNullOrWhiteSpace(TrackArtistAlbum)
         ? Properties.Title
-        : $"{Properties.Title} — {WmpSubtitle}";
-    private int volume = 100;
+        : $"{Properties.Title} — {TrackArtistAlbum}";
+    private int volume = PlayerSettings.LoadVolume();
     public int Volume
     {
         get => volume;
         set
         {
             if (!SetProperty(ref volume, value)) return;
+            PlayerSettings.SaveVolume(value);
             OnPropertyChanged(nameof(MuteGlyph));
             try { if (CanSetVolume) playback.Volume = Math.Clamp(value, 0, 100); }
             catch (Exception ex) { Report(ex); }
+            // Moving above zero while muted unmutes; dropping to zero mutes.
+            if (value > 0 && IsMuted) SetMuted(false);
+            else if (value <= 0 && !IsMuted) SetMuted(true);
         }
     }
     [ObservableProperty] public partial bool ShowProperties { get; set; }
@@ -281,8 +334,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(VideoFitGlyph))]
     public partial VideoFitMode FitMode { get; set; }
     public bool IsZoomedToFill => FitMode == VideoFitMode.Fill;
+    // Last aspect override chosen from the menu; "-1" means automatic.
+    [ObservableProperty]
+    public partial string AspectOverride { get; set; } = "-1";
+    [ObservableProperty]
+    public partial double VideoAspect { get; set; }
     public string VideoFitText => IsZoomedToFill ? Strings.Get("Vm_Original_Fit.Text") : Strings.Get("Vm_Zoom_To_Fill.Text");
-    public string VideoFitGlyph => IsZoomedToFill ? "\uE73F" : "\uE799";
+    public string VideoFitGlyph => IsZoomedToFill ? "\uE9A6" : "\uE799";
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MuteGlyph))]
     [NotifyPropertyChangedFor(nameof(MuteText))]
@@ -324,6 +382,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public string MuteText => IsMuted ? Strings.Get("Vm_Unmute.Text") : Strings.Get("Vm_Mute.Text");
     public bool CanUseAdvanced => CanControl && playback is IAdvancedPlaybackService
         && Properties != null && !MediaSource.IsMidi(Properties.Path);
+    // The Settings advanced-mode preference, read live so the menus reflect changes made in Settings.
+    public bool AdvancedModeEnabled => PlayerSettings.LoadAdvancedMode();
+    public bool ShowMpvTools => CanUseAdvanced && AdvancedModeEnabled;
     public bool CanMute => CanUseAdvanced && CanSetVolume;
     public bool CanRepeat => CanControl;
     public bool IsRepeating => RepeatMode != RepeatMode.Off;
@@ -343,17 +404,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public bool CanFullScreen => CanControl;
     public bool CanShowTracks => CanUseAdvanced && Properties?.IsVideo == true;
     public bool IsMusic => HasMedia && Properties?.IsVideo != true;
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WmpLayoutVisibility))]
-    public partial PlayerLayoutMode LayoutMode { get; set; }
-
-    partial void OnLayoutModeChanged(PlayerLayoutMode value)
-    {
-        if (!restoringSettings) PlayerSettings.Save(Visualisation, VisualiserMode, value);
-    }
-
-    public string WmpLayoutVisibility => LayoutMode == PlayerLayoutMode.WindowsMediaPlayer ? "Visible" : "Collapsed";
-    public string WmpSubtitle => Properties == null ? "" : string.Join(" • ", new[] { Properties.Artist, Properties.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    public string TrackArtistAlbum => Properties == null ? "" : string.Join(" • ", new[] { Properties.Artist, Properties.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
     // Pushes the background and palette options to the visualiser renderer, if one is loaded.
     private void ApplyVisualiserState()
@@ -385,12 +436,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         ApplyVisualiserPalette(Properties?.AlbumArt);
     }
 
-    [RelayCommand]
-    private void SelectPlayerLayout(string option)
-    {
-        if (Enum.TryParse<PlayerLayoutMode>(option, out var mode) && Enum.IsDefined(mode))
-            LayoutMode = mode;
-    }
     [ObservableProperty] public partial bool ShowLyrics { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLyrics))]
@@ -458,6 +503,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             Error = Strings.Get("Vm_Action_Unavailable.Text");
             return;
         }
+        if (action.Label.StartsWith("Action_Aspect_", StringComparison.Ordinal))
+            AspectOverride = action.Command["set video-aspect-override ".Length..];
         RunAdvancedCommand(action.Command);
     }
 
@@ -485,6 +532,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             var muted = IsMpvEnabled(service.ReadProperty("mute"));
             service.WriteProperty("mute", muted ? "no" : "yes");
             Refresh();
+        });
+    }
+
+    private void SetMuted(bool muted)
+    {
+        if (!CanMute || IsMuted == muted) return;
+        UseAdvanced(service =>
+        {
+            service.WriteProperty("mute", muted ? "yes" : "no");
+            IsMuted = muted;
         });
     }
 
@@ -618,15 +675,20 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         UseAdvanced(service =>
         {
             service.WriteProperty(property, option);
-            try
-            {
-                if (property == "sid" && option != "no") service.WriteProperty("sub-visibility", "yes");
-            }
-            finally { Refresh(); }
+            // Keep mpv's own subtitle drawing off, so the overlay is the only renderer.
+            service.WriteProperty("sub-visibility", PlayerSettings.SubtitleStyle.MpvVisibility);
+            Refresh();
         });
     }
 
     private static bool IsMpvEnabled(string value) => value != "no" && value != "0" && value.Length != 0;
+
+    // sub-text is unavailable whenever no cue is showing, so a failed read means no text.
+    private static string ReadOptionalProperty(IAdvancedPlaybackService service, string name)
+    {
+        try { return service.ReadProperty(name); }
+        catch (InvalidOperationException) { return string.Empty; }
+    }
 
     public void RunAdvancedCommand(string command) => UseAdvanced(service =>
     {
@@ -636,12 +698,94 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     });
 
     public void QueryAdvancedProperty(string name) => UseAdvanced(service => AdvancedOutput = service.ReadProperty(name));
+
+    // Subtitle and audio timing offsets, in seconds, as mpv's sub-delay and audio-delay.
+    public double ReadTrackDelay(string property)
+    {
+        double value = 0;
+        UseAdvanced(service =>
+        {
+            if (double.TryParse(service.ReadProperty(property), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed))
+                value = parsed;
+        });
+        return value;
+    }
+
+    public void WriteTrackDelay(string property, double seconds) => UseAdvanced(service =>
+        service.WriteProperty(property, seconds.ToString("0.###", CultureInfo.InvariantCulture)));
     public void SetAdvancedProperty(string name, string value) => UseAdvanced(service =>
     {
         service.WriteProperty(name, value);
         AdvancedOutput = $"{name} = {service.ReadProperty(name)}";
         Refresh();
     });
+
+    // Video colour adjustments are mpv integers in the range -100..100.
+    // Video enhancements are applied as a vf chain (eq, yadif) plus the deband option.
+    // They don't depend on the advanced-mode gate.
+    private bool CanUseVideoEnhancements => CanControl && playback is IAdvancedPlaybackService;
+
+    private readonly Dictionary<string, double> videoAdjustments = new()
+    {
+        ["brightness"] = 0, ["contrast"] = 0, ["saturation"] = 0, ["gamma"] = 0, ["hue"] = 0
+    };
+    private bool videoDeinterlace;
+    private bool videoDeband;
+    private string appliedVideoChain = string.Empty;
+    private bool appliedVideoDeband;
+
+    public double ReadVideoAdjustment(string name) => videoAdjustments.GetValueOrDefault(name);
+
+    public void WriteVideoAdjustment(string name, double value)
+    {
+        videoAdjustments[name] = value;
+        ApplyVideoEnhancements();
+    }
+
+    public void SetVideoAdjustmentValue(string name, double value) => videoAdjustments[name] = value;
+
+    public void ApplyVideoEnhancementsNow() => ApplyVideoEnhancements();
+
+    public void SetVideoFlag(string name, bool enabled)
+    {
+        if (name == "deinterlace") videoDeinterlace = enabled;
+        else if (name == "deband") videoDeband = enabled;
+        ApplyVideoEnhancements();
+    }
+
+    public bool ReadVideoFlag(string name) => name switch
+    {
+        "deinterlace" => videoDeinterlace,
+        "deband" => videoDeband,
+        _ => false
+    };
+
+    private void ApplyVideoEnhancements()
+    {
+        if (!CanUseVideoEnhancements) return;
+        var filters = new List<string>();
+        var eq = string.Join(":", videoAdjustments.Where(pair => pair.Value != 0)
+            .Select(pair => $"{pair.Key}={pair.Value.ToString("0.00", CultureInfo.InvariantCulture)}"));
+        if (eq.Length > 0) filters.Add($"eq={eq}");
+        if (videoDeinterlace) filters.Add("yadif");
+        var chain = string.Join(",", filters);
+        if (chain == appliedVideoChain && videoDeband == appliedVideoDeband) return;
+        // Nothing enabled and nothing applied yet: leave mpv's filter chain untouched.
+        if (chain.Length == 0 && !videoDeband && appliedVideoChain.Length == 0) return;
+        UseVideoEnhancements(service =>
+        {
+            service.WriteProperty("vf", chain);
+            service.WriteProperty("deband", videoDeband ? "yes" : "no");
+            appliedVideoChain = chain;
+            appliedVideoDeband = videoDeband;
+        });
+    }
+
+    private void UseVideoEnhancements(Action<IAdvancedPlaybackService> action)
+    {
+        try { action((IAdvancedPlaybackService)playback); }
+        catch (Exception ex) { Report(ex); }
+    }
 
     [RelayCommand]
     private void ClearAbLoop() => UseAdvanced(service =>
@@ -667,12 +811,39 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (!CanUseAdvanced) return;
         var style = PlayerSettings.LoadSubtitleStyle();
+        CurrentSubtitleStyle = style;
         UseAdvanced(service =>
         {
             foreach (var (name, value) in style.ToMpvProperties())
                 service.WriteProperty(name, value);
+            service.WriteProperty("sub-visibility", PlayerSettings.SubtitleStyle.MpvVisibility);
         });
     }
+
+    private PlayerSettings.SubtitleStyle? currentSubtitleStyle;
+
+    internal PlayerSettings.SubtitleStyle CurrentSubtitleStyle
+    {
+        get => currentSubtitleStyle ??= PlayerSettings.LoadSubtitleStyle();
+        private set { currentSubtitleStyle = value; OnPropertyChanged(); }
+    }
+
+    private string subtitleText = "";
+
+    // Current subtitle cue, read from mpv each refresh and drawn by the WinUI overlay.
+    public string SubtitleText
+    {
+        get => subtitleText;
+        private set
+        {
+            if (subtitleText == value) return;
+            subtitleText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SubtitleVisibility));
+        }
+    }
+
+    public Visibility SubtitleVisibility => SubtitleText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public string VideoVisibility => HasMedia && (Properties?.IsVideo == true || UsesVisualisation) ? "Visible" : "Collapsed";
     public string ArtworkVisibility => HasMedia && Properties?.IsVideo != true && (!UsesVisualisation || !VisualiserMode) ? "Visible" : "Collapsed";
@@ -729,7 +900,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (restoringSettings) return;
         VisualiserExtensionHost.Renderer?.SetTransparentBackground(!value);
-        PlayerSettings.Save(Visualisation, value, LayoutMode);
+        PlayerSettings.Save(Visualisation, value);
     }
 
     [RelayCommand]
@@ -748,7 +919,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     partial void OnVisualisationChanged(AudioVisualisation value)
     {
-        if (!restoringSettings) PlayerSettings.Save(value, VisualiserMode, LayoutMode);
+        if (!restoringSettings) PlayerSettings.Save(value, VisualiserMode);
     }
 
     [RelayCommand]
@@ -1442,6 +1613,39 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         NotifyNavigation();
     }
 
+    private void MoveQueueItem(QueueItem? item, int offset)
+    {
+        if (item == null || IsBusy || item.Index < 0 || item.Index >= files.Count) return;
+        var from = item.Index;
+        var to = from + offset;
+        if (to < 0 || to >= files.Count) return;
+        (files[from], files[to]) = (files[to], files[from]);
+        if (index == from) index = to;
+        else if (index == to) index = from;
+        if (IsShuffling && files.Count > 1) RebuildShuffleOrder(index);
+        RebuildQueueItems();
+        NotifyNavigation();
+    }
+
+    [RelayCommand]
+    private void MoveQueueItemUp(QueueItem? item) => MoveQueueItem(item, -1);
+
+    [RelayCommand]
+    private void MoveQueueItemDown(QueueItem? item) => MoveQueueItem(item, 1);
+
+    [RelayCommand]
+    private void OpenQueueItemFileLocation(QueueItem? item)
+    {
+        if (item == null || item.Index < 0 || item.Index >= files.Count) return;
+        var path = files[item.Index];
+        if (MediaSource.IsStream(path) || MediaSource.IsDisc(path) || !File.Exists(path)) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) { Report(ex); }
+    }
+
     [RelayCommand]
     private async Task AddToQueueAsync()
     {
@@ -1625,6 +1829,25 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task LoadExternalAudioAsync()
+    {
+        if (!CanUseAdvanced || IsBusy) return;
+        try
+        {
+            var selected = await picker.PickAsync();
+            if (selected.Count == 0) return;
+            var escaped = selected[0].Replace("\\", "\\\\").Replace("\"", "\\\"");
+            UseAdvanced(service =>
+            {
+                service.ExecuteCommand($"audio-add \"{escaped}\" select");
+                Refresh();
+                StatusMessage = Strings.Format("Vm_Loaded_Audio.Text", Path.GetFileName(selected[0]));
+            });
+        }
+        catch (Exception ex) { Report(ex); }
+    }
+
+    [RelayCommand]
     private async Task CloseMediaAsync()
     {
         if (IsBusy || disposed) return;
@@ -1749,11 +1972,49 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SeekForward() => SeekRelative(SeekForwardSeconds * 1000.0);
 
+    // Smaller step used while the transport button is held, so scanning stays controllable.
+    private const int SeekHoldSeconds = 3;
+
+    [RelayCommand]
+    private void SeekHoldBack() => SeekRelative(-SeekHoldSeconds * 1000.0);
+
+    [RelayCommand]
+    private void SeekHoldForward() => SeekRelative(SeekHoldSeconds * 1000.0);
+
+    private bool showRemainingTime;
+
+    [RelayCommand]
+    private void ToggleTimeDisplay()
+    {
+        showRemainingTime = !showRemainingTime;
+        Refresh();
+    }
+
     private void SeekRelative(double deltaMilliseconds)
     {
         if (!CanControl || !CanSeek) return;
         var state = playback.GetState();
         Seek(state.Position + deltaMilliseconds);
+    }
+
+    public void SeekToChapterAt(double timeMs)
+    {
+        if (!CanControl || !CanSeek) return;
+        Seek(timeMs);
+    }
+
+    public void SeekToChapter(int direction)
+    {
+        if (!CanControl || !CanSeek || ChapterPositions.Length == 0 || Duration <= 0) return;
+        var position = playback.GetState().Position;
+        var times = ChapterPositions.Select(ratio => ratio * Duration).ToArray();
+        var candidates = direction > 0
+            ? times.Where(time => time > position + 1000)
+            : times.Where(time => time < position - 1000);
+        var hasTarget = candidates.Any();
+        if (!hasTarget) return;
+        var target = direction > 0 ? candidates.Min() : candidates.Max();
+        Seek(target);
     }
 
     public event EventHandler? TransportStateChanged;
@@ -1797,14 +2058,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             TotalTimeText = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true)
                 ? FormatTime(state.Duration)
                 : Strings.Get("Vm_Live.Text");
+            var remainingTime = showRemainingTime && state.Duration > 0 ? "-" + FormatTime(Math.Max(0, state.Duration - state.Position)) : CurrentTimeText;
             Elapsed = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true)
-                ? $"{CurrentTimeText} / {TotalTimeText}"
+                ? $"{remainingTime} / {TotalTimeText}"
                 : $"{CurrentTimeText} / {Strings.Get("Vm_Streaming.Text")}";
             if (playback is IAdvancedPlaybackService advanced)
             {
                 AvailableFeatures = advanced.GetAvailableFeatures();
                 if (CanUseAdvanced)
                 {
+                    SubtitleText = ReadOptionalProperty(advanced, "sub-text").Trim();
                     IsMuted = IsMpvEnabled(advanced.ReadProperty("mute"));
                     if (double.TryParse(advanced.ReadProperty("speed"), NumberStyles.Float, CultureInfo.InvariantCulture, out var spd))
                         PlaybackSpeed = spd;
@@ -1831,8 +2094,66 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                 }
             }
             if (CanSetVolume) SetProperty(ref volume, playback.Volume, nameof(Volume));
+            if (!chaptersLoaded && playback is IAdvancedPlaybackService chapterService && Duration > 1)
+            {
+                chaptersLoaded = true;
+                var chapters = ReadChapters(chapterService, Duration);
+                Chapters = chapters;
+                UpdateCurrentChapter(Position);
+                ChapterPositions = chapters.Select(c => c.TimeMs / Duration).Where(r => r > 0 && r < 1).ToArray();
+            }
+            if (playback is IAdvancedPlaybackService aspectService && Properties?.IsVideo == true)
+                VideoAspect = ReadVideoAspect(aspectService);
+            else
+                VideoAspect = 0;
         }
         catch (Exception ex) { Report(ex); }
+    }
+
+    // Display aspect of the decoded video (rotation and pixel aspect applied); 0 when unknown.
+    private static double ReadVideoAspect(IAdvancedPlaybackService service)
+    {
+        var w = ReadPositive(service, "dwidth");
+        var h = ReadPositive(service, "dheight");
+        var rotate = ReadPositive(service, "video-out-params/rotate");
+        if (rotate is 90 or 270) (w, h) = (h, w);
+        if (w > 0 && h > 0) return w / h;
+        return ReadPositive(service, "video-params/aspect");
+    }
+
+    private static double ReadPositive(IAdvancedPlaybackService service, string property) =>
+        double.TryParse(service.ReadProperty(property), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            && double.IsFinite(value) && value > 0 ? value : 0;
+
+    // True when the video's aspect matches the area, so no letterbox or pillarbox bars show.
+    public bool VideoFitsArea(double areaWidth, double areaHeight)
+    {
+        if (VideoAspect <= 0 || areaWidth <= 0 || areaHeight <= 0) return false;
+        return Math.Abs(areaWidth / areaHeight - VideoAspect) / VideoAspect < 0.01;
+    }
+
+    private static double[] ReadChapterPositions(IAdvancedPlaybackService service, double duration) =>
+        ReadChapters(service, duration).Select(c => c.TimeMs / duration).Where(r => r > 0 && r < 1).ToArray();
+
+    private static List<ChapterItem> ReadChapters(IAdvancedPlaybackService service, double duration)
+    {
+        var chapters = new List<ChapterItem>();
+        if (!double.TryParse(service.ReadProperty("chapter-list/count"), NumberStyles.Float, CultureInfo.InvariantCulture, out var count) || count < 1)
+            return chapters;
+        for (var i = 0; i < count; i++)
+        {
+            if (!double.TryParse(service.ReadProperty($"chapter-list/{i}/time"), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)) continue;
+            var title = service.ReadProperty($"chapter-list/{i}/title");
+            if (string.IsNullOrWhiteSpace(title)) title = $"Chapter {i + 1}";
+            chapters.Add(new ChapterItem(title, seconds * 1000));
+        }
+        // Each chapter runs until the next one starts; the last runs to the end of the media.
+        for (var i = 0; i < chapters.Count; i++)
+        {
+            var end = i + 1 < chapters.Count ? chapters[i + 1].TimeMs : duration * 1000;
+            chapters[i] = chapters[i] with { EndMs = end };
+        }
+        return chapters;
     }
 
     partial void OnPropertiesChanged(MediaProperties? value)
@@ -1841,6 +2162,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         SubtitleTracks = Array.Empty<PlaybackTrack>();
         VideoTracks = Array.Empty<PlaybackTrack>();
         IsMuted = false;
+        AspectOverride = "-1";
+        chaptersLoaded = false;
+        ChapterPositions = Array.Empty<double>();
+        Chapters = Array.Empty<ChapterItem>();
+        CurrentChapter = null;
         AvailableFeatures = PlaybackRequirement.None;
         ApplyVisualiserPalette(value?.AlbumArt);
     }

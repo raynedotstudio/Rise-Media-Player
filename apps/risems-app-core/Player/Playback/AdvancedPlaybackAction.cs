@@ -46,6 +46,8 @@ public static class AdvancedPlaybackActions
         new("Video adjustments", "Action_Aspect_16_9", "\uE799", "set video-aspect-override 16:9", PlaybackRequirement.Video),
         new("Video adjustments", "Action_Aspect_4_3", "\uE799", "set video-aspect-override 4:3", PlaybackRequirement.Video),
         new("Video adjustments", "Action_Aspect_21_9", "\uE799", "set video-aspect-override 21:9", PlaybackRequirement.Video),
+        new("Video adjustments", "Action_Aspect_1_85_1", "\uE799", "set video-aspect-override 1.85", PlaybackRequirement.Video),
+        new("Video adjustments", "Action_Aspect_1_1", "\uE799", "set video-aspect-override 1", PlaybackRequirement.Video),
         new("Video adjustments", "Action_Reset_Video", "\uE777", "set brightness 0; set contrast 0; set saturation 0; set gamma 0; set video-rotate 0; set video-aspect-override -1", PlaybackRequirement.Video),
         new("Frames and repeat", "Action_Next_Frame", "\uE893", "frame-step", PlaybackRequirement.Video | PlaybackRequirement.Seekable),
         new("Frames and repeat", "Action_Previous_Frame", "\uE892", "frame-back-step", PlaybackRequirement.Video | PlaybackRequirement.Seekable),

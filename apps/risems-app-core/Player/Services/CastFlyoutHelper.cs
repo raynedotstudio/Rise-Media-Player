@@ -211,7 +211,7 @@ internal static class CastFlyoutHelper
             catch { }
         };
 
-        flyout.ShowAt(anchor);
+        PlayerMenus.ShowAtBottomRight(flyout, anchor);
     }
 
     private static async System.Threading.Tasks.Task DisconnectAsync()

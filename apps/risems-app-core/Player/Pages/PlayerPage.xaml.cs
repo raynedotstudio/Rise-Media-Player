@@ -1,6 +1,8 @@
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -24,6 +26,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer timer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer hoverTimer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer overlayHideTimer;
     private ILyricsActivation? lyricsView;
     private ILyricsView? attachedLyricsProvider;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? panelColumnTimer;
@@ -41,6 +44,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private long leftTimestamp;
     private bool seeking;
     private bool keyboardControls;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer volumeHoldTimer = null!;
+    private bool volumeHoldTriggered;
+    private bool transportHoldTriggered;
     private bool touchControls;
     private bool pointerInside;
     private int openFlyouts;
@@ -81,8 +87,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         AttachLyricsView();
         panelColumnWidth = PlayerSettings.LoadSidebarWidth(PanelColumnDefaultWidth);
         menus = new PlayerMenus(viewModel, owner);
-        OptionsButton.Flyout = menus.Options;
-        TracksButton.Flyout = menus.Tracks;
+        OptionsButton.Flyout = menus.Context;
+        TracksButton.Flyout = menus.Subtitles;
         ViewModel.AdvancedConsoleRequested += OnAdvancedConsoleRequested;
         ViewModel.AddCustomVisualiserRequested += async (_, _) => await ViewModel.ImportCustomVisualisersAsync(windowHandle);
         ViewModel.AddMpvPluginRequested += async (_, _) => await ViewModel.ImportMpvPluginsAsync(windowHandle);
@@ -132,15 +138,25 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         hoverTimer = DispatcherQueue.CreateTimer();
         hoverTimer.Interval = TimeSpan.FromMilliseconds(100);
         hoverTimer.Tick += (_, _) => UpdateHover();
+        overlayHideTimer = DispatcherQueue.CreateTimer();
+        overlayHideTimer.Interval = TimeSpan.FromMilliseconds(600);
+        overlayHideTimer.IsRepeating = false;
+        overlayHideTimer.Tick += (_, _) => HoverAnimation.FadeOut(PlayPauseOverlay, () => PlayPauseOverlay.Visibility = Visibility.Collapsed);
         ViewModel.PropertyChanged += OnViewModelChanged;
+        ApplySubtitleOverlayStyle(ViewModel.CurrentSubtitleStyle);
         ViewModel.QueueChanged += (_, _) => RefreshQueueList();
         ViewModel.QueueShuffleChanging += (_, _) => AnimateQueueShuffle();
         RefreshQueueList();
         WindowLayout.SizeChanged += (_, _) => { UpdateTransportLayout(); UpdateVideoBounds(); UpdatePopupSizes(); UpdateMusicNowPlayingShift(); };
-        MediaSpace.SizeChanged += (_, _) => UpdateVideoBounds();
+        MediaSpace.SizeChanged += (_, _) => { UpdateVideoBounds(); UpdateControls(); };
         Root.LayoutUpdated += (_, _) => UpdateVideoBounds();
+        VideoView.AddHandler(UIElement.RightTappedEvent, new RightTappedEventHandler(OnVideoRightTapped), true);
+        VideoView.AddHandler(UIElement.TappedEvent, new TappedEventHandler(OnVideoTapped), true);
         foreach (var flyout in menus.Flyouts) TrackFlyout(flyout);
         TrackFlyout(VolumeFlyout);
+        InitializeVolumeMuteGesture();
+        InitializeTransportHoldGesture(PreviousButton, ViewModel.PreviousCommand, ViewModel.SeekHoldBackCommand, -1);
+        InitializeTransportHoldGesture(NextButton, ViewModel.NextCommand, ViewModel.SeekHoldForwardCommand, 1);
         TrackFlyout(OpenFilesFlyout);
         TrackFlyout(AdvancedConsoleAnchor.Flyout);
         TransportRow.SizeChanged += (_, _) => UpdateTransportLayout();
@@ -160,8 +176,69 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         flyout.Closed += (_, _) => { openFlyouts = Math.Max(0, openFlyouts - 1); RecordInteraction(); UpdateHover(); };
     }
 
+    // The overlay replaces mpv's subtitle drawing, so every style option is applied here.
+    internal void ApplySubtitleOverlayStyle(PlayerSettings.SubtitleStyle style)
+    {
+        // mpv sizes are in its own scale; this keeps the overlay text close to the previous look.
+        const double SubtitleSizeScale = 0.4;
+        SubtitleOverlayText.FontSize = style.FontSize * SubtitleSizeScale;
+        SubtitleOverlayText.Foreground = new SolidColorBrush(ParseColour(style.TextColour));
+        SubtitleOverlayText.FontFamily = string.IsNullOrWhiteSpace(style.FontFamily)
+            ? new FontFamily("Segoe UI")
+            : new FontFamily(style.FontFamily);
+        SubtitleShadowText.FontSize = SubtitleOverlayText.FontSize;
+        SubtitleShadowText.FontFamily = SubtitleOverlayText.FontFamily;
+        // Outline is drawn as an unoffset copy in the outline colour; otherwise the drop shadow is a blurred Composition effect.
+        SubtitleShadowText.Foreground = new SolidColorBrush(style.Outline ? ParseColour(style.OutlineColour) : ParseColour("#000000"));
+        SubtitleShadowText.Opacity = style.Outline ? 1 : 0;
+        SubtitleShadowOffset.X = style.Outline ? 0 : style.ShadowDepth;
+        SubtitleShadowOffset.Y = style.Outline ? 0 : style.ShadowDepth;
+        ApplyDropShadow(style);
+        SubtitleOverlay.Padding = new Thickness(style.Padding);
+        SubtitleOverlay.CornerRadius = new CornerRadius(style.CornerRadius);
+        SubtitleOverlay.Margin = new Thickness(24, 0, 24, style.BottomMargin);
+        SubtitleOverlay.Background = style.Background
+            ? new SolidColorBrush(ColourWithOpacity(style.BackgroundColour, style.BackgroundOpacity))
+            : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+    }
+
+    // A real blur needs a Composition effect; the offset text copy alone reads as a hard edge.
+    private void ApplyDropShadow(PlayerSettings.SubtitleStyle style)
+    {
+        var compositor = ElementCompositionPreview.GetElementVisual(SubtitleOverlayText).Compositor;
+        if (style.Outline || style.ShadowDepth <= 0)
+        {
+            ElementCompositionPreview.SetElementChildVisual(SubtitleOverlayText, null);
+            return;
+        }
+
+        var shadow = compositor.CreateDropShadow();
+        shadow.Color = ParseColour("#000000");
+        shadow.Opacity = 0.8f;
+        shadow.BlurRadius = (float)Math.Max(0, style.BlurRadius);
+        shadow.Offset = new System.Numerics.Vector3((float)style.ShadowDepth, (float)style.ShadowDepth, 0);
+        var shadowVisual = compositor.CreateSpriteVisual();
+        shadowVisual.Brush = compositor.CreateColorBrush(Microsoft.UI.Colors.Transparent);
+        shadowVisual.Shadow = shadow;
+        ElementCompositionPreview.SetElementChildVisual(SubtitleOverlayText, shadowVisual);
+    }
+
+    private static Windows.UI.Color ParseColour(string hex)
+    {
+        var value = Convert.ToUInt32(hex.TrimStart('#'), 16);
+        return Windows.UI.Color.FromArgb(0xFF, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
+    }
+
+    private static Windows.UI.Color ColourWithOpacity(string hex, int opacity)
+    {
+        var colour = ParseColour(hex);
+        return Windows.UI.Color.FromArgb((byte)Math.Round(opacity * 255 / 100.0), colour.R, colour.G, colour.B);
+    }
+
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(PlayerViewModel.VideoAspect)) UpdateControls();
+        if (args.PropertyName == nameof(PlayerViewModel.CurrentSubtitleStyle)) ApplySubtitleOverlayStyle(ViewModel.CurrentSubtitleStyle);
         if (args.PropertyName == nameof(PlayerViewModel.IsFullScreen))
         {
             RecordInteraction();
@@ -240,127 +317,81 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             or nameof(PlayerViewModel.HasMultipleFiles) or nameof(PlayerViewModel.CanShuffle)
             or nameof(PlayerViewModel.CanRepeat) or nameof(PlayerViewModel.CanSeek)
             or nameof(PlayerViewModel.IsMusic) or nameof(PlayerViewModel.CanShowTracks)
-            or nameof(PlayerViewModel.CanFullScreen) or nameof(PlayerViewModel.LayoutMode))
+            or nameof(PlayerViewModel.CanFullScreen))
         {
             UpdateTransportLayout();
-            if (args.PropertyName == nameof(PlayerViewModel.LayoutMode))
-            {
-                UpdateControls();
-                UpdateMusicNowPlayingShift();
-            }
         }
     }
 
-    private PlayerLayoutMode? appliedLayout;
+    private bool appliedIsVideo;
 
     private void ApplyPlayerLayout()
     {
-        if (appliedLayout == ViewModel.LayoutMode) return;
-        appliedLayout = ViewModel.LayoutMode;
+        var isVideo = ViewModel.Properties?.IsVideo == true;
+        if (appliedIsVideo == isVideo && SecondaryControls.PrimaryCommands.Count > 0) return;
+        appliedIsVideo = isVideo;
 
         TransportControls.Children.Clear();
-        CenterTransportControls.Children.Clear();
-        SecondaryControls.Children.Clear();
+        SecondaryControls.PrimaryCommands.Clear();
         QueueHeaderControls.Children.Clear();
 
-        if (appliedLayout == PlayerLayoutMode.WindowsMediaPlayer)
-        {
-            LeftTransportColumn.Width = new GridLength(1, GridUnitType.Star);
-            CenterTransportColumn.Width = GridLength.Auto;
-            RightTransportColumn.Width = new GridLength(1, GridUnitType.Star);
-            TransportControls.Visibility = Visibility.Collapsed;
-            CenterTransportControls.Visibility = Visibility.Visible;
-            SecondaryControls.HorizontalAlignment = HorizontalAlignment.Right;
+        // Bar order: Volume, Subtitles|Lyrics, Queue | Zoom|FullScreen | Settings
+        var barOrder = isVideo
+            ? new ICommandBarElement[] { VolumeButton, TracksButton, QueueButton, new AppBarSeparator(), VideoFitButton, FullScreenButton, new AppBarSeparator(), SettingsPanelButton }
+            : new ICommandBarElement[] { VolumeButton, LyricsButton, QueueButton, new AppBarSeparator(), FullScreenButton, new AppBarSeparator(), SettingsPanelButton };
 
-            foreach (UIElement e in new UIElement[] { ShuffleButton, SkipBackButton, PreviousButton, PlayPauseButton, NextButton, SkipForwardButton, RepeatButton })
-                CenterTransportControls.Children.Add(e);
-            foreach (UIElement e in new UIElement[] { VolumeButton, LyricsButton, QueueButton, SettingsPanelButton, FullScreenButton, OptionsButton })
-                SecondaryControls.Children.Add(e);
-        }
-        else
-        {
-            LeftTransportColumn.Width = GridLength.Auto;
-            CenterTransportColumn.Width = new GridLength(1, GridUnitType.Star);
-            RightTransportColumn.Width = GridLength.Auto;
-            TransportControls.Visibility = Visibility.Visible;
-            CenterTransportControls.Visibility = Visibility.Collapsed;
-            SecondaryControls.HorizontalAlignment = HorizontalAlignment.Left;
+        LeftTransportColumn.Width = GridLength.Auto;
+        CenterTransportColumn.Width = new GridLength(1, GridUnitType.Star);
+        RightTransportColumn.Width = GridLength.Auto;
+        TransportControls.Visibility = Visibility.Visible;
+        SecondaryControls.HorizontalAlignment = HorizontalAlignment.Left;
 
-            foreach (UIElement e in new UIElement[] { PlayPauseButton, SkipBackButton, PreviousButton, NextButton, SkipForwardButton, TimeInformation })
-                TransportControls.Children.Add(e);
-            foreach (UIElement e in new UIElement[] { VolumeButton, QueueButton, SettingsPanelButton, LyricsButton, TracksButton, VideoFitButton, FullScreenButton, OptionsButton })
-                SecondaryControls.Children.Add(e);
-            foreach (UIElement e in new UIElement[] { ShuffleButton, RepeatButton })
-                QueueHeaderControls.Children.Add(e);
-        }
+        foreach (UIElement e in new UIElement[] { PlayPauseButton, SkipBackButton, PreviousButton, NextButton, SkipForwardButton, ChaptersButton, TimeInformation })
+            TransportControls.Children.Add(e);
+        foreach (UIElement e in new UIElement[] { ShuffleButton, RepeatButton })
+            QueueHeaderControls.Children.Add(e);
+
+        foreach (var e in barOrder)
+            SecondaryControls.PrimaryCommands.Add(e);
+
+        // Higher overflow order is moved into overflow later, so sidebar toggles stay visible longest.
+        var sidebarToggles = isVideo
+            ? new AppBarToggleButton[] { QueueButton, SettingsPanelButton }
+            : new AppBarToggleButton[] { QueueButton, LyricsButton, SettingsPanelButton };
+        foreach (var toggle in sidebarToggles)
+            toggle.DynamicOverflowOrder = 100;
     }
 
     private void UpdateTransportLayout()
     {
         ApplyPlayerLayout();
-        var isWmp = ViewModel.LayoutMode == PlayerLayoutMode.WindowsMediaPlayer;
         var isVideo = ViewModel.Properties?.IsVideo == true;
-        var time = (FrameworkElement)TimeInformation.Children[0];
+        var time = TimeInformation;
         time.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         var playerWidth = Root.ActualWidth > 0 ? Root.ActualWidth : WindowLayout.ActualWidth;
         var available = Math.Max(0, playerWidth - Root.Padding.Left - Root.Padding.Right
             - ControlsSurface.Padding.Left - ControlsSurface.Padding.Right);
-        var controls = PlayerTransportLayout.Calculate(available, time.DesiredSize.Width, isVideo, isWmp);
-        if (isWmp)
+        var controls = PlayerTransportLayout.Calculate(available, time.DesiredSize.Width, isVideo);
+        QueueTabs.Visibility = isVideo ? Visibility.Collapsed : Visibility.Visible;
+        if (isVideo && queueAlbumTabSelected)
         {
-            LeftTransportColumn.Width = new GridLength(1, GridUnitType.Star);
-            CenterTransportColumn.Width = GridLength.Auto;
-            RightTransportColumn.Width = new GridLength(1, GridUnitType.Star);
-
-            double centerW = 60;
-            if ((controls & TransportControl.Previous) != 0 && ViewModel.HasPrevious) centerW += 52;
-            if ((controls & TransportControl.Next) != 0 && ViewModel.HasNext) centerW += 52;
-            if ((controls & TransportControl.Shuffle) != 0 && ViewModel.CanShuffle) centerW += 44;
-            if ((controls & TransportControl.Repeat) != 0 && ViewModel.CanRepeat) centerW += 44;
-            if ((controls & TransportControl.SkipBack) != 0 && isVideo && ViewModel.CanSeek) centerW += 44;
-            if ((controls & TransportControl.SkipForward) != 0 && isVideo && ViewModel.CanSeek) centerW += 44;
-
-            var sideBudget = Math.Max(0, (available - centerW) * 0.5 - 16);
-            if (sideBudget < 95)
-            {
-                WmpTrackInfo.Visibility = Visibility.Collapsed;
-                ViewModel.ShowTrackInfoInMenu = true;
-            }
-            else
-            {
-                WmpTrackInfo.Visibility = Visibility.Visible;
-                WmpTrackInfo.MaxWidth = sideBudget;
-                ViewModel.ShowTrackInfoInMenu = false;
-
-                var hasArtist = !string.IsNullOrWhiteSpace(ViewModel.Properties?.Artist);
-                var hasAlbum = !string.IsNullOrWhiteSpace(ViewModel.Properties?.Album);
-                var showArtist = hasArtist && sideBudget >= 145;
-                var showAlbum = hasAlbum && sideBudget >= 210;
-                WmpSubInfo.Visibility = ViewModel.IsMusic && (showArtist || showAlbum) ? Visibility.Visible : Visibility.Collapsed;
-                WmpArtistText.Visibility = showArtist ? Visibility.Visible : Visibility.Collapsed;
-                WmpAlbumText.Visibility = showAlbum ? Visibility.Visible : Visibility.Collapsed;
-                WmpDotText.Visibility = showArtist && showAlbum ? Visibility.Visible : Visibility.Collapsed;
-            }
-        }
-        else
-        {
-            WmpTrackInfo.Visibility = Visibility.Collapsed;
-            ViewModel.ShowTrackInfoInMenu = false;
+            QueueTabs.SelectedIndex = 0;
         }
         foreach (var (element, control, isAvailable) in new (UIElement, TransportControl, bool)[]
         {
-            (SkipBackButton, TransportControl.SkipBack, ViewModel.CanSeek && (!isWmp || isVideo)),
-            (PreviousButton, TransportControl.Previous, isWmp || ViewModel.HasPrevious),
-            (NextButton, TransportControl.Next, isWmp || ViewModel.HasNext),
-            (SkipForwardButton, TransportControl.SkipForward, ViewModel.CanSeek && (!isWmp || isVideo)),
-            (TimeInformation, TransportControl.Time, !isWmp),
+            (SkipBackButton, TransportControl.SkipBack, ViewModel.CanSeek),
+            (PreviousButton, TransportControl.Previous, ViewModel.HasPrevious),
+            (NextButton, TransportControl.Next, ViewModel.HasNext),
+            (SkipForwardButton, TransportControl.SkipForward, ViewModel.CanSeek),
+            (ChaptersButton, TransportControl.Chapters, ViewModel.HasChapters),
+            (TimeInformation, TransportControl.Time, true),
             (VolumeButton, TransportControl.Volume, ViewModel.CanSetVolume),
             (RepeatButton, TransportControl.Repeat, true),
             (QueueButton, TransportControl.Queue, ViewModel.HasMultipleFiles),
             (ShuffleButton, TransportControl.Shuffle, true),
-            (LyricsButton, TransportControl.Lyrics, ViewModel.CanShowLyrics),
-            (TracksButton, TransportControl.Tracks, !isWmp && ViewModel.CanShowTracks),
-            (VideoFitButton, TransportControl.Fit, !isWmp && ViewModel.CanSetVideoFit),
+            (LyricsButton, TransportControl.Lyrics, !isVideo && ViewModel.CanShowLyrics),
+            (TracksButton, TransportControl.Tracks, isVideo && ViewModel.CanShowTracks),
+            (VideoFitButton, TransportControl.Fit, ViewModel.CanSetVideoFit && !ViewModel.VideoFitsArea(MediaSpace.ActualWidth, MediaSpace.ActualHeight)),
             (FullScreenButton, TransportControl.FullScreen, ViewModel.CanFullScreen)
         })
             element.Visibility = (controls & control) != 0 && isAvailable ? Visibility.Visible : Visibility.Collapsed;
@@ -487,6 +518,21 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         return FocusManager.GetFocusedElement(root);
     }
 
+    // Moves bottom-anchored video overlays up by the controls' height while the controls are shown, so they stay above them.
+    private void LiftAboveControls(FrameworkElement element, bool controlsShown)
+    {
+        var gap = 12;
+        var controlsHeight = ControlsSurface.ActualHeight > 0 ? ControlsSurface.ActualHeight : 116;
+        var target = controlsShown ? -(controlsHeight + gap) : 0;
+        if (element.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform();
+            element.RenderTransform = transform;
+        }
+        if (Math.Abs(transform.Y - target) < 0.5) return;
+        HoverAnimation.AnimateY(element, target);
+    }
+
     private void UpdateControls()
     {
         var active = System.Diagnostics.Stopwatch.GetElapsedTime(lastInteraction) < TimeSpan.FromSeconds(3);
@@ -497,6 +543,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             || (active && (keyboardControls || touchControls))
             || keyboardFocus || openFlyouts > 0 || seeking || ViewModel.ShowProperties || ViewModel.IsBusy || ViewModel.Error.Length > 0;
         var visible = ViewModel.HasMedia && reveal;
+        LiftAboveControls(SubtitleOverlay, visible);
+        LiftAboveControls(SkipIntroButton, visible);
         if (visible)
         {
             var animate = ControlsSurface.Visibility != Visibility.Visible || controlsHiding;
@@ -547,23 +595,14 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         }
         if (ViewModel.IsVisualising)
         {
-            var isWmp = ViewModel.LayoutMode == PlayerLayoutMode.WindowsMediaPlayer;
-            if (isWmp && reveal)
+            var firstShow = CompactTrackCard.Visibility != Visibility.Visible;
+            CompactTrackCard.Visibility = Visibility.Visible;
+            var controlsHeight = ControlsSurface.ActualHeight > 0 ? ControlsSurface.ActualHeight : 116;
+            var targetY = reveal ? -(controlsHeight + 12) : 0;
+            if (firstShow || double.IsNaN(lastCompactTargetY) || Math.Abs(targetY - lastCompactTargetY) > 0.5)
             {
-                CompactTrackCard.Visibility = Visibility.Collapsed;
-                lastCompactTargetY = double.NaN;
-            }
-            else
-            {
-                var firstShow = CompactTrackCard.Visibility != Visibility.Visible;
-                CompactTrackCard.Visibility = Visibility.Visible;
-                var controlsHeight = ControlsSurface.ActualHeight > 0 ? ControlsSurface.ActualHeight : 116;
-                var targetY = reveal ? -(controlsHeight + 12) : 0;
-                if (firstShow || double.IsNaN(lastCompactTargetY) || Math.Abs(targetY - lastCompactTargetY) > 0.5)
-                {
-                    lastCompactTargetY = targetY;
-                    HoverAnimation.AnimateY(CompactTrackCard, targetY);
-                }
+                lastCompactTargetY = targetY;
+                HoverAnimation.AnimateY(CompactTrackCard, targetY);
             }
         }
         else
@@ -596,6 +635,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     internal void HandleKeyDown(KeyRoutedEventArgs args)
     {
         if (FocusedElement() is TextBox) return;
+        if (HandleCtrlShortcut(args)) return;
         if (ViewModel.HasMedia)
         {
             keyboardControls = true;
@@ -613,6 +653,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         switch (args.Key)
         {
             case VirtualKey.Space when focused is not Button and not Microsoft.UI.Xaml.Controls.Primitives.ToggleButton:
+                TogglePlayPauseWithOverlay();
+                args.Handled = true;
+                break;
             case VirtualKey.K:
                 ViewModel.TogglePauseCommand.Execute(null);
                 args.Handled = true;
@@ -655,6 +698,169 @@ public sealed partial class PlayerPage : UserControl, IDisposable
                 break;
         }
     }
+
+    private void InitializeVolumeMuteGesture()
+    {
+        volumeHoldTimer = DispatcherQueue.CreateTimer();
+        volumeHoldTimer.Interval = TimeSpan.FromMilliseconds(450);
+        volumeHoldTimer.Tick += (_, _) =>
+        {
+            volumeHoldTimer.Stop();
+            volumeHoldTriggered = true;
+            ViewModel.ToggleMuteCommand.Execute(null);
+            VolumeFlyout.Hide();
+        };
+        VolumeButton.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnVolumeButtonPointerPressed), true);
+        VolumeButton.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => volumeHoldTimer.Stop()), true);
+        VolumeButton.PointerExited += (_, _) => volumeHoldTimer.Stop();
+        VolumeButton.PointerCanceled += (_, _) => volumeHoldTimer.Stop();
+        VolumeFlyout.Opening += (_, _) =>
+        {
+            if (!volumeHoldTriggered) return;
+            volumeHoldTriggered = false;
+            VolumeFlyout.Hide();
+        };
+    }
+
+    private void OnVolumeButtonPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.GetCurrentPoint(VolumeButton).Properties.IsMiddleButtonPressed)
+        {
+            volumeHoldTriggered = true;
+            ViewModel.ToggleMuteCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+        volumeHoldTriggered = false;
+        volumeHoldTimer.Start();
+    }
+
+    private void InitializeTransportHoldGesture(Button button, System.Windows.Input.ICommand skipCommand, System.Windows.Input.ICommand seekCommand, int direction)
+    {
+        var holdTimer = DispatcherQueue.CreateTimer();
+        holdTimer.Interval = TimeSpan.FromMilliseconds(450);
+        var repeatTimer = DispatcherQueue.CreateTimer();
+        repeatTimer.Interval = TimeSpan.FromMilliseconds(600);
+        holdTimer.Tick += (_, _) =>
+        {
+            holdTimer.Stop();
+            transportHoldTriggered = true;
+            seekCommand.Execute(null);
+            repeatTimer.Start();
+        };
+        repeatTimer.Tick += (_, _) => seekCommand.Execute(null);
+        void StopTimers() { holdTimer.Stop(); repeatTimer.Stop(); }
+        button.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            if (e.GetCurrentPoint(button).Properties.IsMiddleButtonPressed)
+            {
+                transportHoldTriggered = true;
+                ViewModel.SeekToChapter(direction);
+                e.Handled = true;
+                return;
+            }
+            transportHoldTriggered = false;
+            holdTimer.Start();
+        }), true);
+        button.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => StopTimers()), true);
+        button.PointerExited += (_, _) => StopTimers();
+        button.PointerCanceled += (_, _) => StopTimers();
+        button.Click += (_, _) =>
+        {
+            if (transportHoldTriggered) { transportHoldTriggered = false; return; }
+            skipCommand.Execute(null);
+        };
+    }
+
+    private bool HandleCtrlShortcut(KeyRoutedEventArgs args)
+    {
+        var ctrl = IsKeyDown(VirtualKey.Control);
+        var shift = IsKeyDown(VirtualKey.Shift);
+        if (!ctrl && !shift && args.Key is (VirtualKey.F or VirtualKey.F11) && ViewModel.CanFullScreen)
+        {
+            ViewModel.ToggleFullScreenCommand.Execute(null);
+            args.Handled = true;
+            return true;
+        }
+        if (!ctrl && !shift && args.Key == VirtualKey.P && ViewModel.HasMedia)
+        {
+            ViewModel.TogglePauseCommand.Execute(null);
+            args.Handled = true;
+            return true;
+        }
+        if (shift && !ctrl && args.Key == VirtualKey.P && ViewModel.HasMedia)
+        {
+            ViewModel.PreviousCommand.Execute(null);
+            args.Handled = true;
+            return true;
+        }
+        if (shift && !ctrl && args.Key == VirtualKey.N && ViewModel.HasMedia)
+        {
+            ViewModel.NextCommand.Execute(null);
+            args.Handled = true;
+            return true;
+        }
+        if (shift && !ctrl && args.Key == VirtualKey.S && ViewModel.Properties?.IsVideo == true)
+        {
+            ViewModel.SaveSnapshotAsCommand.Execute(null);
+            args.Handled = true;
+            return true;
+        }
+        if (!ctrl) return false;
+        if (shift)
+        {
+            switch (args.Key)
+            {
+                case VirtualKey.E when ViewModel.IsEqualiserInstalled && ViewModel.HasMedia:
+                    ViewModel.OpenEqualiserCommand.Execute(null);
+                    break;
+                case VirtualKey.R when ViewModel.Properties?.IsVideo == true:
+                    ViewModel.RunAdvancedActionCommand.Execute(AdvancedPlaybackActions.All.First(a => a.Label == "Action_Rotate_Clockwise"));
+                    break;
+                case VirtualKey.Z when ViewModel.CanSetVideoFit:
+                    ViewModel.ToggleVideoFitCommand.Execute(null);
+                    break;
+                default:
+                    return false;
+            }
+            args.Handled = true;
+            return true;
+        }
+        switch (args.Key)
+        {
+            case VirtualKey.O when ViewModel.CanOpenSource:
+                ViewModel.OpenFilesCommand.Execute(null);
+                break;
+            case VirtualKey.I when ViewModel.AmmExtensionLoaded && ViewModel.HasMedia:
+                ViewModel.TogglePropertiesCommand.Execute(null);
+                break;
+            case VirtualKey.K when ViewModel.HasMedia:
+                CastFlyoutHelper.ShowCastFlyout(OptionsButton, ViewModel);
+                break;
+            case VirtualKey.Q when ViewModel.HasMultipleFiles:
+                ViewModel.ToggleQueueCommand.Execute(null);
+                break;
+            case VirtualKey.P when ViewModel.HasMedia:
+                ViewModel.TogglePauseCommand.Execute(null);
+                break;
+            case VirtualKey.S when ViewModel.CanShuffle:
+                ViewModel.ToggleShuffleCommand.Execute(null);
+                break;
+            case VirtualKey.R when ViewModel.CanRepeat:
+                ViewModel.ToggleRepeatCommand.Execute(null);
+                break;
+            case VirtualKey.G when GitHubFeedback.Available:
+                _ = GitHubFeedback.OpenAsync();
+                break;
+            default:
+                return false;
+        }
+        args.Handled = true;
+        return true;
+    }
+
+    private static bool IsKeyDown(VirtualKey key) =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
     private void OnOpenFilesFlyoutOpening(object? sender, object args) => ViewModel.RefreshDiscAvailability();
 
@@ -728,7 +934,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void OnQueueTabsSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        queueAlbumTabSelected = QueueTabs.SelectedIndex == 1;
+        queueAlbumTabSelected = QueueTabs.SelectedIndex == 1 && QueueTabs.Visibility == Visibility.Visible;
         RefreshQueueList();
     }
 
@@ -798,7 +1004,58 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void OnQueuePlayPauseClick(object sender, RoutedEventArgs args)
     {
+        if (sender is FrameworkElement { Tag: QueueItem { IsCurrent: false } item })
+        {
+            ViewModel.PlayQueueItemCommand.Execute(item);
+            return;
+        }
         if (ViewModel.TogglePauseCommand.CanExecute(null)) ViewModel.TogglePauseCommand.Execute(null);
+    }
+
+    private void OnMoveQueueItemUpClick(object sender, RoutedEventArgs args)
+    {
+        if (sender is FrameworkElement { Tag: QueueItem item }) ViewModel.MoveQueueItemUpCommand.Execute(item);
+    }
+
+    private void OnMoveQueueItemDownClick(object sender, RoutedEventArgs args)
+    {
+        if (sender is FrameworkElement { Tag: QueueItem item }) ViewModel.MoveQueueItemDownCommand.Execute(item);
+    }
+
+    private void OnQueueRowRightTapped(object sender, RightTappedRoutedEventArgs args)
+    {
+        if (sender is not Border { DataContext: QueueItem item }) return;
+        args.Handled = true;
+        var flyout = BuildQueueItemFlyout(item);
+        flyout.ShowAt((FrameworkElement)sender, args.GetPosition((FrameworkElement)sender));
+    }
+
+    private void OnQueueRightTapped(object sender, RightTappedRoutedEventArgs args)
+    {
+        if (args.Handled) return;
+        var flyout = BuildQueueAreaFlyout();
+        flyout.ShowAt(QueueList, args.GetPosition(QueueList));
+    }
+
+    private MenuFlyout BuildQueueItemFlyout(QueueItem item)
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_PlayItem.Text"), Icon = new FontIcon { FontFamily = (FontFamily)Application.Current.Resources["MediaPlayerIcons"], Glyph = "\uE768" }, Command = ViewModel.PlayQueueItemCommand, CommandParameter = item });
+        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Menu_Open_File_Location.Text"), Icon = new FontIcon { Glyph = "\uE838" }, Command = ViewModel.OpenQueueItemFileLocationCommand, CommandParameter = item, IsEnabled = !MediaSource.IsStream(item.Path) && !MediaSource.IsDisc(item.Path) && System.IO.File.Exists(item.Path) });
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_MoveUp.Text"), Icon = new FontIcon { Glyph = "\uE70E" }, Command = ViewModel.MoveQueueItemUpCommand, CommandParameter = item, IsEnabled = item.Index > 0 });
+        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_MoveDown.Text"), Icon = new FontIcon { Glyph = "\uE70D" }, Command = ViewModel.MoveQueueItemDownCommand, CommandParameter = item, IsEnabled = item.Index < ViewModel.QueueItems.Count - 1 });
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_RemoveItem.Text"), Icon = new FontIcon { Glyph = "\uE74D" }, Command = ViewModel.RemoveQueueItemCommand, CommandParameter = item });
+        return flyout;
+    }
+
+    private MenuFlyout BuildQueueAreaFlyout()
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(new ToggleMenuFlyoutItem { Text = Strings.Get("Queue_Shuffle.Text"), IsChecked = ViewModel.IsShuffling, Command = ViewModel.ToggleShuffleCommand, IsEnabled = ViewModel.CanShuffle });
+        flyout.Items.Add(new ToggleMenuFlyoutItem { Text = ViewModel.RepeatText, IsChecked = ViewModel.IsRepeating, Command = ViewModel.ToggleRepeatCommand, IsEnabled = ViewModel.CanRepeat });
+        return flyout;
     }
 
     private void OnQueueRowPointerEntered(object sender, PointerRoutedEventArgs args)
@@ -814,24 +1071,25 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private void SetQueueRowHovered(Border row, bool hovered)
     {
         var isCurrent = row.DataContext is QueueItem { IsCurrent: true };
-        var showPlayPause = hovered && isCurrent;
         var host = FindDescendant<Grid>(row, g => g.Name == "WaveformHost");
         if (host is not null)
         {
             var bars = host.Children.OfType<Rectangle>().ToList();
-            foreach (var bar in bars) bar.Visibility = showPlayPause ? Visibility.Collapsed : Visibility.Visible;
-            if (FindDescendant<Button>(host, b => b.Name == "QueuePlayPauseButton") is { } button)
+            foreach (var bar in bars) bar.Visibility = hovered || !isCurrent ? Visibility.Collapsed : Visibility.Visible;
+            if (FindDescendant<Button>(row, b => b.Name == "QueuePlayPauseButton") is { } button)
             {
-                button.Visibility = showPlayPause ? Visibility.Visible : Visibility.Collapsed;
+                button.Tag = row.DataContext;
+                button.Visibility = hovered ? Visibility.Visible : Visibility.Collapsed;
                 if (FindDescendant<FontIcon>(button, i => i.Name == "QueuePlayPauseIcon") is { } icon)
                 {
-                    icon.Glyph = ViewModel.PlayPauseGlyph;
-                    icon.FontSize = hovered ? 18 : 16;
+                    icon.Glyph = isCurrent ? ViewModel.PlayPauseGlyph : "\uE768";
+                    icon.FontSize = 18;
                 }
                 button.Width = 40;
                 button.Height = 40;
             }
         }
+        if (FindDescendant<StackPanel>(row, p => p.Name == "QueueMoveButtons") is { } moves) moves.Opacity = hovered ? 1 : 0;
         if (FindDescendant<Button>(row, b => b.Name == "QueueRemoveButton") is { } remove) remove.Opacity = hovered ? 1 : 0;
     }
 
@@ -922,6 +1180,44 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         menus.Hide();
         UpdatePopupSizes();
         AdvancedConsoleAnchor.Flyout.ShowAt(OptionsButton);
+    }
+
+    private void OnVideoFitClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.IsZoomedToFill)
+        {
+            VideoFitButton.IsChecked = true;
+            menus.Aspect.ShowAt(VideoFitButton);
+            return;
+        }
+        ViewModel.ToggleVideoFitCommand.Execute(null);
+    }
+
+    // ItemClick fires only for user clicks, so the bound current-chapter selection does not seek.
+    private void OnChapterClick(object sender, ItemClickEventArgs args)
+    {
+        if (args.ClickedItem is not ChapterItem chapter) return;
+        ViewModel.SeekToChapterAt(chapter.TimeMs);
+        ChaptersFlyout.Hide();
+    }
+
+    private void OnSkipIntroClick(object sender, RoutedEventArgs args) => ViewModel.SkipIntro();
+
+    private void OnVideoTapped(object sender, TappedRoutedEventArgs args)
+    {
+        if (!ViewModel.HasMedia || args.OriginalSource is TextBox) return;
+        TogglePlayPauseWithOverlay();
+        args.Handled = true;
+    }
+
+    private void TogglePlayPauseWithOverlay()
+    {
+        ViewModel.TogglePauseCommand.Execute(null);
+        PlayPauseOverlayGlyph.Glyph = ViewModel.PlayPauseGlyph;
+        PlayPauseOverlay.Visibility = Visibility.Visible;
+        PlayPauseOverlay.Opacity = 1;
+        overlayHideTimer.Stop();
+        overlayHideTimer.Start();
     }
 
     private void OnVideoRightTapped(object sender, RightTappedRoutedEventArgs args)
@@ -1029,9 +1325,14 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] private static extern bool IsChild(IntPtr parent, IntPtr child);
 
+    // Live seeks while dragging are throttled so playback is not flooded with seek requests.
+    private static readonly TimeSpan LiveSeekInterval = TimeSpan.FromMilliseconds(500);
+    private DateTime lastLiveSeek = DateTime.MinValue;
+
     private void OnSeekPressed(object sender, PointerRoutedEventArgs args)
     {
         seeking = true;
+        lastLiveSeek = DateTime.MinValue;
         UpdateSeekToolTip(args.GetCurrentPoint(SeekSlider).Position.X, SeekSlider.Value);
     }
 
@@ -1055,10 +1356,16 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void OnSeekValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs args)
     {
-        if (!seeking) return;
         var ratio = SeekSlider.Maximum > 0 ? Math.Clamp(args.NewValue / SeekSlider.Maximum, 0, 1) : 0;
+        SeekChapterBar.Progress = ratio;
+        if (!seeking) return;
         var x = 10 + ratio * Math.Max(0, SeekSlider.ActualWidth - 20);
         UpdateSeekToolTip(x, args.NewValue);
+
+        var now = DateTime.UtcNow;
+        if (now - lastLiveSeek < LiveSeekInterval) return;
+        lastLiveSeek = now;
+        ViewModel.Seek(args.NewValue);
     }
 
     private void UpdateSeekToolTipFromPointer(double pointerX)
@@ -1215,26 +1522,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             ? (ControlsSurface.ActualHeight > 0 ? ControlsSurface.ActualHeight : 116)
             : 24;
         var availableH = Math.Max(96, winH - controlsH - 64);
-
-        if (ViewModel.LayoutMode == PlayerLayoutMode.WindowsMediaPlayer)
-        {
-            var artSize = Math.Clamp(Math.Min(leftAreaWidth, availableH), 110, 320);
-            MusicArtworkFrame.Width = artSize;
-            MusicArtworkFrame.Height = artSize;
-            MusicArtwork.Width = artSize;
-            MusicArtwork.Height = artSize;
-            MusicInfoPanel.Visibility = Visibility.Collapsed;
-            MusicNowPlaying.ColumnSpacing = 0;
-            MusicNowPlaying.RowSpacing = 0;
-            ToolTipService.SetToolTip(MusicArtworkFrame, null);
-            const double wmpTargetX = 0;
-            if (Math.Abs(wmpTargetX - lastMusicShiftX) > 0.5)
-            {
-                lastMusicShiftX = wmpTargetX;
-                HoverAnimation.AnimateX(MusicNowPlaying, wmpTargetX, 260);
-            }
-            return;
-        }
 
         // Measure natural info size dynamically instead of relying on fixed width breakpoints
         MusicInfoPanel.Visibility = Visibility.Visible;

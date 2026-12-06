@@ -59,6 +59,9 @@
   <data name="Settings_Theme_Dark.Content" xml:space="preserve">
     <value>Oscuro</value>
   </data>
+  <data name="Settings_LanguageCommand.Label" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
   <data name="Settings_Language.Header" xml:space="preserve">
     <value>Idioma</value>
   </data>
@@ -73,18 +76,6 @@
   </data>
   <data name="Settings_Language_EsES.Content" xml:space="preserve">
     <value>Español (España)</value>
-  </data>
-  <data name="Settings_PlayerLayout.Header" xml:space="preserve">
-    <value>Diseño del reproductor</value>
-  </data>
-  <data name="Settings_PlayerLayout.Description" xml:space="preserve">
-    <value>Elige el estilo de la interfaz del reproductor</value>
-  </data>
-  <data name="Settings_PlayerLayout_Rise.Content" xml:space="preserve">
-    <value>Rise Media Player</value>
-  </data>
-  <data name="Settings_PlayerLayout_Wmp.Content" xml:space="preserve">
-    <value>Windows Media Player</value>
   </data>
   <data name="Settings_Backdrop.Header" xml:space="preserve">
     <value>Fondo de reproducción actual</value>
@@ -151,6 +142,21 @@
   </data>
   <data name="Settings_SubtitleBottomMargin.Header" xml:space="preserve">
     <value>Margen inferior</value>
+  </data>
+  <data name="Settings_SubtitlePadding.Header" xml:space="preserve">
+    <value>Relleno del cuadro</value>
+  </data>
+  <data name="Settings_SubtitleCornerRadius.Header" xml:space="preserve">
+    <value>Radio de esquina del cuadro</value>
+  </data>
+  <data name="Settings_SubtitleBlur.Header" xml:space="preserve">
+    <value>Desenfoque de sombra</value>
+  </data>
+  <data name="Settings_SubtitleFont.Header" xml:space="preserve">
+    <value>Fuente de subtítulos</value>
+  </data>
+  <data name="Settings_SubtitleFont_Default.Text" xml:space="preserve">
+    <value>Fuente predeterminada</value>
   </data>
   <data name="Settings_CrossfadeLength.Description" xml:space="preserve">
     <value>Duración del fundido en segundos</value>
@@ -410,6 +416,30 @@
   <data name="Settings_OpenDefaultApps.Content" xml:space="preserve">
     <value>Abrir Aplicaciones predeterminadas</value>
   </data>
+  <data name="Settings_Segment_Library.Content" xml:space="preserve">
+    <value>Biblioteca</value>
+  </data>
+  <data name="Settings_Segment_About.Content" xml:space="preserve">
+    <value>Acerca de</value>
+  </data>
+  <data name="Settings_Segment_Playback.Content" xml:space="preserve">
+    <value>Reproducción</value>
+  </data>
+  <data name="Settings_Segment_Personalise.Content" xml:space="preserve">
+    <value>Personalización</value>
+  </data>
+  <data name="Settings_ManageExtensionsCommand.Label" xml:space="preserve">
+    <value>Administrar extensiones</value>
+  </data>
+  <data name="Settings_ManageExtensions.Title" xml:space="preserve">
+    <value>Administrar extensiones</value>
+  </data>
+  <data name="Settings_NoExtensions.Text" xml:space="preserve">
+    <value>No hay extensiones instaladas.</value>
+  </data>
+  <data name="Settings_Done.Text" xml:space="preserve">
+    <value>Listo</value>
+  </data>
   <data name="Settings_Segment_Core.Content" xml:space="preserve">
     <value>Reproductor</value>
   </data>
@@ -585,10 +615,10 @@
     <value>Letras</value>
   </data>
   <data name="Transport_Tracks.AutomationProperties.Name" xml:space="preserve">
-    <value>Pistas</value>
+    <value>Subtitulos</value>
   </data>
   <data name="Transport_Tracks.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Pistas</value>
+    <value>Subtitulos y pistas de audio</value>
   </data>
   <data name="Transport_NowPlayingOptions.AutomationProperties.Name" xml:space="preserve">
     <value>MÁs opciones</value>
@@ -745,6 +775,21 @@
   </data>
   <data name="Queue_Remove.ToolTipService.ToolTip" xml:space="preserve">
     <value>Quitar de la cola</value>
+  </data>
+  <data name="Queue_PlayItem.Text" xml:space="preserve">
+    <value>Reproducir</value>
+  </data>
+  <data name="Queue_MoveUp.Text" xml:space="preserve">
+    <value>Subir</value>
+  </data>
+  <data name="Queue_MoveDown.Text" xml:space="preserve">
+    <value>Bajar</value>
+  </data>
+  <data name="Queue_Shuffle.Text" xml:space="preserve">
+    <value>Aleatorio</value>
+  </data>
+  <data name="Queue_RemoveItem.Text" xml:space="preserve">
+    <value>Quitar</value>
   </data>
   <data name="Queue_Empty.Text" xml:space="preserve">
     <value>AÚn no hay nada en la cola</value>
@@ -1009,15 +1054,6 @@
   <data name="Menu_Add_Visualiser.Text" xml:space="preserve">
     <value>Añadir visualización (.milk, .avs)...</value>
   </data>
-  <data name="Menu_Player_Layout.Text" xml:space="preserve">
-    <value>Diseño del reproductor</value>
-  </data>
-  <data name="Menu_Layout_Default.Text" xml:space="preserve">
-    <value>Predeterminado</value>
-  </data>
-  <data name="Menu_Layout_Wmp.Text" xml:space="preserve">
-    <value>Windows Media Player</value>
-  </data>
   <data name="Menu_Subtitles.Text" xml:space="preserve">
     <value>Subtítulos</value>
   </data>
@@ -1090,6 +1126,21 @@
   <data name="Menu_Video_Fit.Text" xml:space="preserve">
     <value>Ajuste de vídeo</value>
   </data>
+  <data name="Menu_Aspect_Ratio.Text" xml:space="preserve">
+    <value>Relacion de aspecto</value>
+  </data>
+  <data name="Menu_Aspect_Fit.Text" xml:space="preserve">
+    <value>Ajustar</value>
+  </data>
+  <data name="Menu_Aspect_Fill.Text" xml:space="preserve">
+    <value>Llenar</value>
+  </data>
+  <data name="Menu_Aspect_Custom.Text" xml:space="preserve">
+    <value>Personalizada</value>
+  </data>
+  <data name="Menu_Aspect_Custom_Title.Text" xml:space="preserve">
+    <value>Relacion de aspecto personalizada</value>
+  </data>
   <data name="Menu_Fit_Window.Text" xml:space="preserve">
     <value>Ajustar a la ventana</value>
   </data>
@@ -1121,10 +1172,40 @@
     <value>Configuración</value>
   </data>
   <data name="Menu_Load_Subtitle.Text" xml:space="preserve">
-    <value>Cargar subtítulo externo...</value>
+    <value>Cargar externo...</value>
+  </data>
+  <data name="Menu_Load_Audio.Text" xml:space="preserve">
+    <value>Cargar audio externo...</value>
+  </data>
+  <data name="Vm_Loaded_Audio.Text" xml:space="preserve">
+    <value>Audio cargado: {0}</value>
+  </data>
+  <data name="Player_Chapters_Header.Text" xml:space="preserve">
+    <value>Capítulos</value>
   </data>
   <data name="Menu_Off.Text" xml:space="preserve">
     <value>Desactivado</value>
+  </data>
+  <data name="Menu_Other_Languages.Text" xml:space="preserve">
+    <value>Más idiomas</value>
+  </data>
+  <data name="Menu_Back.Text" xml:space="preserve">
+    <value>Atrás</value>
+  </data>
+  <data name="Player_Skip_Intro.Text" xml:space="preserve">
+    <value>Saltar introducciÃ³n</value>
+  </data>
+  <data name="Menu_Subtitle_Options.Text" xml:space="preserve">
+    <value>Opciones de subtÃ­tulos</value>
+  </data>
+  <data name="Menu_Audio_Track_Options.Text" xml:space="preserve">
+    <value>Opciones de pistas de audio</value>
+  </data>
+  <data name="Menu_Timing_Offset.Text" xml:space="preserve">
+    <value>Desfase de sincronizacion</value>
+  </data>
+  <data name="Menu_Timing_Ms.Text" xml:space="preserve">
+    <value>{0} ms</value>
   </data>
   <data name="Menu_Group_Tracks.Text" xml:space="preserve">
     <value>Pistas y capítulos</value>
@@ -1313,16 +1394,22 @@
     <value>Menos gamma</value>
   </data>
   <data name="Action_Aspect_Auto.Text" xml:space="preserve">
-    <value>Relación de aspecto: automática</value>
+    <value>Auto</value>
   </data>
   <data name="Action_Aspect_16_9.Text" xml:space="preserve">
-    <value>Relación de aspecto: 16:9</value>
+    <value>16:9</value>
   </data>
   <data name="Action_Aspect_4_3.Text" xml:space="preserve">
-    <value>Relación de aspecto: 4:3</value>
+    <value>4:3</value>
+  </data>
+  <data name="Action_Aspect_1_85_1.Text" xml:space="preserve">
+    <value>1.85:1</value>
+  </data>
+  <data name="Action_Aspect_1_1.Text" xml:space="preserve">
+    <value>1:1</value>
   </data>
   <data name="Action_Aspect_21_9.Text" xml:space="preserve">
-    <value>Relación de aspecto: 21:9</value>
+    <value>21:9</value>
   </data>
   <data name="Action_Reset_Video.Text" xml:space="preserve">
     <value>Restablecer ajustes de vídeo</value>

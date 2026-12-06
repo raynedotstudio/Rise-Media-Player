@@ -122,7 +122,7 @@ public sealed partial class ShellWindow : Window
 
         if (args.PropertyName is nameof(PlayerViewModel.HasMedia) or nameof(PlayerViewModel.IsImmersive)
             or nameof(PlayerViewModel.IsVisualising) or nameof(PlayerViewModel.Properties)
-            or nameof(PlayerViewModel.LayoutMode) or nameof(PlayerViewModel.VisualiserMode)
+            or nameof(PlayerViewModel.VisualiserMode)
             or nameof(PlayerViewModel.IsBusy)) ShowPage();
     }
 
@@ -363,7 +363,7 @@ public sealed partial class ShellWindow : Window
             SetTitleBar(PlayerTitleBar);
         PlayerTitleBar.RequestedTheme = ViewModel.HasMedia && (ViewModel.Properties?.IsVideo == true || ViewModel.IsVisualising) ? ElementTheme.Dark : ElementTheme.Default;
         var video = ViewModel.HasMedia && ViewModel.Properties?.IsVideo == true;
-        PlayerTitleBar.Title = !ViewModel.HasMedia || ViewModel.LayoutMode == PlayerLayoutMode.WindowsMediaPlayer
+        PlayerTitleBar.Title = !ViewModel.HasMedia
             ? "Rise Media Player"
             : video ? (ViewModel.Properties?.Title ?? "Rise Media Player") : "Now playing";
         PlayerTitleBar.Background = null;

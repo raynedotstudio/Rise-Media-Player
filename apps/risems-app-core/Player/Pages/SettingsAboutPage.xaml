@@ -1,0 +1,78 @@
+<UserControl x:Class="Rise.App.Player.SettingsAboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <UserControl.Resources>
+        <Style x:Key="SettingsSectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,24,0,8" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel x:Name="AboutSection" Spacing="2" HorizontalAlignment="Stretch">
+        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAbout" />
+
+        <controls:SettingsExpander x:Uid="Settings_About">
+            <controls:SettingsExpander.HeaderIcon>
+                <ImageIcon Source="ms-appx:///Assets/App/StoreLogo.png" />
+            </controls:SettingsExpander.HeaderIcon>
+            <controls:SettingsExpander.Content>
+                <HyperlinkButton x:Name="AboutGitHubButton" NavigateUri="https://github.com/raynedotstudio/rise-media-player" x:Uid="Settings_AboutGitHubLink" />
+            </controls:SettingsExpander.Content>
+            <controls:SettingsExpander.Items>
+                <controls:SettingsCard x:Uid="Settings_Credits_Rayne">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/raynedotstudio" Content="github.com/raynedotstudio" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_Mpv">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/mpv-player/mpv" Content="github.com/mpv-player/mpv" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_Ffmpeg">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/shinchiro/mpv-winbuild-cmake" Content="github.com/shinchiro/mpv-winbuild-cmake" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_Vlc">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/videolan/vlc" Content="github.com/videolan/vlc" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_Lrclib">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/tranxuanthang/lrclib" Content="github.com/tranxuanthang/lrclib" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_Unison">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://docs.betterlyrics.org/unison" Content="docs.betterlyrics.org/unison" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_WindowsAppSdk">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/microsoft/WindowsAppSDK" Content="github.com/microsoft/WindowsAppSDK" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_CommunityToolkit">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/CommunityToolkit/Windows" Content="github.com/CommunityToolkit/Windows" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_Credits_TagLib">
+                    <controls:SettingsCard.Content>
+                        <HyperlinkButton NavigateUri="https://github.com/mono/taglib-sharp" Content="github.com/mono/taglib-sharp" />
+                    </controls:SettingsCard.Content>
+                </controls:SettingsCard>
+            </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
+        <controls:SettingsCard x:Uid="Settings_DefaultPlayer">
+            <controls:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE713;" />
+            </controls:SettingsCard.HeaderIcon>
+            <Button x:Uid="Settings_OpenDefaultApps" Click="OnOpenDefaultAppsClick" />
+        </controls:SettingsCard>
+    </StackPanel>
+</UserControl>

@@ -10,7 +10,7 @@ internal static class DataTransferManagerInterop
 
     [ComImport]
     [Guid("3A3DCD6C-3EAB-43DC-BCDE-45671CE800C8")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IDataTransferManagerInterop
     {
         IntPtr GetForWindow([In] IntPtr appWindow, [In] ref Guid riid);
@@ -39,15 +39,8 @@ internal static class DataTransferManagerInterop
                 var interop = (IDataTransferManagerInterop)Marshal.GetObjectForIUnknown(factoryPtr);
                 var dtiid = DataTransferManagerIid;
                 var dtmPtr = interop.GetForWindow(hwnd, ref dtiid);
-                try
-                {
-                    var dtm = WinRT.MarshalInterface<Windows.ApplicationModel.DataTransfer.DataTransferManager>.FromAbi(dtmPtr);
-                    onDataRequested(dtm);
-                }
-                finally
-                {
-                    Marshal.Release(dtmPtr);
-                }
+                var dtm = WinRT.MarshalInterface<Windows.ApplicationModel.DataTransfer.DataTransferManager>.FromAbi(dtmPtr);
+                onDataRequested(dtm);
                 interop.ShowShareUIForWindow(hwnd);
             }
             finally

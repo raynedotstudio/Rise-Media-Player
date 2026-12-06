@@ -1,0 +1,6 @@
+<UserControl
+    x:Class="Rise.App.Player.Controls.ChapterProgressBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid x:Name="SegmentsGrid" ColumnSpacing="1" VerticalAlignment="Center" />
+</UserControl>
