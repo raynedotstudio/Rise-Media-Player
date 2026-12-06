@@ -24,11 +24,12 @@
 > This repo contains the core media player component of the Rise Media suite of applications. Other parts of the suite can be found under Rise Media repos.
 
 ## Downloads
+
+[Download latest release for Windows (x64, x86, ARM64)](https://github.com/raynedotstudio/rise-media-player/releases/latest)
+
 > [!NOTE]
 > While Rise Media Player is in a stable beta release, features are subject to change and bugs may occur. 
 > Components, other apps within the Rise Media suite, .risepack and .risex extensions are in very early versions and will contain bugs and may cause crashes.
-
-First downloads coming Saturday, 5th December at 6PM GMT
 
 ## Rise Media Repositories
 
