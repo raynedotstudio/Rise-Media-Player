@@ -5,8 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Windows.Storage;
-using Windows.System;
 
 namespace Rise.App.Player;
 
@@ -19,28 +17,25 @@ internal sealed class EqualiserState
     public long Revision { get; set; }
 }
 
+// Shares equaliser state with the separate RiseMS equaliser app through a JSON file.
 internal static class EqualiserBridge
 {
-    private static readonly string SharedStateFilePath = ResolveSharedStateFilePath();
+    internal const string ReleasesUrl = "https://github.com/raynedotstudio/risems-equaliser/releases";
+    private const string EqualiserUri = "risems-equaliser://open";
+
+    private static string? sharedStateFilePath;
     private static long lastKnownWriteTicks = -1;
     private static EqualiserState cachedState = new();
 
-    private static string ResolveSharedStateFilePath()
+    // Hosts can point the shared state at a platform-specific location (for example, a publisher cache folder). Defaults to the app storage root.
+    internal static void SetSharedStateFolder(string folder)
     {
-        try
-        {
-            var folder = ApplicationData.Current.GetPublisherCacheFolder("RiseEqualiser");
-            return Path.Combine(folder.Path, "equaliser.json");
-        }
-        catch
-        {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RiseMediaPlayer");
-            Directory.CreateDirectory(dir);
-            return Path.Combine(dir, "equaliser.json");
-        }
+        Directory.CreateDirectory(folder);
+        sharedStateFilePath = Path.Combine(folder, "equaliser.json");
+        lastKnownWriteTicks = -1;
     }
 
-    internal const string ReleasesUrl = "https://github.com/raynedotstudio/risems-equaliser/releases";
+    private static string SharedStateFilePath => sharedStateFilePath ??= Path.Combine(AppStorage.Root, "equaliser.json");
 
     internal static readonly int[] Frequencies = { 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
 
@@ -112,13 +107,15 @@ internal static class EqualiserBridge
         return $"lavfi=[{string.Join(",", filters)}]";
     }
 
+    // Hosts report whether the equaliser component is switched on in settings.
+    internal static Func<bool> IsEnabled = () => true;
+
     internal static async Task<bool> IsInstalledAsync()
     {
-        if (!PlayerSettings.IsComponentEnabled("Equaliser")) return false;
+        if (!IsEnabled()) return false;
         try
         {
-            var support = await Launcher.QueryUriSupportAsync(new Uri("risems-equaliser://open"), LaunchQuerySupportType.Uri);
-            if (support == LaunchQuerySupportStatus.Available) return true;
+            if (await ExternalLauncher.CanLaunchUriAsync(new Uri(EqualiserUri))) return true;
         }
         catch { }
         return FindSiblingExecutable() != null;
@@ -128,7 +125,7 @@ internal static class EqualiserBridge
     {
         try
         {
-            if (await Launcher.LaunchUriAsync(new Uri("risems-equaliser://open"))) return;
+            if (await ExternalLauncher.LaunchUriAsync(new Uri(EqualiserUri))) return;
         }
         catch { }
         var exe = FindSiblingExecutable();

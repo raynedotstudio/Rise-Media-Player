@@ -1,23 +1,28 @@
 using System;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Windows.ApplicationModel;
 
-namespace Rise.App.Player.Services;
+namespace Rise.App.Player;
 
 // Checks GitHub for a newer app release. The user is sent to the release page to download it.
-internal static class AppUpdateService
+public static class AppUpdateService
 {
     internal const string LatestReleaseUrl = "https://api.github.com/repos/raynedotstudio/Rise-Media-Player/releases/latest";
 
-    internal sealed record AppRelease(string Version, string PageUrl);
+    public sealed record AppRelease(string Version, string PageUrl);
+
+    private static Func<Version>? currentVersion;
+
+    // Hosts supply the running version (for example, the MSIX package version). Without a provider the update check is skipped.
+    public static void SetCurrentVersionProvider(Func<Version> provider) => currentVersion = provider;
 
     // Returns the latest release if it is newer than the running app, otherwise null.
     // Returns null if the check fails, so the update check never affects startup.
-    internal static async Task<AppRelease?> FindUpdateAsync()
+    public static async Task<AppRelease?> FindUpdateAsync()
     {
         try
         {
+            if (currentVersion is null) return null;
             using var http = new System.Net.Http.HttpClient();
             http.DefaultRequestHeaders.UserAgent.ParseAdd("RiseMediaPlayer");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
@@ -30,18 +35,11 @@ internal static class AppUpdateService
             var version = tag.TrimStart('v', 'V');
             if (!Version.TryParse(version, out var latest) || string.IsNullOrEmpty(pageUrl)) return null;
 
-            return latest > CurrentVersion() ? new AppRelease(version, pageUrl) : null;
+            return latest > currentVersion() ? new AppRelease(version, pageUrl) : null;
         }
         catch (Exception)
         {
             return null;
         }
-    }
-
-    // Reads the installed MSIX version. Throws if the app isn't packaged, which the caller treats as "no update check".
-    private static Version CurrentVersion()
-    {
-        var v = Package.Current.Id.Version;
-        return new Version(v.Major, v.Minor, v.Build, v.Revision);
     }
 }

@@ -52,14 +52,18 @@ public sealed partial class ShellWindow : Window
     private bool startupComplete;
     private bool homeExiting;
     private bool pageAnimating;
-    private readonly Rise.App.Player.Services.WindowsMediaControls? mediaControls;
+    private readonly IMediaControls? mediaControls;
     public PlayerViewModel ViewModel { get; }
 
     public ShellWindow()
     {
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var playback = new MpvPlaybackService();
-        ViewModel = new PlayerViewModel(playback, new WindowsFilePicker(handle), new WindowsFolderPicker(handle), new UiDispatcher(DispatcherQueue));
+        ViewModel = new PlayerViewModel(
+            playback,
+            ShellPlatform.FilePickerFactory!(handle),
+            ShellPlatform.FolderPickerFactory!(handle),
+            ShellPlatform.DispatcherFactory!(DispatcherQueue));
         InitializeComponent();
         playerPage = new PlayerPage(ViewModel, handle);
         homePage = new HomePage(ViewModel);
@@ -84,7 +88,7 @@ public sealed partial class ShellWindow : Window
             mediaControls.CommandRequested += (_, command) => DispatcherQueue.TryEnqueue(async () => await ViewModel.HandleTransportCommandAsync(command));
             ViewModel.TransportStateChanged += (_, _) => UpdateMediaControls();
         }
-        WindowLayout.RequestedTheme = PlayerSettings.LoadTheme();
+        WindowLayout.RequestedTheme = ThemeSettings.LoadTheme();
         AppWindow.Changed += OnAppWindowChanged;
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -231,7 +235,7 @@ public sealed partial class ShellWindow : Window
     private async void OnAppUpdateOpenClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         if (pendingAppUpdateUrl is null) return;
-        await Windows.System.Launcher.LaunchUriAsync(new Uri(pendingAppUpdateUrl));
+        await ExternalLauncher.LaunchUriAsync(new Uri(pendingAppUpdateUrl));
     }
 
     private async Task CheckForExtensionUpdatesAsync()
@@ -563,9 +567,9 @@ public sealed partial class ShellWindow : Window
         ShowPage();
     }
 
-    private static WindowsMediaControls? TryCreateMediaControls(IntPtr handle)
+    private static IMediaControls? TryCreateMediaControls(IntPtr handle)
     {
-        try { return new WindowsMediaControls(handle); }
+        try { return ShellPlatform.MediaControlsFactory?.Invoke(handle); }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"SMTC init failed: {ex}");
@@ -609,7 +613,7 @@ public sealed partial class ShellWindow : Window
         playerPage.HideMenus();
         amm.ShowProperties(
             data,
-            handle => new Player.WindowsMediaPropertyStorage(handle),
+            ShellPlatform.PropertyStorageFactory!,
             ViewModel.SaveMediaTagsAsync,
             Player.Extensions.LyricsExtensionHost.Provider);
     }
@@ -623,7 +627,7 @@ public sealed partial class ShellWindow : Window
         amm.ShowConvert(
             ViewModel.Properties.Path,
             ViewModel.Properties.IsVideo,
-            handle => new Player.WindowsMediaPropertyStorage(handle),
+            ShellPlatform.PropertyStorageFactory!,
             new Player.MpvMediaConverter());
     }
 

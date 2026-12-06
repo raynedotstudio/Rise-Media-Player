@@ -37,6 +37,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\risems_ex_contracts\risems_ex_contracts.csproj" />
+    <ProjectReference Include="..\..\risems_player_core\risems_player_core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />

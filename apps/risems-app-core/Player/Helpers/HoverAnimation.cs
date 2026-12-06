@@ -2,13 +2,17 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using System;
-using Windows.UI.ViewManagement;
 
 namespace Rise.App.Player;
 
-internal static class HoverAnimation
+public static class HoverAnimation
 {
     private sealed class State { internal Storyboard? Storyboard; }
+
+    // Each head registers whether the OS allows animations. Defaults to on.
+    private static Func<bool> animationsEnabled = () => true;
+
+    public static void RegisterAnimationsEnabled(Func<bool> check) => animationsEnabled = check ?? throw new ArgumentNullException(nameof(check));
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIElement, State> states = new();
 
     internal static void FadeIn(UIElement element) => Fade(element, true);
@@ -110,7 +114,7 @@ internal static class HoverAnimation
     {
         var state = states.GetOrCreateValue(owner);
         state.Storyboard = null;
-        if (!new UISettings().AnimationsEnabled) { completed?.Invoke(); return; }
+        if (!animationsEnabled()) { completed?.Invoke(); return; }
         var animation = new DoubleAnimation
         {
             From = from, To = to, Duration = TimeSpan.FromMilliseconds(milliseconds),

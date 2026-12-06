@@ -61,7 +61,7 @@ public sealed partial class SettingsView : UserControl
         RefreshExtensionList();
         ShowPage(0);
 
-        RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
+        RootGrid.RequestedTheme = ThemeSettings.LoadTheme();
         initializing = false;
         SyncControlsFromState();
     }
@@ -172,7 +172,7 @@ public sealed partial class SettingsView : UserControl
 
     private async void OnImportLocalClick(object sender, RoutedEventArgs e)
     {
-        var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
+        var path = await ExtensionStore.PickPackageAsync();
         if (path == null) return;
 
         var manifest = ExtensionStore.ReadLocalPackage(path);
@@ -200,7 +200,7 @@ public sealed partial class SettingsView : UserControl
         initializing = true;
         try
         {
-            SelectByTag(ThemeCombo, PlayerSettings.LoadTheme().ToString());
+            SelectByTag(ThemeCombo, ThemeSettings.LoadTheme().ToString());
             SelectByTag(LanguageCombo, PlayerSettings.LoadLanguage());
             SelectByTag(LayoutCombo, ViewModel.LayoutMode.ToString());
             SelectByTag(BackdropCombo, PlayerSettings.LoadNowPlayingBackdrop());
@@ -242,7 +242,7 @@ public sealed partial class SettingsView : UserControl
         ("Blue", "#0000FF"),
     ];
 
-    private void SyncSubtitleControls(PlayerSettings.SubtitleStyle style)
+    private void SyncSubtitleControls(SubtitleStyle style)
     {
         SubtitleSizeSlider.Value = style.FontSize;
         SubtitleShadowSlider.Value = style.ShadowDepth;
@@ -279,7 +279,7 @@ public sealed partial class SettingsView : UserControl
     {
         if (initializing || ThemeCombo.SelectedItem is not ComboBoxItem item) return;
         if (!Enum.TryParse<ElementTheme>(item.Tag?.ToString(), out var theme)) return;
-        PlayerSettings.SaveTheme(theme);
+        ThemeSettings.SaveTheme(theme);
         RootGrid.RequestedTheme = theme;
         onThemeChanged(theme);
     }
@@ -362,12 +362,12 @@ public sealed partial class SettingsView : UserControl
         var outline = SubtitleOutlineColourCombo?.SelectedItem as ComboBoxItem;
         var background = SubtitleBackgroundColourCombo?.SelectedItem as ComboBoxItem;
         if (text is null || outline is null || background is null || SubtitleSizeSlider is null) return;
-        var style = new PlayerSettings.SubtitleStyle(
+        var style = new SubtitleStyle(
             FontSize: (int)SubtitleSizeSlider.Value,
             TextColour: (string)text.Tag,
             Outline: SubtitleOutlineToggle.IsOn,
             OutlineColour: (string)outline.Tag,
-            OutlineSize: PlayerSettings.SubtitleStyle.Default.OutlineSize,
+            OutlineSize: SubtitleStyle.Default.OutlineSize,
             ShadowDepth: (int)SubtitleShadowSlider.Value,
             Background: SubtitleBackgroundToggle.IsOn,
             BackgroundColour: (string)background.Tag,
@@ -457,7 +457,7 @@ public sealed partial class SettingsView : UserControl
             AmmShowConvertToggle.IsOn);
         _ = System.Threading.Tasks.Task.Run(() =>
         {
-            try { ShellContextMenuRegistrar.Register(); }
+            try { ShellIntegration.RefreshShellMenu(); }
             catch { }
         });
     }
@@ -466,7 +466,7 @@ public sealed partial class SettingsView : UserControl
     {
         try
         {
-            PlayerSettings.SaveTheme(ElementTheme.Default);
+            ThemeSettings.SaveTheme(ElementTheme.Default);
             RootGrid.RequestedTheme = ElementTheme.Default;
             onThemeChanged(ElementTheme.Default);
 
@@ -609,7 +609,7 @@ public sealed partial class SettingsView : UserControl
 
         await System.Threading.Tasks.Task.Delay(150);
 
-        var origTheme = PlayerSettings.LoadTheme();
+        var origTheme = ThemeSettings.LoadTheme();
         var origLayout = ViewModel.LayoutMode;
         var origBackdrop = PlayerSettings.LoadNowPlayingBackdrop();
         var origVis = ViewModel.Visualisation;
@@ -625,7 +625,7 @@ public sealed partial class SettingsView : UserControl
         {
             SelectByTag(ThemeCombo, "Light");
             await System.Threading.Tasks.Task.Delay(50);
-            Check("AppTheme=Light", PlayerSettings.LoadTheme() == ElementTheme.Light && RootGrid.RequestedTheme == ElementTheme.Light);
+            Check("AppTheme=Light", ThemeSettings.LoadTheme() == ElementTheme.Light && RootGrid.RequestedTheme == ElementTheme.Light);
 
             SelectByTag(LayoutCombo, "WindowsMediaPlayer");
             await System.Threading.Tasks.Task.Delay(50);
@@ -681,7 +681,7 @@ public sealed partial class SettingsView : UserControl
             OnResetSettingsClick(this, new RoutedEventArgs());
             await System.Threading.Tasks.Task.Delay(450);
             Check("ResetSettings",
-                PlayerSettings.LoadTheme() == ElementTheme.Default &&
+                ThemeSettings.LoadTheme() == ElementTheme.Default &&
                 ViewModel.LayoutMode == PlayerLayoutMode.Default &&
                 ViewModel.Visualisation == AudioVisualisation.AlbumArt &&
                 !ViewModel.VisualiserMode &&
@@ -692,7 +692,7 @@ public sealed partial class SettingsView : UserControl
         }
         finally
         {
-            PlayerSettings.SaveTheme(origTheme);
+            ThemeSettings.SaveTheme(origTheme);
             onThemeChanged(origTheme);
             ViewModel.SelectPlayerLayoutCommand.Execute(origLayout.ToString());
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(origVis.ToString());

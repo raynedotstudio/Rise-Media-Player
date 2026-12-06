@@ -29,7 +29,7 @@ internal static class MediaSource
     {
         if (IsDisc(source))
         {
-            var (_, device) = DiscHelper.ParseDiscUri(source);
+            var (_, device) = DiscUri.ParseDiscUri(source);
             var label = source.StartsWith("cdda://", StringComparison.OrdinalIgnoreCase) ? "Audio CD" : "DVD Video";
             return string.IsNullOrEmpty(device) ? label : $"{label} ({device})";
         }

@@ -28,7 +28,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     private IntPtr renderContext;
     private Thread? eventThread;
     private TaskCompletionSource<bool>? loadCompletion;
-    private MidiPlayer? midi;
+    private IMidiBackend? midi;
     private Timer? midiCompletionTimer;
     private string currentPath = "";
     private volatile bool disposed;
@@ -93,7 +93,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     public int CrossfadeSeconds
     {
         get { lock (gate) return crossfadeSeconds; }
-        set { lock (gate) crossfadeSeconds = Math.Clamp(value, 0, PlayerSettings.MaxCrossfadeSeconds); }
+        set { lock (gate) crossfadeSeconds = Math.Clamp(value, 0, PlaybackLimits.MaxCrossfadeSeconds); }
     }
 
     private void ApplyEffectiveVolume()
@@ -420,7 +420,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             }
             else if (disc)
             {
-                (fullPath, discDevice) = DiscHelper.ParseDiscUri(fullPath);
+                (fullPath, discDevice) = DiscUri.ParseDiscUri(fullPath);
             }
             else if (Path.GetExtension(fullPath).Equals(".iso", StringComparison.OrdinalIgnoreCase))
             {
@@ -441,7 +441,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 {
                     StopCurrent();
                     currentPath = fullPath;
-                    midi = new MidiPlayer();
+                    midi = MidiPlayer.Create();
                     midi.Open(fullPath);
                     midiCompletionRaised = false;
                     midiWasPlaying = true;
@@ -545,7 +545,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             // Smaller audio output buffer, so the device has less queued audio to drain at a track change.
             MpvNative.mpv_set_option_string(player, "audio-buffer", "0.05");
             Check(MpvNative.mpv_initialize(player), "initialize libmpv");
-            foreach (var script in MpvPluginStore.ListPlugins())
+            foreach (var script in MpvPluginFolder.ListPlugins())
             {
                 try { MpvNative.Command(player, "load-script", script); }
                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Failed to load mpv plugin '{script}': {ex.Message}"); }

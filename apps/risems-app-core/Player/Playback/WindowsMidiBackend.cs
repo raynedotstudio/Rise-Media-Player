@@ -9,7 +9,8 @@ using System.Threading.Tasks;
 
 namespace Rise.App.Player;
 
-internal sealed class MidiPlayer : IDisposable
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+internal sealed class WindowsMidiBackend : IMidiBackend
 {
     private const string Alias = "rise_midi";
     private readonly BlockingCollection<Action> commands = new();
@@ -18,7 +19,9 @@ internal sealed class MidiPlayer : IDisposable
     private bool disposed;
     private string? stagedPath;
 
-    public MidiPlayer()
+    public bool IsSupported => true;
+
+    public WindowsMidiBackend()
     {
         // MCI devices belong to the thread that opens them.
         thread = new Thread(() =>

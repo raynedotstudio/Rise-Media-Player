@@ -2,15 +2,18 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 
 namespace Rise.App.Player;
 
-[SupportedOSPlatform("windows")]
 internal static class MpvNative
 {
-    private const string LibraryName = "libmpv-2.dll";
+    private const string LibraryName = "libmpv";
     private static readonly IntPtr LibraryHandle = LoadLibrary();
+
+    private static string FileName =>
+        OperatingSystem.IsWindows() ? "libmpv-2.dll" :
+        OperatingSystem.IsMacOS() ? "libmpv.2.dylib" :
+        "libmpv.so.2";
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct Event
@@ -59,7 +62,7 @@ internal static class MpvNative
                 Architecture.Arm64 => "ARM64",
                 _ => throw new PlatformNotSupportedException($"No libmpv runtime is provisioned for {RuntimeInformation.ProcessArchitecture}.")
             };
-            return Path.Combine(AppContext.BaseDirectory, "Native", architecture, LibraryName);
+            return Path.Combine(AppContext.BaseDirectory, "Native", architecture, FileName);
         }
     }
 
@@ -67,7 +70,12 @@ internal static class MpvNative
     {
         var path = RuntimePath;
         if (!File.Exists(path))
+        {
+            // Non-Windows builds may rely on a system-installed libmpv.
+            if (!OperatingSystem.IsWindows() && NativeLibrary.TryLoad(FileName, out var systemHandle))
+                return systemHandle;
             throw new FileNotFoundException($"The {RuntimeInformation.ProcessArchitecture} libmpv runtime is missing. Expected: {path}", path);
+        }
         try { return NativeLibrary.Load(path); }
         catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException)
         {

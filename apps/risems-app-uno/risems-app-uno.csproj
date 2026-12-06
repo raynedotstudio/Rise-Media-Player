@@ -1,0 +1,33 @@
+<Project Sdk="Uno.Sdk/7.0.22">
+  <PropertyGroup>
+	<!-- Desktop only (Windows, macOS, Linux). Web and mobile are intentionally not targeted. -->
+    <TargetFrameworks>net10.0-desktop</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+    <!-- Shared props pin Windows platform versions; these do not apply to the desktop TFM. -->
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion></TargetPlatformMinVersion>
+    <TargetPlatformVersion></TargetPlatformVersion>
+    <UseWinUI>false</UseWinUI>
+    <UnoSingleProject>true</UnoSingleProject>
+    <OutputType>Exe</OutputType>
+	<RootNamespace>Rise.App</RootNamespace>
+	<AssemblyName>risems_player</AssemblyName>
+	<Nullable>enable</Nullable>
+	<UnoFeatures>Skia;Material;Hosting;Toolkit;Logging;Dsp;</UnoFeatures>
+	<!-- Uno.WinUI.DevServer rejects optimized builds; the head is a desktop dev build until the DevServer is removed. -->
+	<Optimize Condition="'$(Configuration)' == 'Release'">false</Optimize>
+	<ApplicationTitle>Rise Media Player</ApplicationTitle>
+	<ApplicationId>com.raynedotstudio.risemediaplayer</ApplicationId>
+	<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+	<ApplicationVersion>1</ApplicationVersion>
+  </PropertyGroup>
+  <ItemGroup>
+	<ProjectReference Include="..\..\risems_ex_contracts\risems_ex_contracts.csproj" />
+	<ProjectReference Include="..\..\risems_player_core\risems_player_core.csproj" />
+	<ProjectReference Include="..\..\risems_player_ui\risems_player_ui.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+	<!-- libmpv is loaded from Native\<arch>\ by MpvNative. Only Windows x64 is bundled; other platforms use a system libmpv. -->
+	<Content Include="..\risems-app-core\Native\x64\libmpv-2.dll" Link="Native\x64\libmpv-2.dll" Condition="'$(OS)' == 'Windows_NT' And Exists('..\risems-app-core\Native\x64\libmpv-2.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

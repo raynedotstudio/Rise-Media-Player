@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<RootNamespace>Rise.App.Player</RootNamespace>
+	<AssemblyName>risems_player_core</AssemblyName>
+	<!-- Platform-neutral playback engine, shared by the WinUI app and the Uno desktop head. -->
+	<TargetFrameworks>$(TargetFramework);net10.0</TargetFrameworks>
+	<TargetFramework></TargetFramework>
+	</PropertyGroup>
+  <ItemGroup>
+	<InternalsVisibleTo Include="Rise Media Player" />
+	<InternalsVisibleTo Include="risems_player" />
+	<InternalsVisibleTo Include="risems_player_ui" />
+	<InternalsVisibleTo Include="Rise.Tests" />
+	<ProjectReference Include="..\risems_ex_contracts\risems_ex_contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+	<PackageReference Include="CommunityToolkit.Mvvm" />
+	<PackageReference Include="TagLibSharp" />
+  </ItemGroup>
+</Project>

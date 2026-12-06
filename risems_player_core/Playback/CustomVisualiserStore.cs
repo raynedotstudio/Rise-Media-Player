@@ -2,8 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Windows.Storage;
-using Windows.Storage.Pickers;
 
 namespace Rise.App.Player;
 
@@ -42,7 +40,7 @@ internal static class CustomVisualiserStore
         string baseDir;
         try
         {
-            baseDir = ApplicationData.Current.LocalFolder.Path;
+            baseDir = AppStorage.Root;
         }
         catch
         {
@@ -56,16 +54,13 @@ internal static class CustomVisualiserStore
     internal static bool IsSupportedExtension(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".milk" or ".avs";
 
-    internal static async Task<CustomVisualiserPreset?> PickAndCacheAsync(IntPtr owner)
+    internal static async Task<CustomVisualiserPreset?> PickAndCacheAsync()
     {
-        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, owner);
-        picker.FileTypeFilter.Add(".milk");
-        picker.FileTypeFilter.Add(".avs");
-        var file = await picker.PickSingleFileAsync();
-        if (file == null) return null;
+        var picked = await FileSelector.PickFilesAsync(new[] { ".milk", ".avs" }, multiple: false);
+        if (picked.Count == 0) return null;
+        var sourcePath = picked[0];
 
-        var ext = Path.GetExtension(file.Path).ToLowerInvariant();
+        var ext = Path.GetExtension(sourcePath).ToLowerInvariant();
         if (ext is not (".milk" or ".avs")) return null;
 
         var dir = GetFolder();
@@ -74,8 +69,8 @@ internal static class CustomVisualiserStore
             try { File.Delete(old); } catch { }
         }
 
-        var dest = Path.Combine(dir, Path.GetFileName(file.Path));
-        File.Copy(file.Path, dest, overwrite: true);
+        var dest = Path.Combine(dir, Path.GetFileName(sourcePath));
+        File.Copy(sourcePath, dest, overwrite: true);
         activePresetPath = dest;
         return ToPreset(dest);
     }

@@ -6,6 +6,7 @@
     FontFamily="{ThemeResource ContentControlThemeFontFamily}">
 
     <UserControl.Resources>
+        <local:BoolToVisibilityConverter x:Key="BoolToVisibility" />
         <Style x:Key="HomeOpenCardStyle" TargetType="controls:SettingsCard">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -203,7 +204,7 @@
                                         <FontIcon Grid.Column="0" Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                             <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" MaxLines="1" FontWeight="SemiBold" />
-                                            <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind SubtitleVisibility}" TextTrimming="CharacterEllipsis" MaxLines="1" Opacity="0.7" FontSize="12" />
+                                            <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind HasSubtitle, Converter={StaticResource BoolToVisibility}}" TextTrimming="CharacterEllipsis" MaxLines="1" Opacity="0.7" FontSize="12" />
                                         </StackPanel>
                                     </Grid>
                                 </Button>

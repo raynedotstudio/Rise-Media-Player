@@ -182,7 +182,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         scanningDiscs = true;
         try
         {
-            var hasOptical = await Task.Run(() => DiscHelper.GetOpticalDrives().Count > 0);
+            var hasOptical = await Task.Run(() => DiscUri.GetOpticalDrives().Count > 0);
             dispatcher.Enqueue(() =>
             {
                 if (disposed) return;
@@ -542,7 +542,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private static async Task InstallEqualiserAsync()
     {
-        await Windows.System.Launcher.LaunchUriAsync(new Uri(EqualiserBridge.ReleasesUrl));
+        await ExternalLauncher.LaunchUriAsync(new Uri(EqualiserBridge.ReleasesUrl));
     }
 
     [RelayCommand]
@@ -800,11 +800,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void AddCustomVisualiser() => AddCustomVisualiserRequested?.Invoke(this, EventArgs.Empty);
 
-    public async Task ImportCustomVisualisersAsync(IntPtr owner)
+    public async Task ImportCustomVisualisersAsync()
     {
         try
         {
-            var imported = await CustomVisualiserStore.PickAndCacheAsync(owner);
+            var imported = await CustomVisualiserStore.PickAndCacheAsync();
             OnPropertyChanged(nameof(CachedCustomVisualiser));
             ApplyCustomPreset();
             if (imported != null && CanVisualise)
@@ -836,16 +836,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public event EventHandler<bool>? WaitForDiscRequested;
 
     internal Task PlayDiscDriveAsync(bool dvd, string driveName) =>
-        OpenAsync(new[] { DiscHelper.BuildDiscUri(dvd, driveName) });
+        OpenAsync(new[] { DiscUri.BuildDiscUri(dvd, driveName) });
 
     private Task OpenDiscAsync(bool dvd)
     {
         if (IsBusy) return Task.CompletedTask;
         Error = "";
-        var drive = DiscHelper.FindReadyDrive(dvd);
+        var drive = DiscUri.FindReadyDrive(dvd);
         if (drive != null) return PlayDiscDriveAsync(dvd, drive.Name);
 
-        if (DiscHelper.GetOpticalDrives().Count > 0)
+        if (DiscUri.GetOpticalDrives().Count > 0)
             WaitForDiscRequested?.Invoke(this, dvd);
         else
             Error = Strings.Get("Vm_No_Optical_Drive.Text");
@@ -1497,13 +1497,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private void AddMpvPlugin() => AddMpvPluginRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
-    private void OpenMpvPluginsFolder() => MpvPluginStore.OpenFolder();
+    private void OpenMpvPluginsFolder() => ShellIntegration.OpenFolder(MpvPluginStore.GetScriptsFolder());
 
-    public async Task ImportMpvPluginsAsync(IntPtr owner)
+    public async Task ImportMpvPluginsAsync()
     {
         try
         {
-            var imported = await MpvPluginStore.PickAndImportAsync(owner);
+            var imported = await MpvPluginStore.PickAndImportAsync();
             if (imported.Count == 0) return;
             if (CanUseAdvanced)
             {
@@ -1598,11 +1598,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     private static void RefreshShellMenu()
     {
-        _ = System.Threading.Tasks.Task.Run(() =>
-        {
-            try { ShellContextMenuRegistrar.Register(); }
-            catch { }
-        });
+        _ = System.Threading.Tasks.Task.Run(ShellIntegration.RefreshShellMenu);
     }
 
     [RelayCommand]

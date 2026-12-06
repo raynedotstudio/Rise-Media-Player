@@ -2,5 +2,8 @@
   <PropertyGroup>
 	<RootNamespace>Rise.Lyrics</RootNamespace>
 	<AssemblyName>risems_ex_contracts</AssemblyName>
+	<!-- Platform-neutral contracts, shared by the WinUI app and the Uno desktop head. -->
+	<TargetFrameworks>$(TargetFramework);net10.0</TargetFrameworks>
+	<TargetFramework></TargetFramework>
   </PropertyGroup>
 </Project>

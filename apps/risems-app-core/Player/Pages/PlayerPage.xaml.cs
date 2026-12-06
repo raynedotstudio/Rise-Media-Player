@@ -84,8 +84,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         OptionsButton.Flyout = menus.Options;
         TracksButton.Flyout = menus.Tracks;
         ViewModel.AdvancedConsoleRequested += OnAdvancedConsoleRequested;
-        ViewModel.AddCustomVisualiserRequested += async (_, _) => await ViewModel.ImportCustomVisualisersAsync(windowHandle);
-        ViewModel.AddMpvPluginRequested += async (_, _) => await ViewModel.ImportMpvPluginsAsync(windowHandle);
+        ViewModel.AddCustomVisualiserRequested += async (_, _) => await ViewModel.ImportCustomVisualisersAsync();
+        ViewModel.AddMpvPluginRequested += async (_, _) => await ViewModel.ImportMpvPluginsAsync();
         ViewModel.CopySnapshotRequested += async (_, _) => await CopySnapshotToClipboardAsync();
         ViewModel.SaveSnapshotRequested += async (_, _) => await SaveSnapshotAsAsync();
         ViewModel.LoadLrcRequested += async (_, _) => await PickAndLoadLrcAsync();

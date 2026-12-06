@@ -1,0 +1,55 @@
+<Project Sdk="Uno.Sdk/7.0.22">
+  <PropertyGroup>
+    <RootNamespace>Rise.App</RootNamespace>
+    <AssemblyName>risems_player_ui</AssemblyName>
+    <TargetFrameworks>net10.0-desktop</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion></TargetPlatformMinVersion>
+    <TargetPlatformVersion></TargetPlatformVersion>
+    <UseWinUI>false</UseWinUI>
+    <UnoSingleProject>false</UnoSingleProject>
+    <UnoFeatures>Skia;Material;Hosting;Toolkit;Logging;Dsp;</UnoFeatures>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\risems_ex_contracts\risems_ex_contracts.csproj" />
+    <ProjectReference Include="..\risems_player_core\risems_player_core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Uno.WinUI" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
+    <ProjectReference Include="..\risems_ex_contracts\risems_ex_contracts.csproj" />
+    <ProjectReference Include="..\risems_player_core\risems_player_core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="..\apps\risems-app-core\Player\Controls\PlayerTransportBar.xaml" Link="Player\Controls\PlayerTransportBar.xaml" />
+    <Compile Include="..\apps\risems-app-core\Player\Controls\PlayerTransportBar.xaml.cs" Link="Player\Controls\PlayerTransportBar.xaml.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Pages\PlayerMenus.cs" Link="Player\Pages\PlayerMenus.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Controls\PlayerTransportLayout.cs" Link="Player\Controls\PlayerTransportLayout.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Services\GitHubFeedback.cs" Link="Player\Services\GitHubFeedback.cs" />
+    <Page Include="..\apps\risems-app-core\ShellWindow.xaml" Link="ShellWindow.xaml" />
+    <Compile Include="..\apps\risems-app-core\ShellWindow.xaml.cs" Link="ShellWindow.xaml.cs" />
+    <Page Include="..\apps\risems-app-core\Player\Pages\HomePage.xaml" Link="Player\Pages\HomePage.xaml" />
+    <Compile Include="..\apps\risems-app-core\Player\Pages\HomePage.xaml.cs" Link="Player\Pages\HomePage.xaml.cs" />
+    <Page Include="..\apps\risems-app-core\Player\Pages\PlayerPage.xaml" Link="Player\Pages\PlayerPage.xaml" />
+    <Compile Include="..\apps\risems-app-core\Player\Pages\PlayerPage.xaml.cs" Link="Player\Pages\PlayerPage.xaml.cs" />
+    <Page Include="..\apps\risems-app-core\Player\Pages\SettingsView.xaml" Link="Player\Pages\SettingsView.xaml" />
+    <Compile Include="..\apps\risems-app-core\Player\Pages\SettingsView.xaml.cs" Link="Player\Pages\SettingsView.xaml.cs" />
+    <Page Include="..\apps\risems-app-core\Player\Pages\WelcomePage.xaml" Link="Player\Pages\WelcomePage.xaml" />
+    <Compile Include="..\apps\risems-app-core\Player\Pages\WelcomePage.xaml.cs" Link="Player\Pages\WelcomePage.xaml.cs" />
+    <Page Include="..\apps\risems-app-core\Player\Controls\NowPlayingBar.xaml" Link="Player\Controls\NowPlayingBar.xaml" />
+    <Compile Include="..\apps\risems-app-core\Player\Controls\NowPlayingBar.xaml.cs" Link="Player\Controls\NowPlayingBar.xaml.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Controls\AlbumArtView.cs" Link="Player\Controls\AlbumArtView.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Controls\MpvVideoView.cs" Link="Player\Controls\MpvVideoView.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Helpers\HoverAnimation.cs" Link="Player\Helpers\HoverAnimation.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Services\BoolToVisibilityConverter.cs" Link="Player\Services\BoolToVisibilityConverter.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Services\ThemeSettings.cs" Link="Player\Services\ThemeSettings.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Extensions\ExtensionDialogs.cs" Link="Player\Extensions\ExtensionDialogs.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Services\ShellContextMenuRegistrar.cs" Link="Player\Services\ShellContextMenuRegistrar.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Services\DiscHelper.cs" Link="Player\Services\DiscHelper.cs" />
+    <Compile Include="..\apps\risems-app-core\Player\Extensions\LyricsHostAdapter.cs" Link="Player\Extensions\LyricsHostAdapter.cs" />
+  </ItemGroup>
+</Project>

@@ -13,6 +13,6 @@ internal static class GitHubFeedback
     internal static async Task OpenAsync()
     {
         var uri = GitHubExtensionHost.Provider?.FeedbackUri;
-        if (uri != null) await Windows.System.Launcher.LaunchUriAsync(uri);
+        if (uri != null) await ExternalLauncher.LaunchUriAsync(uri);
     }
 }

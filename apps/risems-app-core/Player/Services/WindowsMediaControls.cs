@@ -7,7 +7,7 @@ using Windows.Storage.Streams;
 
 namespace Rise.App.Player.Services;
 
-public sealed class WindowsMediaControls : IDisposable
+public sealed class WindowsMediaControls : IMediaControls
 {
     private readonly MediaPlayer mediaPlayer;
     private readonly SystemMediaTransportControls controls;

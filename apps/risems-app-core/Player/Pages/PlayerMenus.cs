@@ -98,10 +98,10 @@ internal sealed class PlayerMenus : IDisposable
         items.Add(new MenuFlyoutSeparator());
 
         // Share, Cast
-        Add(items, Strings.Get("Menu_Share.Text"), "\uE72D", new RelayCommand(ShareCurrentMedia), enabled: () => model.CanOpenFileLocation);
-        Add(items, Strings.Get("Menu_Cast.Text"), "\uEC15", new RelayCommand(() =>
-            CastFlyoutHelper.ShowCastFlyout(Options.Target ?? Context.Target, model)),
-            enabled: () => model.HasMedia);
+        Add(items, Strings.Get("Menu_Share.Text"), "\uE72D", new RelayCommand(ShareCurrentMedia),
+            enabled: () => model.CanOpenFileLocation && PlatformServiceStore.Share.CanShare);
+        Add(items, Strings.Get("Menu_Cast.Text"), "\uEC15", new RelayCommand(() => PlatformServiceStore.Cast.ShowCastFlyout()),
+            enabled: () => model.HasMedia, visible: () => PlatformServiceStore.Cast.IsSupported);
 
         items.Add(new MenuFlyoutSeparator());
 
@@ -251,30 +251,10 @@ internal sealed class PlayerMenus : IDisposable
     private async void ShareCurrentMedia()
     {
         if (model.Properties?.Path is not { Length: > 0 } path || !System.IO.File.Exists(path)) return;
-        try
-        {
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            DataTransferManagerInterop.ShowShareUi(owner, dtm =>
-            {
-                void Handler(Windows.ApplicationModel.DataTransfer.DataTransferManager s, Windows.ApplicationModel.DataTransfer.DataRequestedEventArgs e)
-                {
-                    s.DataRequested -= Handler;
-                    e.Request.Data.Properties.Title = model.Properties?.Title ?? file.Name;
-                    e.Request.Data.SetStorageItems(new[] { file });
-                }
-                dtm.DataRequested += Handler;
-            });
-        }
-        catch
-        {
-            try
-            {
-                var pkg = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                pkg.SetText(path);
-                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
-            }
-            catch { }
-        }
+        var title = model.Properties?.Title ?? System.IO.Path.GetFileName(path);
+        if (await PlatformServiceStore.Share.ShareFileAsync(path, title)) return;
+        try { await PlatformServiceStore.Clipboard.SetTextAsync(path); }
+        catch { }
     }
 
     private static string GroupTitle(string group) => group switch

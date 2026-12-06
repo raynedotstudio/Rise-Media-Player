@@ -94,7 +94,7 @@ public sealed partial class QueueItem : CommunityToolkit.Mvvm.ComponentModel.Obs
     public bool HasArtworkNotCurrent => HasArtwork && !IsCurrent;
 }
 
-public sealed record PlaybackTrack(PlaybackTrackType Type, int Id, string Title, string Language, string Codec, bool IsSelected,
+public sealed partial record PlaybackTrack(PlaybackTrackType Type, int Id, string Title, string Language, string Codec, bool IsSelected,
     int Width = 0, int Height = 0, long Bitrate = 0)
 {
     public string Label
@@ -153,6 +153,38 @@ public interface IFilePicker
 public interface IFolderPicker
 {
     Task<IReadOnlyList<string>> PickAsync();
+}
+
+// Picks one file with the given extension (for example ".risex"). Returns null if cancelled.
+public interface IPackagePicker
+{
+    Task<string> PickSingleFileAsync(string extension);
+}
+
+public static class PackagePicker
+{
+    private static IPackagePicker? current;
+
+    public static void Register(IPackagePicker picker) => current = picker;
+
+    public static Task<string> PickAsync() =>
+        (current ?? throw new InvalidOperationException("No IPackagePicker registered.")).PickSingleFileAsync(".risex");
+}
+
+// Picks files filtered by extension (for example ".lua"). Returns an empty list if cancelled.
+public interface IFileSelector
+{
+    Task<IReadOnlyList<string>> PickFilesAsync(IReadOnlyList<string> extensions, bool multiple);
+}
+
+public static class FileSelector
+{
+    private static IFileSelector? current;
+
+    public static void Register(IFileSelector selector) => current = selector;
+
+    public static Task<IReadOnlyList<string>> PickFilesAsync(IReadOnlyList<string> extensions, bool multiple) =>
+        (current ?? throw new InvalidOperationException("No IFileSelector registered.")).PickFilesAsync(extensions, multiple);
 }
 
 public interface IPlaybackCompletionSource

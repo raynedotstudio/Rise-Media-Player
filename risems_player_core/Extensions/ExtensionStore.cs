@@ -10,7 +10,6 @@ using Rise.Amm;
 using Rise.GitHub;
 using Rise.Lyrics;
 using Rise.Visualiser;
-using Windows.Storage.Pickers;
 
 namespace Rise.App.Player.Extensions;
 
@@ -414,14 +413,7 @@ internal static class ExtensionStore
     }
 
     // Lets the user pick a .risex file. Returns its path, or null if the user cancelled.
-    internal static async Task<string?> PickPackageAsync(IntPtr owner)
-    {
-        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, owner);
-        picker.FileTypeFilter.Add(".risex");
-        var file = await picker.PickSingleFileAsync();
-        return file?.Path;
-    }
+    internal static Task<string> PickPackageAsync() => PackagePicker.PickAsync();
 
     // Reads name and version from a local package so the user can confirm before installing. Returns null if unreadable.
     internal static ExtensionManifest? ReadLocalPackage(string path)

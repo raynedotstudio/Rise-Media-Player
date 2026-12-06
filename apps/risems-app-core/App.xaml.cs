@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.AppLifecycle;
 using Rise.App.Player;
 using Rise.App.Player.Extensions;
+using Rise.App.Player.Services;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,8 +21,47 @@ public sealed partial class App : Application
         Current is App app && app.window != null ? WinRT.Interop.WindowNative.GetWindowHandle(app.window) : IntPtr.Zero;
     private Window? standaloneAmmWindow;
 
+    // The equaliser shares state through the publisher cache folder when Windows provides one, otherwise the app storage root.
+    private static string ResolvePublisherCacheFolder()
+    {
+        try
+        {
+            return ApplicationData.Current.GetPublisherCacheFolder("RiseEqualiser").Path;
+        }
+        catch
+        {
+            return AppStorage.Root;
+        }
+    }
+
     public App()
     {
+        LocalSettingsStore.Register(new ApplicationDataSettings());
+        ExternalLauncher.Register(new WindowsExternalLauncher());
+        PackagePicker.Register(new WindowsPackagePicker(() => CurrentWindowHandle));
+        FileSelector.Register(new WindowsFileSelector(() => CurrentWindowHandle));
+        ShellIntegration.Register(new WindowsShellIntegration());
+        HoverAnimation.RegisterAnimationsEnabled(() => new Windows.UI.ViewManagement.UISettings().AnimationsEnabled);
+        ShellPlatform.Register(
+            filePicker: handle => new WindowsFilePicker(handle),
+            folderPicker: handle => new WindowsFolderPicker(handle),
+            dispatcher: queue => new UiDispatcher((Microsoft.UI.Dispatching.DispatcherQueue)queue),
+            mediaControls: handle => new WindowsMediaControls(handle),
+            propertyStorage: handle => new WindowsMediaPropertyStorage(handle));
+        PlatformServiceStore.Register(
+            share: new WindowsShareService(() => CurrentWindowHandle),
+            clipboard: new WindowsClipboardService(),
+            cast: new WindowsCastService(() => window?.Content as FrameworkElement, () => window?.ViewModel));
+        AppStorage.SetRoot(ApplicationData.Current.LocalFolder.Path);
+        EqualiserBridge.SetSharedStateFolder(ResolvePublisherCacheFolder());
+        EqualiserBridge.IsEnabled = () => PlayerSettings.IsComponentEnabled("Equaliser");
+        var resources = new Microsoft.Windows.ApplicationModel.Resources.ResourceLoader();
+        Strings.SetProvider(resources.GetString);
+        AppUpdateService.SetCurrentVersionProvider(() =>
+        {
+            var v = Windows.ApplicationModel.Package.Current.Id.Version;
+            return new Version(v.Major, v.Minor, v.Build, v.Revision);
+        });
         // Must be set before any XAML or resources are loaded, otherwise the new language only applies after a second launch.
         Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = PlayerSettings.LoadLanguage();
         InitializeComponent();
@@ -81,7 +121,8 @@ public sealed partial class App : Application
 
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
-        _ = System.Threading.Tasks.Task.Run(DiscHelper.RegisterWindowsShellVerbs);
+        MidiPlayer.RegisterBackend(() => new WindowsMidiBackend());
+        _ = System.Threading.Tasks.Task.Run(WindowsShellVerbs.RegisterCdDvdVerbs);
         _ = System.Threading.Tasks.Task.Run(ShellContextMenuRegistrar.Register);
 
         var cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();

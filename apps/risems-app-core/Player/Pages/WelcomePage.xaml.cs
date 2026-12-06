@@ -83,7 +83,7 @@ public sealed partial class WelcomePage : UserControl
     private async void OnImportLocalClick(object sender, RoutedEventArgs e)
     {
         if (viewModel == null) return;
-        var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
+        var path = await ExtensionStore.PickPackageAsync();
         if (path == null) return;
 
         var manifest = ExtensionStore.ReadLocalPackage(path);
@@ -104,7 +104,7 @@ public sealed partial class WelcomePage : UserControl
 }
 
 // One row in the welcome screen's extension list.
-internal sealed record ExtensionItem(string Id, string Title, string Version, string Glyph)
+internal sealed partial record ExtensionItem(string Id, string Title, string Version, string Glyph)
 {
     public ExtensionItem(ExtensionManifest manifest)
         : this(manifest.Id, manifest.Name, manifest.Version, ExtensionManifest.ToGlyph(manifest.Glyph) ?? "\uE74C")

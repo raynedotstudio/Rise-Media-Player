@@ -1,78 +1,18 @@
-using Microsoft.Win32;
 using System;
-using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
 
 namespace Rise.App.Player;
 
+// Portable state for the Advanced Metadata Manager context menu. OS registration is done by IShellIntegration.
 internal static class ShellContextMenuRegistrar
 {
-    private const string MenuKeyName = "RiseMediaSuite";
+	private static string IconFolder => Path.Combine(AppContext.BaseDirectory, "Assets", "Amm");
 
-    [DllImport("shell32.dll")]
-    private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+	internal static string PropertiesIconPath => Path.Combine(IconFolder, "properties.ico");
 
-    private static string IconFolder => Path.Combine(AppContext.BaseDirectory, "Assets", "Amm");
+	internal static string ConvertIconPath => Path.Combine(IconFolder, "convert.ico");
 
-    internal static string PropertiesIconPath => Path.Combine(IconFolder, "properties.ico");
-
-    internal static string ConvertIconPath => Path.Combine(IconFolder, "convert.ico");
-
-    internal static bool IsAmmInstalled() =>
-        PlayerSettings.IsComponentEnabled("Amm") &&
-        File.Exists(Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), Player.Extensions.ExtensionStore.ManifestName));
-
-    internal static void Register()
-    {
-        try
-        {
-            var exe = Environment.ProcessPath;
-            var (showMenu, showProps, showConv) = PlayerSettings.LoadAmmContextMenu();
-            var installed = IsAmmInstalled() && !string.IsNullOrEmpty(exe) && showMenu && (showProps || showConv);
-
-            foreach (var ext in MediaFormats.Extensions)
-            {
-                var shellPath = $@"Software\Classes\SystemFileAssociations\{ext}\shell";
-                if (!installed)
-                {
-                    Registry.CurrentUser.DeleteSubKeyTree($@"{shellPath}\{MenuKeyName}", throwOnMissingSubKey: false);
-                    continue;
-                }
-
-                using var parent = Registry.CurrentUser.CreateSubKey($@"{shellPath}\{MenuKeyName}");
-                if (parent == null) continue;
-                parent.SetValue("MUIVerb", "Advanced Metadata Manager");
-                parent.SetValue("Icon", $"\"{PropertiesIconPath}\",0");
-                parent.SetValue("SubCommands", "");
-
-                if (showProps)
-                    RegisterSubVerb(parent, "01_AmmProperties", "Properties", $"\"{exe}\" --amm-properties \"%1\"", PropertiesIconPath);
-                else
-                    parent.DeleteSubKeyTree(@"shell\01_AmmProperties", throwOnMissingSubKey: false);
-
-                if (showConv)
-                    RegisterSubVerb(parent, "02_AmmConvert", "Convert...", $"\"{exe}\" --amm-convert \"%1\"", ConvertIconPath);
-                else
-                    parent.DeleteSubKeyTree(@"shell\02_AmmConvert", throwOnMissingSubKey: false);
-            }
-
-            // Notify Windows Explorer immediately so context menu changes apply live.
-            SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Unable to register Advanced Metadata Manager context menu: {ex.Message}");
-        }
-    }
-
-    private static void RegisterSubVerb(RegistryKey parent, string verb, string label, string command, string iconPath)
-    {
-        using var sub = parent.CreateSubKey($@"shell\{verb}");
-        if (sub == null) return;
-        sub.SetValue("", label);
-        sub.SetValue("Icon", $"\"{iconPath}\",0");
-        using var cmd = sub.CreateSubKey("command");
-        cmd?.SetValue("", command);
-    }
+	internal static bool IsAmmInstalled() =>
+		PlayerSettings.IsComponentEnabled("Amm") &&
+		File.Exists(Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), Player.Extensions.ExtensionStore.ManifestName));
 }

@@ -1,17 +1,14 @@
-using Microsoft.UI.Xaml;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Windows.Storage;
 
 namespace Rise.App.Player;
 
-internal static class PlayerSettings
+internal static partial class PlayerSettings
 {
     private const string KeyVisualisation = "Player.Visualisation";
     private const string KeyVisualiserMode = "Player.VisualiserMode";
     private const string KeyLayoutMode = "Player.LayoutMode";
-    private const string KeyAppTheme = "App.Theme";
 
     internal static (AudioVisualisation Visualisation, bool VisualiserMode, PlayerLayoutMode LayoutMode) Load()
     {
@@ -21,7 +18,7 @@ internal static class PlayerSettings
 
         try
         {
-            var values = ApplicationData.Current.LocalSettings.Values;
+            var values = LocalSettingsStore.Current;
             if (values.TryGetValue(KeyVisualisation, out var visObj) && visObj is string visStr &&
                 Enum.TryParse<AudioVisualisation>(visStr, out var parsedVis) && Enum.IsDefined(parsedVis))
             {
@@ -46,34 +43,10 @@ internal static class PlayerSettings
     {
         try
         {
-            var values = ApplicationData.Current.LocalSettings.Values;
+            var values = LocalSettingsStore.Current;
             values[KeyVisualisation] = visualisation.ToString();
             values[KeyVisualiserMode] = visualiserMode;
             values[KeyLayoutMode] = layoutMode.ToString();
-        }
-        catch { }
-    }
-
-    internal static ElementTheme LoadTheme()
-    {
-        try
-        {
-            var values = ApplicationData.Current.LocalSettings.Values;
-            if (values.TryGetValue(KeyAppTheme, out var obj) && obj is string str &&
-                Enum.TryParse<ElementTheme>(str, out var theme) && Enum.IsDefined(theme))
-            {
-                return theme;
-            }
-        }
-        catch { }
-        return ElementTheme.Default;
-    }
-
-    internal static void SaveTheme(ElementTheme theme)
-    {
-        try
-        {
-            ApplicationData.Current.LocalSettings.Values[KeyAppTheme] = theme.ToString();
         }
         catch { }
     }
@@ -83,7 +56,7 @@ internal static class PlayerSettings
     {
         try
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("App.Language", out var obj) && obj is string s
+            if (LocalSettingsStore.Current.TryGetValue("App.Language", out var obj) && obj is string s
                 && SupportedLanguages.Contains(s))
                 return s;
         }
@@ -93,51 +66,18 @@ internal static class PlayerSettings
 
     internal static void SaveLanguage(string tag)
     {
-        try { ApplicationData.Current.LocalSettings.Values["App.Language"] = tag; }
+        try { LocalSettingsStore.Current["App.Language"] = tag; }
         catch { }
     }
 
     internal static readonly string[] SupportedLanguages = { "en-GB", "en-US", "es-ES" };
-
-    // Subtitle appearance. Colours are #RRGGBB and map to mpv's sub-* properties.
-    internal sealed record SubtitleStyle(
-        int FontSize,
-        string TextColour,
-        bool Outline,
-        string OutlineColour,
-        int OutlineSize,
-        int ShadowDepth,
-        bool Background,
-        string BackgroundColour,
-        int BackgroundOpacity,
-        int BottomMargin)
-    {
-        public static SubtitleStyle Default { get; } = new(55, "#FFFFFF", true, "#000000", 3, 0, false, "#000000", 75, 22);
-
-        // mpv property writes for this style, as (name, value) pairs.
-        public IEnumerable<(string Name, string Value)> ToMpvProperties()
-        {
-            var opacity = (int)Math.Round(BackgroundOpacity * 255 / 100.0);
-            yield return ("sub-font-size", FontSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            yield return ("sub-color", MpvColour(TextColour, 255));
-            yield return ("sub-border-style", Background ? "opaque-box" : "outline-and-shadow");
-            yield return ("sub-border-size", (Outline ? OutlineSize : 0).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            yield return ("sub-border-color", MpvColour(OutlineColour, 255));
-            yield return ("sub-shadow-offset", ShadowDepth.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            yield return ("sub-back-color", Background ? MpvColour(BackgroundColour, opacity) : MpvColour("#000000", 0));
-            yield return ("sub-margin-y", BottomMargin.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        // mpv colours are #AARRGGBB.
-        private static string MpvColour(string rgb, int alpha) => $"#{alpha:X2}{rgb.Substring(1)}";
-    }
 
     internal static SubtitleStyle LoadSubtitleStyle()
     {
         var d = SubtitleStyle.Default;
         try
         {
-            var v = ApplicationData.Current.LocalSettings.Values;
+            var v = LocalSettingsStore.Current;
             return new SubtitleStyle(
                 FontSize: ReadInt(v, "Subtitle.FontSize", d.FontSize, 20, 120),
                 TextColour: ReadColour(v, "Subtitle.TextColour", d.TextColour),
@@ -157,7 +97,7 @@ internal static class PlayerSettings
     {
         try
         {
-            var v = ApplicationData.Current.LocalSettings.Values;
+            var v = LocalSettingsStore.Current;
             v["Subtitle.FontSize"] = style.FontSize;
             v["Subtitle.TextColour"] = style.TextColour;
             v["Subtitle.Outline"] = style.Outline;
@@ -172,24 +112,24 @@ internal static class PlayerSettings
         catch { }
     }
 
-    private static int ReadInt(Windows.Foundation.Collections.IPropertySet v, string key, int fallback, int min, int max) =>
+    private static int ReadInt(ILocalSettings v, string key, int fallback, int min, int max) =>
         v.TryGetValue(key, out var o) && o is int i ? Math.Clamp(i, min, max) : fallback;
 
-    private static string ReadColour(Windows.Foundation.Collections.IPropertySet v, string key, string fallback) =>
+    private static string ReadColour(ILocalSettings v, string key, string fallback) =>
         v.TryGetValue(key, out var o) && o is string s && s.Length == 7 && s[0] == '#' ? s : fallback;
 
     internal static bool LoadAdvancedMode()
     {
         try
         {
-            return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.AdvancedMode", out var obj) && obj is bool b && b;
+            return LocalSettingsStore.Current.TryGetValue("Player.AdvancedMode", out var obj) && obj is bool b && b;
         }
         catch { return false; }
     }
 
     internal static void SaveAdvancedMode(bool enabled)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.AdvancedMode"] = enabled; }
+        try { LocalSettingsStore.Current["Player.AdvancedMode"] = enabled; }
         catch { }
     }
 
@@ -197,7 +137,7 @@ internal static class PlayerSettings
     {
         try
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.NowPlayingBackdrop", out var obj)
+            if (LocalSettingsStore.Current.TryGetValue("Player.NowPlayingBackdrop", out var obj)
                 && obj is string s && s is "Acrylic" or "Mica" or "Tabbed")
                 return s;
         }
@@ -207,7 +147,7 @@ internal static class PlayerSettings
 
     internal static void SaveNowPlayingBackdrop(string backdrop)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.NowPlayingBackdrop"] = backdrop; }
+        try { LocalSettingsStore.Current["Player.NowPlayingBackdrop"] = backdrop; }
         catch { }
     }
 
@@ -215,7 +155,7 @@ internal static class PlayerSettings
     {
         try
         {
-            var v = ApplicationData.Current.LocalSettings.Values;
+            var v = LocalSettingsStore.Current;
             bool menu = !v.TryGetValue("Amm.ShowContextMenu", out var m) || m is not bool mb || mb;
             bool props = !v.TryGetValue("Amm.ShowProperties", out var p) || p is not bool pb || pb;
             bool conv = !v.TryGetValue("Amm.ShowConvert", out var c) || c is not bool cb || cb;
@@ -228,7 +168,7 @@ internal static class PlayerSettings
     {
         try
         {
-            var v = ApplicationData.Current.LocalSettings.Values;
+            var v = LocalSettingsStore.Current;
             v["Amm.ShowContextMenu"] = showMenu;
             v["Amm.ShowProperties"] = showProperties;
             v["Amm.ShowConvert"] = showConvert;
@@ -249,7 +189,7 @@ internal static class PlayerSettings
     {
         try
         {
-            return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.VisualiserColourSource", out var val) && val is string s
+            return LocalSettingsStore.Current.TryGetValue("Player.VisualiserColourSource", out var val) && val is string s
                 ? s
                 : "AlbumArt";
         }
@@ -258,7 +198,7 @@ internal static class PlayerSettings
 
     internal static void SaveVisualiserColourSource(string value)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.VisualiserColourSource"] = value; }
+        try { LocalSettingsStore.Current["Player.VisualiserColourSource"] = value; }
         catch { }
     }
 
@@ -267,7 +207,7 @@ internal static class PlayerSettings
     {
         try
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.CustomVisualiserColours", out var val) && val is string s)
+            if (LocalSettingsStore.Current.TryGetValue("Player.CustomVisualiserColours", out var val) && val is string s)
             {
                 var parts = s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (parts.Length > 0) return parts.Take(8).ToList();
@@ -283,83 +223,83 @@ internal static class PlayerSettings
         {
             var list = colours.Take(8).ToList();
             if (list.Count == 0) list.Add("#FF3B30");
-            ApplicationData.Current.LocalSettings.Values["Player.CustomVisualiserColours"] = string.Join(",", list);
+            LocalSettingsStore.Current["Player.CustomVisualiserColours"] = string.Join(",", list);
         }
         catch { }
     }
 
     internal static double LoadSidebarWidth(double fallback)
     {
-        try { return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.SidebarWidth", out var val) && val is double d ? d : fallback; }
+        try { return LocalSettingsStore.Current.TryGetValue("Player.SidebarWidth", out var val) && val is double d ? d : fallback; }
         catch { return fallback; }
     }
 
     internal static void SaveSidebarWidth(double width)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.SidebarWidth"] = width; }
+        try { LocalSettingsStore.Current["Player.SidebarWidth"] = width; }
         catch { }
     }
 
     internal static bool LoadLyricsInternetFallback()
     {
-        try { return !ApplicationData.Current.LocalSettings.Values.TryGetValue("Lyrics.InternetFallback", out var val) || val is not bool b || b; }
+        try { return !LocalSettingsStore.Current.TryGetValue("Lyrics.InternetFallback", out var val) || val is not bool b || b; }
         catch { return true; }
     }
 
     internal static void SaveLyricsInternetFallback(bool value)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Lyrics.InternetFallback"] = value; }
+        try { LocalSettingsStore.Current["Lyrics.InternetFallback"] = value; }
         catch { }
     }
 
     internal static bool LoadLyricsLrclib()
     {
-        try { return !ApplicationData.Current.LocalSettings.Values.TryGetValue("Lyrics.Lrclib", out var val) || val is not bool b || b; }
+        try { return !LocalSettingsStore.Current.TryGetValue("Lyrics.Lrclib", out var val) || val is not bool b || b; }
         catch { return true; }
     }
 
     internal static void SaveLyricsLrclib(bool value)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Lyrics.Lrclib"] = value; }
+        try { LocalSettingsStore.Current["Lyrics.Lrclib"] = value; }
         catch { }
     }
 
     internal static bool LoadLyricsUnison()
     {
-        try { return !ApplicationData.Current.LocalSettings.Values.TryGetValue("Lyrics.Unison", out var val) || val is not bool b || b; }
+        try { return !LocalSettingsStore.Current.TryGetValue("Lyrics.Unison", out var val) || val is not bool b || b; }
         catch { return true; }
     }
 
     internal static void SaveLyricsUnison(bool value)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Lyrics.Unison"] = value; }
+        try { LocalSettingsStore.Current["Lyrics.Unison"] = value; }
         catch { }
     }
 
     internal static bool LoadLyricsEmbed()
     {
-        try { return ApplicationData.Current.LocalSettings.Values.TryGetValue("Lyrics.EmbedFound", out var val) && val is bool b && b; }
+        try { return LocalSettingsStore.Current.TryGetValue("Lyrics.EmbedFound", out var val) && val is bool b && b; }
         catch { return false; }
     }
 
     internal static void SaveLyricsEmbed(bool value)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Lyrics.EmbedFound"] = value; }
+        try { LocalSettingsStore.Current["Lyrics.EmbedFound"] = value; }
         catch { }
     }
 
     internal const int MinCrossfadeSeconds = 1;
-    internal const int MaxCrossfadeSeconds = 12;
+    internal const int MaxCrossfadeSeconds = PlaybackLimits.MaxCrossfadeSeconds;
 
     internal static bool LoadCrossfadeEnabled()
     {
-        try { return ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.Crossfade.Enabled", out var val) && val is bool b && b; }
+        try { return LocalSettingsStore.Current.TryGetValue("Player.Crossfade.Enabled", out var val) && val is bool b && b; }
         catch { return false; }
     }
 
     internal static void SaveCrossfadeEnabled(bool value)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.Crossfade.Enabled"] = value; }
+        try { LocalSettingsStore.Current["Player.Crossfade.Enabled"] = value; }
         catch { }
     }
 
@@ -367,7 +307,7 @@ internal static class PlayerSettings
     {
         try
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("Player.Crossfade.Seconds", out var val) && val is int i)
+            if (LocalSettingsStore.Current.TryGetValue("Player.Crossfade.Seconds", out var val) && val is int i)
                 return Math.Clamp(i, MinCrossfadeSeconds, MaxCrossfadeSeconds);
         }
         catch { }
@@ -376,7 +316,7 @@ internal static class PlayerSettings
 
     internal static void SaveCrossfadeSeconds(int seconds)
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.Crossfade.Seconds"] = Math.Clamp(seconds, MinCrossfadeSeconds, MaxCrossfadeSeconds); }
+        try { LocalSettingsStore.Current["Player.Crossfade.Seconds"] = Math.Clamp(seconds, MinCrossfadeSeconds, MaxCrossfadeSeconds); }
         catch { }
     }
 
@@ -384,7 +324,7 @@ internal static class PlayerSettings
     {
         try
         {
-            var v = ApplicationData.Current.LocalSettings.Values;
+            var v = LocalSettingsStore.Current;
             if (v.TryGetValue("Window.Width", out var w) && w is int width
                 && v.TryGetValue("Window.Height", out var h) && h is int height
                 && width >= 360 && height >= 300)
@@ -398,7 +338,7 @@ internal static class PlayerSettings
     {
         try
         {
-            var v = ApplicationData.Current.LocalSettings.Values;
+            var v = LocalSettingsStore.Current;
             v["Window.Width"] = width;
             v["Window.Height"] = height;
         }
@@ -407,13 +347,13 @@ internal static class PlayerSettings
 
     internal static bool LoadHasSeenWelcome()
     {
-        try { return ApplicationData.Current.LocalSettings.Values["Player.HasSeenWelcome"] is true; }
+        try { return LocalSettingsStore.Current["Player.HasSeenWelcome"] is true; }
         catch { return false; }
     }
 
     internal static void SaveHasSeenWelcome()
     {
-        try { ApplicationData.Current.LocalSettings.Values["Player.HasSeenWelcome"] = true; }
+        try { LocalSettingsStore.Current["Player.HasSeenWelcome"] = true; }
         catch { }
     }
 
@@ -421,7 +361,7 @@ internal static class PlayerSettings
     {
         try
         {
-            return ApplicationData.Current.LocalSettings.Values.TryGetValue($"Component.{key}.Enabled", out var raw) && raw is bool b ? b : true;
+            return LocalSettingsStore.Current.TryGetValue($"Component.{key}.Enabled", out var raw) && raw is bool b ? b : true;
         }
         catch { return true; }
     }

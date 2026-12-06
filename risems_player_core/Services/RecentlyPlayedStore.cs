@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Windows.Storage;
 
 namespace Rise.App.Player;
 
@@ -10,10 +9,9 @@ public sealed record RecentlyPlayedItem(string Path, string Title, string Artist
 {
     public string Subtitle => string.Join(" \u00B7 ", new[] { Artist, Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
-    public string Glyph => IsVideo ? "\uE714" : "\uE8D6";
+    public bool HasSubtitle => !string.IsNullOrEmpty(Subtitle);
 
-    public Microsoft.UI.Xaml.Visibility SubtitleVisibility =>
-        string.IsNullOrEmpty(Subtitle) ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+    public string Glyph => IsVideo ? "\uE714" : "\uE8D6";
 }
 
 internal static class RecentlyPlayedStore
@@ -27,7 +25,7 @@ internal static class RecentlyPlayedStore
     {
         try
         {
-            if (ApplicationData.Current.LocalSettings.Values[Key] is not string raw || raw.Length == 0)
+            if (LocalSettingsStore.Current[Key] is not string raw || raw.Length == 0)
                 return Array.Empty<RecentlyPlayedItem>();
 
             return raw.Split(RecordSeparator, StringSplitOptions.RemoveEmptyEntries)
@@ -62,7 +60,7 @@ internal static class RecentlyPlayedStore
             updated.AddRange(existing.Where(e => !string.Equals(e.Path, item.Path, StringComparison.OrdinalIgnoreCase)));
             if (updated.Count > MaxItems) updated.RemoveRange(MaxItems, updated.Count - MaxItems);
 
-            ApplicationData.Current.LocalSettings.Values[Key] = string.Join(RecordSeparator, updated.Select(Format));
+            LocalSettingsStore.Current[Key] = string.Join(RecordSeparator, updated.Select(Format));
         }
         catch
         {
@@ -71,7 +69,7 @@ internal static class RecentlyPlayedStore
 
     internal static void Clear()
     {
-        try { ApplicationData.Current.LocalSettings.Values.Remove(Key); }
+        try { LocalSettingsStore.Current.Remove(Key); }
         catch { }
     }
 
@@ -85,9 +83,9 @@ internal static class RecentlyPlayedStore
                 .ToArray();
 
             if (remaining.Length == 0)
-                ApplicationData.Current.LocalSettings.Values.Remove(Key);
+                LocalSettingsStore.Current.Remove(Key);
             else
-                ApplicationData.Current.LocalSettings.Values[Key] = string.Join(RecordSeparator, remaining);
+                LocalSettingsStore.Current[Key] = string.Join(RecordSeparator, remaining);
         }
         catch
         {
