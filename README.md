@@ -33,7 +33,7 @@ First downloads coming Saturday, 5th December at 6PM GMT
 ## Rise Media Repositories
 
 ### Apps
-#### Available on 5th December
+#### Available now
 - [Rise Media Player - risems_core (current repo)](https://github.com/raynedotstudio/rise-media-player)
 - [Equaliser - risems_app_equaliser](https://github.com/raynedotstudio/risems-equaliser)
 
@@ -45,10 +45,12 @@ First downloads coming Saturday, 5th December at 6PM GMT
 
 These can be installed from supported apps, or imported manually from local storage.
 
-#### Available on release day for Rise Media Player
+#### Available now
 - [Live lyrics, LRC and enhanced LRC support via LRCLIB and ](https://github.com/raynedotstudio/risems-coreextensions/lyrics)
 - [Manage properties and convert between file types extension - Advanced Metadata Manager](https://github.com/raynedotstudio/risems-core-extensions/advanced-metadata-manager)
 - [Visualisers](https://github.com/raynedotstudio/risems-core-extensions/visualisers)
+
+**More coming soon.**
 
 ## Credits
 
