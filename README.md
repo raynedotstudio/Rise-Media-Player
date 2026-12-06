@@ -35,7 +35,7 @@ First downloads coming Saturday, 5th December at 6PM GMT
 ### Apps
 #### Available on 5th December
 - [Rise Media Player - risems_core (current repo)](https://github.com/raynedotstudio/rise-media-player)
-- [Equaliser - risems_app_equaliser](https://github.com/raynedotstudio/risems_app_equaliser)
+- [Equaliser - risems_app_equaliser](https://github.com/raynedotstudio/risems-equaliser)
 
 #### Coming very soon
 - [Content hub - add full media organisation to RiseMP](https://github.com/raynedotstudio/risems_app_contenthub)
@@ -46,19 +46,9 @@ First downloads coming Saturday, 5th December at 6PM GMT
 These can be installed from supported apps, or imported manually from local storage.
 
 #### Available on release day for Rise Media Player
-- [CD and DVD support extension](https://github.com/raynedotstudio/risems_core_extensions/cd_dvd)
-- [Live lyrics, LRC and enhanced LRC support via LRCLIB and ](https://github.com/raynedotstudio/risems_core_extensions/lyrics)
-- [Manage properties and convert between file types extension - Advanced Metadata Manager](https://github.com/raynedotstudio/risems_core_extensions/amm)
-
-#### Coming later
-
-Stay tuned!
-
-### Content packs (.risepack)
-.risepacks will contain additional content for existing features of Rise Media Player and will be used for adding visualisers and more.
-
-#### Available on release day for Rise Media Player
-- [Stock visualisers](https://github.com/raynedotstudio/risems_core_packs/stock_visualisers)
+- [Live lyrics, LRC and enhanced LRC support via LRCLIB and ](https://github.com/raynedotstudio/risems-coreextensions/lyrics)
+- [Manage properties and convert between file types extension - Advanced Metadata Manager](https://github.com/raynedotstudio/risems-core-extensions/advanced-metadata-manager)
+- [Visualisers](https://github.com/raynedotstudio/risems-core-extensions/visualisers)
 
 ## Credits
 
@@ -70,3 +60,4 @@ Stay tuned!
 
 ### LRCLIB - Open source LRC library*
 [lrclib](https://github.com/tranxuanthang/lrclib) acts as a secondary option for pulling LRC files using our lyrics extension.
+[unison - betterlyrics](https://github.com/better-lyrics/unison) acts as the first choice for live tracked lyrics.
