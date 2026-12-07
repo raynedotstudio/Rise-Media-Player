@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Rise.App.Player.Extensions;
 
-// Describes a .risex package. Stored as manifest.json at the root of the archive.
+// Describes a .rmpx package. Stored as manifest.json at the root of the archive.
 public sealed class ExtensionManifest
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";

@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
-using Rise.Lyrics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -27,8 +26,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer timer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer hoverTimer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer overlayHideTimer;
-    private ILyricsActivation? lyricsView;
-    private ILyricsView? attachedLyricsProvider;
     private readonly SidebarColumnController sidebarColumn;
     private readonly QueueListAnimator queueAnimator;
     private double lastMusicShiftX;
@@ -66,7 +63,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         DiagnosticInstance = this;
         ViewModel = viewModel;
         InitializeComponent();
-        AttachLyricsView();
+        SubscribeLyricsViewAttach();
+        ViewModel.ExtensionsReloaded += SubscribeLyricsViewAttach;
         sidebarColumn = new SidebarColumnController(
             PanelColumn, SidebarHost, SidebarTransform, PanelSplitter, WindowLayout, Root,
             DispatcherQueue.CreateTimer());
@@ -79,12 +77,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ViewModel.VisualisationChanging += (_, _) => AnimateVisualiserTransition(fadeOut: true);
         ViewModel.VisualisationChanged += (_, _) => AnimateVisualiserTransition(fadeOut: false);
         ViewModel.PlaybackEnded += OnPlaybackEnded;
-        ViewModel.LyricsChanged += (_, _) =>
-        {
-            AttachLyricsView();
-            UpdateTransportLayout();
-            UpdateControls();
-        };
         UpdatePanelBackgrounds();
         Loaded += (_, _) =>
         {
@@ -200,17 +192,10 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         }
         if (args.PropertyName == nameof(PlayerViewModel.ShowLyrics))
         {
-            if (ViewModel.ShowLyrics && ViewModel.IsMusic)
-            {
-                if (lyricsView == null) AttachLyricsView();
-                lyricsView?.SetActive(true);
-                ShowSidebarPage(LyricsPanel);
-            }
-            else
-            {
-                lyricsView?.SetActive(false);
-                HideSidebarPage(LyricsPanel);
-            }
+            var lyricsOpen = ViewModel.ShowLyrics && ViewModel.IsMusic;
+            ViewModel.RaiseLyricsVisibility(lyricsOpen);
+            if (lyricsOpen) ShowSidebarPage(LyricsPanel);
+            else HideSidebarPage(LyricsPanel);
             UpdateControls();
             UpdateMusicNowPlayingShift();
         }
@@ -700,9 +685,17 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             args.Handled = true;
             return true;
         }
-        if (ctrl && !shift && args.Key == VirtualKey.G && GitHubFeedback.Available)
+        if (GitHubFeedback.MatchesShortcut(args.Key, ctrl, shift))
         {
             _ = GitHubFeedback.OpenAsync();
+            args.Handled = true;
+            return true;
+        }
+        if (AmmExtensionHost.PropertiesKey is { } propertiesKey && args.Key == propertiesKey
+            && ctrl == AmmExtensionHost.PropertiesCtrl && shift == AmmExtensionHost.PropertiesShift
+            && ViewModel.HasMedia && ViewModel.AmmExtensionLoaded)
+        {
+            ViewModel.TogglePropertiesCommand.Execute(null);
             args.Handled = true;
             return true;
         }
@@ -1366,25 +1359,24 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     // The title bar hides on idle, so the docked panels only need to follow their top offset.
     private void UpdateDockedPanelChrome(bool revealed) => sidebarColumn.UpdateChrome(PinnedLyricsMargin(revealed));
 
-    // The lyrics panel is provided by the lyrics extension. Without it, the panel stays empty and the button is hidden.
-    private void AttachLyricsView()
+    // Mounts the element an extension attached to the lyrics slot. The panel stays empty until an extension provides one.
+    internal const string LyricsSlot = "player.lyricsPanel";
+
+    // The lyrics host loads in the background, so it can be null when the page is built. Subscribe once it exists.
+    private Rise.App.Player.Extensions.ExtensionHost? subscribedLyricsHost;
+
+    private void SubscribeLyricsViewAttach()
     {
-        var provider = LyricsExtensionHost.View;
-        if (ReferenceEquals(provider, attachedLyricsProvider) && lyricsView != null) return;
-        LyricsPanel.Children.Clear();
-        lyricsView = null;
-        attachedLyricsProvider = provider;
-        if (provider == null) return;
-        try
-        {
-            if (provider.Create(new LyricsHostAdapter(ViewModel)) is not FrameworkElement element) return;
-            LyricsPanel.Children.Add(element);
-            lyricsView = element as ILyricsActivation;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Lyrics view failed to create: {ex}");
-        }
+        var host = LyricsExtensionHost.Host;
+        if (host == null || ReferenceEquals(host, subscribedLyricsHost)) return;
+        subscribedLyricsHost = host;
+        host.ViewAttached += OnExtensionViewAttached;
+    }
+
+    private void OnExtensionViewAttached(string slot, UIElement element)
+    {
+        if (slot != LyricsSlot) return;
+        DispatcherQueue.TryEnqueue(() => { LyricsPanel.Children.Clear(); LyricsPanel.Children.Add(element); });
     }
 
     private static Thickness PinnedLyricsMargin(bool revealed) => new(0, revealed ? 48 : 24, 0, 0);
@@ -1396,6 +1388,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         timer.Stop();
         hoverTimer.Stop();
         ViewModel.PropertyChanged -= OnViewModelChanged;
+        ViewModel.ExtensionsReloaded -= SubscribeLyricsViewAttach;
         StopWaveformAnimation();
         ViewModel.AdvancedConsoleRequested -= OnAdvancedConsoleRequested;
         ViewModel.PlaybackEnded -= OnPlaybackEnded;

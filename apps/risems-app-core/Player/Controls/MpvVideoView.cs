@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Rise.App.Player.Extensions;
-using Rise.Visualiser;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -30,6 +29,8 @@ public class MpvVideoView : UserControl, IDisposable
     private byte[] nativeFrame = Array.Empty<byte>();
     private byte[] bitmapFrame = Array.Empty<byte>();
     private GCHandle frameHandle;
+    private byte[] classicFrame = Array.Empty<byte>();
+    private GCHandle classicHandle;
     private int width;
     private int height;
     private int stride;
@@ -189,9 +190,16 @@ public class MpvVideoView : UserControl, IDisposable
             var effectId = effect.ToString();
             var classic = renderer != null && renderer.UsesFrequencyData(effectId);
             ReadOnlySpan<byte> frame;
+            var outputWidth = width;
+            var outputHeight = height;
             if (classic)
             {
-                frame = renderer!.Draw(effectId, nativeFrame, width, height, stride);
+                outputWidth = renderer!.OutputWidth;
+                outputHeight = renderer.OutputHeight;
+                EnsureClassicFrame(outputWidth * outputHeight * 4);
+                var drawn = renderer.Draw(effectId, frameHandle.AddrOfPinnedObject(), nativeFrame.Length,
+                    classicHandle.AddrOfPinnedObject(), classicFrame.Length, width, height, stride);
+                frame = classicFrame.AsSpan(0, Math.Min(drawn, classicFrame.Length));
             }
             else
             {
@@ -206,8 +214,6 @@ public class MpvVideoView : UserControl, IDisposable
                 frame = bitmapFrame;
             }
 
-            var outputWidth = classic ? renderer!.OutputWidth : width;
-            var outputHeight = classic ? renderer!.OutputHeight : height;
             if (bitmap == null || bitmap.PixelWidth != outputWidth || bitmap.PixelHeight != outputHeight)
             {
                 bitmapStream?.Dispose();
@@ -258,6 +264,15 @@ public class MpvVideoView : UserControl, IDisposable
 
     private static double Linear(double channel) => channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
 
+    // Host-owned output buffer for the visualiser. Pinned so the extension can write to it by address.
+    private void EnsureClassicFrame(int length)
+    {
+        if (classicFrame.Length == length) return;
+        if (classicHandle.IsAllocated) classicHandle.Free();
+        classicFrame = new byte[length];
+        classicHandle = GCHandle.Alloc(classicFrame, GCHandleType.Pinned);
+    }
+
     private void ConfigureFrame(int newWidth, int newHeight)
     {
         if (frameHandle.IsAllocated) frameHandle.Free();
@@ -283,6 +298,7 @@ public class MpvVideoView : UserControl, IDisposable
         ClearVisibilityWatchers();
         playback = null;
         if (frameHandle.IsAllocated) frameHandle.Free();
+        if (classicHandle.IsAllocated) classicHandle.Free();
         renderSizeHandle.Free();
         renderStrideHandle.Free();
         Marshal.FreeCoTaskMem(renderFormat);
@@ -291,6 +307,7 @@ public class MpvVideoView : UserControl, IDisposable
         bitmapStream = null;
         nativeFrame = Array.Empty<byte>();
         bitmapFrame = Array.Empty<byte>();
+        classicFrame = Array.Empty<byte>();
         image.Source = null;
         bitmap = null;
     }

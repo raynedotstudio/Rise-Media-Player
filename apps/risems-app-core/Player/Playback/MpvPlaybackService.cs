@@ -18,6 +18,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     private const int EventVideoReconfig = 17;
     private const int EndReasonEof = 0;
     private const int EndReasonError = 4;
+    private const int MpvPropertyUnavailable = -10;
     private readonly object gate = new();
     private readonly object renderGate = new();
     private readonly SemaphoreSlim openGate = new(1, 1);
@@ -591,7 +592,10 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         lock (gate)
         {
             EnsureAdvancedPlayer();
-            Check(MpvNative.mpv_get_property(player, name, 1, out var data), $"read mpv property '{name}'");
+            var error = MpvNative.mpv_get_property(player, name, 1, out var data);
+            // Property unavailable (e.g. sub-text with no cue showing) is a normal state, not a failure.
+            if (error == MpvPropertyUnavailable) return string.Empty;
+            Check(error, $"read mpv property '{name}'");
             try { return MpvNative.Utf8(data); }
             finally { MpvNative.mpv_free(data); }
         }

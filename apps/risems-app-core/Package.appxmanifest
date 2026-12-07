@@ -142,10 +142,10 @@
             </uap:FileTypeAssociation>
           </uap:Extension>
           <uap:Extension Category="windows.fileTypeAssociation">
-            <uap:FileTypeAssociation Name="risex">
+            <uap:FileTypeAssociation Name="rmpx">
               <uap:DisplayName>Rise Media Player extension</uap:DisplayName>
               <uap:SupportedFileTypes>
-                <uap:FileType>.risex</uap:FileType>
+                <uap:FileType>.rmpx</uap:FileType>
               </uap:SupportedFileTypes>
             </uap:FileTypeAssociation>
           </uap:Extension>

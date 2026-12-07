@@ -294,7 +294,7 @@
     <value>Installed extensions</value>
   </data>
   <data name="Settings_Extensions.Description" xml:space="preserve">
-    <value>Install .risex extensions to add lyrics, Advanced Metadata Manager and more</value>
+    <value>Install .rmpx extensions to add lyrics, Advanced Metadata Manager and more</value>
   </data>
   <data name="Settings_InstallExtensionCommand.Label" xml:space="preserve">
     <value>Install extension</value>
@@ -327,13 +327,13 @@
     <value>Cancel</value>
   </data>
   <data name="Settings_InvalidPackage.Text" xml:space="preserve">
-    <value>The package isn't a valid .risex extension.</value>
+    <value>The package isn't a valid .rmpx extension.</value>
   </data>
   <data name="Settings_RemoveExtension.Content" xml:space="preserve">
     <value>Remove</value>
   </data>
   <data name="Settings_ImportLocalExtension.Text" xml:space="preserve">
-    <value>Import local .risex</value>
+    <value>Import local .rmpx</value>
   </data>
   <data name="Settings_SectionLyrics.Text" xml:space="preserve">
     <value>Lyrics</value>

@@ -279,7 +279,7 @@
     <value>Extensiones instaladas</value>
   </data>
   <data name="Settings_Extensions.Description" xml:space="preserve">
-    <value>Instala extensiones .risex para añadir letras, Advanced Metadata Manager y más</value>
+    <value>Instala extensiones .rmpx para añadir letras, Advanced Metadata Manager y más</value>
   </data>
   <data name="Settings_InstallExtensionCommand.Label" xml:space="preserve">
     <value>Instalar extensi&#243;n</value>
@@ -312,13 +312,13 @@
     <value>Cancelar</value>
   </data>
   <data name="Settings_InvalidPackage.Text" xml:space="preserve">
-    <value>El paquete no es una extensi&#243;n .risex v&#225;lida.</value>
+    <value>El paquete no es una extensi&#243;n .rmpx v&#225;lida.</value>
   </data>
   <data name="Settings_RemoveExtension.Content" xml:space="preserve">
     <value>Quitar</value>
   </data>
   <data name="Settings_ImportLocalExtension.Text" xml:space="preserve">
-    <value>Importar .risex local</value>
+    <value>Importar .rmpx local</value>
   </data>
   <data name="Settings_SectionLyrics.Text" xml:space="preserve">
     <value>Letras</value>

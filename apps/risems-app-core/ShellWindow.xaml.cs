@@ -599,44 +599,34 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    private void OnPropertiesRequested(object? sender, System.EventArgs args)
+    private async void OnPropertiesRequested(object? sender, System.EventArgs args)
     {
-        var data = ViewModel.CreatePropertiesData();
+        var data = await ViewModel.CreatePropertiesDataAsync();
         if (data == null) return;
-        ShowPropertiesWindow(data);
+        ShowPropertiesWindow(data.Value);
     }
 
-    private void OpenPropertiesForPath(string path)
+    private async void OpenPropertiesForPath(string path)
     {
-        if (Player.Extensions.AmmExtensionHost.Provider == null) return;
-        var data = ViewModel.CreatePropertiesDataForPath(path);
+        if (!Player.Extensions.AmmExtensionHost.IsLoaded) return;
+        var data = await ViewModel.CreatePropertiesDataForPathAsync(path);
         if (data == null) return;
-        ShowPropertiesWindow(data);
+        ShowPropertiesWindow(data.Value);
     }
 
-    private void ShowPropertiesWindow(Rise.Amm.MediaTagData data)
+    private void ShowPropertiesWindow(System.Text.Json.JsonElement data)
     {
-        var amm = Player.Extensions.AmmExtensionHost.Provider;
-        if (amm == null) return;
+        if (!Player.Extensions.AmmExtensionHost.IsLoaded) return;
         playerPage.HideMenus();
-        amm.ShowProperties(
-            data,
-            handle => new Player.WindowsMediaPropertyStorage(handle),
-            ViewModel.SaveMediaTagsAsync,
-            Player.Extensions.LyricsExtensionHost.Provider);
+        _ = Player.Extensions.AmmExtensionHost.Invoke("amm.showProperties", System.Text.Json.JsonSerializer.SerializeToElement(new { data, lyricsAvailable = ViewModel.CanShowLyrics }));
     }
 
     private void OnConvertRequested(object? sender, System.EventArgs args)
     {
         if (!ViewModel.CanOpenFileLocation || ViewModel.Properties == null) return;
-        var amm = Player.Extensions.AmmExtensionHost.Provider;
-        if (amm == null) return;
+        if (!Player.Extensions.AmmExtensionHost.IsLoaded) return;
         playerPage.HideMenus();
-        amm.ShowConvert(
-            ViewModel.Properties.Path,
-            ViewModel.Properties.IsVideo,
-            handle => new Player.WindowsMediaPropertyStorage(handle),
-            new Player.MpvMediaConverter());
+        _ = Player.Extensions.AmmExtensionHost.Invoke("amm.showConvert", System.Text.Json.JsonSerializer.SerializeToElement(new { sourcePath = ViewModel.Properties.Path, isVideo = ViewModel.Properties.IsVideo }));
     }
 
     private void OnSettingsRequested(object? sender, System.EventArgs args)

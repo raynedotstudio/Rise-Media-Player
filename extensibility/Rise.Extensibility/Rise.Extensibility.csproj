@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<RootNamespace>Rise.Extensibility</RootNamespace>
+	<AssemblyName>Rise.Extensibility</AssemblyName>
+  </PropertyGroup>
+</Project>

@@ -27,8 +27,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
         OpenPluginsFolderCard.Command = ViewModel.OpenMpvPluginsFolderCommand;
         ConsoleCard.Command = ViewModel.RequestAdvancedConsoleCommand;
         ConsoleCard.IsEnabled = ViewModel.CanUseAdvanced;
-        LyricsSection.Opacity = ViewModel.LyricsExtensionLoaded ? 1 : 0.5;
-        LyricsSection.IsHitTestVisible = ViewModel.LyricsExtensionLoaded;
+        LoadLyricsSettings();
         initializing = true;
         try
         {
@@ -39,10 +38,6 @@ public sealed partial class SettingsPersonalisePage : UserControl
             SelectByTag(VisualiserColourSourceCombo, PlayerSettings.LoadVisualiserColourSource());
             RebuildCustomColourSwatches();
             AdvancedModeToggle.IsOn = PlayerSettings.LoadAdvancedMode();
-            LyricsInternetToggle.IsOn = PlayerSettings.LoadLyricsInternetFallback();
-            LyricsUnisonCheck.IsChecked = PlayerSettings.LoadLyricsUnison();
-            LyricsLrclibCheck.IsChecked = PlayerSettings.LoadLyricsLrclib();
-            LyricsEmbedToggle.IsOn = PlayerSettings.LoadLyricsEmbed();
 
             var (ammMenu, ammProps, ammConv) = PlayerSettings.LoadAmmContextMenu();
             AmmShowMenuToggle.IsOn = ammMenu;
@@ -57,20 +52,77 @@ public sealed partial class SettingsPersonalisePage : UserControl
         }
     }
 
+    // Re-reads the lyrics extension state so the section greys out or enables after an install or removal.
+    internal void RefreshLyricsExtensionState() => LoadLyricsSettings();
+
     internal void ApplyComponentStates(bool visualiserInstalled)
     {
-        VisualisationCombo.IsEnabled = visualiserInstalled;
-        VisualiserModeToggle.IsEnabled = visualiserInstalled;
+        foreach (var child in VisualiserSection.Children)
+        {
+            if (child is Control control) control.IsEnabled = visualiserInstalled;
+            else if (child is UIElement element) element.Opacity = visualiserInstalled ? 1 : 0.4;
+        }
     }
 
     internal void ResetFromDefaults()
     {
         PlayerSettings.SaveAdvancedMode(false);
-        PlayerSettings.SaveLyricsUnison(true);
-        PlayerSettings.SaveLyricsLrclib(true);
-        PlayerSettings.SaveLyricsInternetFallback(true);
-        PlayerSettings.SaveLyricsEmbed(false);
+        _ = ResetLyricsSettingsAsync();
     }
+
+    private async System.Threading.Tasks.Task ResetLyricsSettingsAsync()
+    {
+        var session = Rise.App.Player.Extensions.LyricsExtensionHost.Session;
+        if (session == null) return;
+        await session.ResetSettingsAsync();
+        LoadLyricsSettings();
+    }
+
+    // Values come from the lyrics extension, which stores them. Greyed out until it is installed.
+    private async void LoadLyricsSettings()
+    {
+        bool loaded = ViewModel.LyricsExtensionLoaded;
+        LyricsSection.Opacity = loaded ? 1 : 0.5;
+        LyricsSection.IsHitTestVisible = loaded;
+        var session = Rise.App.Player.Extensions.LyricsExtensionHost.Session;
+        if (session == null) return;
+        var element = await session.GetSettingsAsync();
+        if (element is not { } values) return;
+        initializing = true;
+        try
+        {
+            LyricsInternetToggle.IsOn = ReadBool(values, "internetFallback");
+            LyricsUnisonCheck.IsChecked = ReadBool(values, "unison");
+            LyricsLrclibCheck.IsChecked = ReadBool(values, "lrclib");
+            LyricsEmbedToggle.IsOn = ReadBool(values, "embed");
+        }
+        finally
+        {
+            initializing = false;
+        }
+    }
+
+    private static bool ReadBool(System.Text.Json.JsonElement values, string name) =>
+        values.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.True;
+
+    private void SaveLyricsSettings(string name, bool value)
+    {
+        if (initializing) return;
+        var values = new System.Text.Json.Nodes.JsonObject { [name] = value };
+        _ = Rise.App.Player.Extensions.LyricsExtensionHost.Session?.SetSettingsAsync(values);
+    }
+
+    private void OnLyricsInternetToggled(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("internetFallback", LyricsInternetToggle.IsOn);
+
+    private void OnLyricsUnisonChecked(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("unison", LyricsUnisonCheck.IsChecked == true);
+
+    private void OnLyricsLrclibChecked(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("lrclib", LyricsLrclibCheck.IsChecked == true);
+
+    private void OnLyricsEmbedToggled(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("embed", LyricsEmbedToggle.IsOn);
 
     private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -115,30 +167,6 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         if (initializing) return;
         PlayerSettings.SaveAdvancedMode(AdvancedModeToggle.IsOn);
-    }
-
-    private void OnLyricsInternetToggled(object sender, RoutedEventArgs e)
-    {
-        if (initializing) return;
-        PlayerSettings.SaveLyricsInternetFallback(LyricsInternetToggle.IsOn);
-    }
-
-    private void OnLyricsUnisonChecked(object sender, RoutedEventArgs e)
-    {
-        if (initializing) return;
-        PlayerSettings.SaveLyricsUnison(LyricsUnisonCheck.IsChecked == true);
-    }
-
-    private void OnLyricsLrclibChecked(object sender, RoutedEventArgs e)
-    {
-        if (initializing) return;
-        PlayerSettings.SaveLyricsLrclib(LyricsLrclibCheck.IsChecked == true);
-    }
-
-    private void OnLyricsEmbedToggled(object sender, RoutedEventArgs e)
-    {
-        if (initializing) return;
-        PlayerSettings.SaveLyricsEmbed(LyricsEmbedToggle.IsOn);
     }
 
     private void OnAmmContextMenuToggled(object sender, RoutedEventArgs e)

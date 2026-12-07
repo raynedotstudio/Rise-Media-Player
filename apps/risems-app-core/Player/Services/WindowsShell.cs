@@ -1,4 +1,3 @@
-using Rise.Amm;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -12,7 +11,7 @@ using Rise.App.Player.Services;
 namespace Rise.App.Player;
 
 // Shell integration for a media file: Explorer, default app, Windows properties, and artwork import/export.
-internal sealed class WindowsMediaPropertyStorage(IntPtr owner) : IMediaPropertyStorage
+internal sealed class WindowsMediaPropertyStorage(IntPtr owner)
 {
     private const uint AssocFriendlyAppName = 4;
     private const uint SeeMaskInvokeIdList = 0x0000000C;

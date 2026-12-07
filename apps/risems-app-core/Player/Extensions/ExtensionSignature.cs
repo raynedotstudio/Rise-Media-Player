@@ -9,7 +9,7 @@ using System.Text.Json.Serialization;
 
 namespace Rise.App.Player.Extensions;
 
-// Verifies that a .risex package was signed by the Rise Media release key.
+// Verifies that a .rmpx package was signed by the Rise Media release key.
 // The package holds signature.sig: an RSA-SHA256 signature over manifest.json's bytes. manifest.json
 // lists a SHA-256 hash for every payload file, so one signature covers the whole package.
 internal static class ExtensionSignature
@@ -36,7 +36,7 @@ internal static class ExtensionSignature
         var signatureEntry = archive.GetEntry(SignatureEntryName)
             ?? throw new InvalidDataException("The package is not signed.");
         var manifestEntry = archive.GetEntry(ExtensionStore.ManifestName)
-            ?? throw new InvalidDataException("The package isn't a valid .risex extension.");
+            ?? throw new InvalidDataException("The package isn't a valid .rmpx extension.");
 
         byte[] manifestBytes = ReadAll(manifestEntry);
         byte[] signature = ReadAll(signatureEntry);

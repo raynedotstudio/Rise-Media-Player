@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-	<RootNamespace>Rise.Lyrics</RootNamespace>
-	<AssemblyName>risems_ex_contracts</AssemblyName>
-  </PropertyGroup>
-</Project>

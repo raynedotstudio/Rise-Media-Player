@@ -3,21 +3,17 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Rise.Amm;
-using Rise.GitHub;
-using Rise.Lyrics;
-using Rise.Visualiser;
+using Rise.App.Player.Services;
 using Windows.Storage.Pickers;
 
 namespace Rise.App.Player.Extensions;
 
-// Installs .risex packages into %LOCALAPPDATA%\Rise Media Player\Extensions\<id>\ and loads them at startup.
+// Installs .rmpx packages into %LOCALAPPDATA%\Rise Media Player\Extensions\<id>\ and loads them at startup.
 internal static class ExtensionStore
 {
-    internal const int HostApiVersion = 1;
+    internal const int HostApiVersion = 2;
     internal const string LyricsExtensionId = "risems-ex-lyrics";
     internal const string VisualiserExtensionId = "risems-ex-visualiser";
     internal const string AmmExtensionId = "risems-ex-amm";
@@ -31,7 +27,7 @@ internal static class ExtensionStore
 
     internal static string InstallFolderFor(string id) => Path.Combine(RootFolder, id);
 
-    // Installs the bundled .risex packages that are missing or older than the shipped version.
+    // Installs the bundled .rmpx packages that are missing or older than the shipped version.
     // An extension the user removed stays removed until a newer version ships or the user installs it again.
     internal static void InstallBundled()
     {
@@ -39,7 +35,7 @@ internal static class ExtensionStore
         if (!Directory.Exists(bundledFolder)) return;
 
         var installed = ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
-        foreach (var package in Directory.GetFiles(bundledFolder, "*.risex"))
+        foreach (var package in Directory.GetFiles(bundledFolder, "*.rmpx"))
         {
             try
             {
@@ -64,29 +60,92 @@ internal static class ExtensionStore
     {
         ProcessPendingRemovals();
         CleanStaleShadowCopies();
-        var ammProvider = LoadProvider<IAmmProvider>(AmmExtensionId);
-        if (ammProvider != null || !Directory.Exists(InstallFolderFor(AmmExtensionId)))
-            AmmExtensionHost.Provider = ammProvider;
+        AmmExtensionHost.Loaded = LoadExtension(AmmExtensionId);
+        AmmExtensionHost.PropertiesGlyph = null;
+        AmmExtensionHost.PropertiesKey = null;
+        AmmExtensionHost.PropertiesCtrl = false;
+        AmmExtensionHost.PropertiesShift = false;
+        if (AmmExtensionHost.Loaded != null)
+        {
+            AmmHostServices.Register(payload => AmmExtensionHost.SaveMediaTags?.Invoke(payload) ?? Task.FromResult<JsonElement?>(null));
+            _ = ReadPropertiesMenuAsync(AmmExtensionHost.Loaded);
+        }
+    }
+
+    // Reads the Properties menu description the AMM extension supplies. Menus fall back to no shortcut until it arrives.
+    private static async Task ReadPropertiesMenuAsync(LoadedExtension extension)
+    {
+        var response = await extension.Invoke("amm.menu", null);
+        if (response is not { ValueKind: JsonValueKind.Object } menu) return;
+        if (menu.TryGetProperty("glyph", out var glyph) && glyph.ValueKind == JsonValueKind.String)
+            AmmExtensionHost.PropertiesGlyph = glyph.GetString();
+        if (menu.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String
+            && Enum.TryParse<Windows.System.VirtualKey>(key.GetString(), true, out var virtualKey))
+            AmmExtensionHost.PropertiesKey = virtualKey;
+        AmmExtensionHost.PropertiesCtrl = menu.TryGetProperty("ctrl", out var ctrl) && ctrl.ValueKind == JsonValueKind.True;
+        AmmExtensionHost.PropertiesShift = menu.TryGetProperty("shift", out var shift) && shift.ValueKind == JsonValueKind.True;
     }
 
     // Loads the lyrics provider and view. Call after the window is shown, off the UI thread,
-    // and never concurrently with LoadInstalled, because LoadProvider updates shared shadow-copy state.
+    // and never concurrently with LoadInstalled, because LoadExtension updates shared shadow-copy state.
     internal static void LoadLyricsInstalled()
     {
-        LyricsExtensionHost.Provider = LoadProvider<ILyricsProvider>(LyricsExtensionId);
-        LyricsExtensionHost.View = LoadProvider<ILyricsView>(LyricsExtensionId);
+        var extension = LoadExtension(LyricsExtensionId);
+        LyricsExtensionHost.Session = extension == null ? null : new LyricsSession(extension);
+        LyricsExtensionHost.Host = extension?.Host;
+        if (extension?.Host is { } host)
+        {
+            host.Raised += (name, payload) =>
+            {
+                if (name != "player.seek" || payload is not { ValueKind: System.Text.Json.JsonValueKind.Object } p) return;
+                if (p.TryGetProperty("positionMs", out var ms) && ms.TryGetDouble(out var positionMs))
+                    LyricsExtensionHost.Seek?.Invoke(positionMs);
+            };
+        }
     }
 
     // Loads the visualiser renderer. Null until the visualiser extension is installed.
     internal static void LoadVisualiserInstalled()
     {
-        VisualiserExtensionHost.Renderer = LoadProvider<IVisualiserRenderer>(VisualiserExtensionId);
+        var extension = LoadExtension(VisualiserExtensionId);
+        VisualiserExtensionHost.Renderer = extension == null ? null : new VisualiserSession(extension);
+        if (extension != null)
+            ExtensionHost.Services["host.pickVisualiserPreset"] = _ => PickVisualiserPresetAsync();
     }
 
-    // Loads the GitHub provider. Null until the GitHub extension is installed.
+    // Shows the file picker for a visualiser preset. Returns the chosen path, or null if cancelled.
+    private static async Task<JsonElement?> PickVisualiserPresetAsync()
+    {
+        var picker = WindowPickers.FileOpen(App.CurrentWindowHandle, Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary);
+        picker.FileTypeFilter.Add(".milk");
+        picker.FileTypeFilter.Add(".avs");
+        var picked = await picker.PickSingleFileAsync();
+        return picked == null ? null : JsonSerializer.SerializeToElement(picked.Path);
+    }
+
+    // Loads the GitHub extension. Null until the GitHub extension is installed.
     internal static void LoadGitHubInstalled()
     {
-        GitHubExtensionHost.Provider = LoadProvider<IGitHubProvider>(GitHubExtensionId);
+        GitHubExtensionHost.Extension = LoadExtension(GitHubExtensionId);
+        GitHubExtensionHost.FeedbackGlyph = null;
+        GitHubExtensionHost.FeedbackKey = null;
+        GitHubExtensionHost.FeedbackCtrl = false;
+        GitHubExtensionHost.FeedbackShift = false;
+        if (GitHubExtensionHost.Extension != null) _ = ReadFeedbackMenuAsync(GitHubExtensionHost.Extension);
+    }
+
+    // Reads the feedback menu description the GitHub extension supplies. Menus fall back to no shortcut until it arrives.
+    private static async Task ReadFeedbackMenuAsync(LoadedExtension extension)
+    {
+        var response = await extension.Invoke("github.feedbackMenu", null);
+        if (response is not { ValueKind: JsonValueKind.Object } menu) return;
+        if (menu.TryGetProperty("glyph", out var glyph) && glyph.ValueKind == JsonValueKind.String)
+            GitHubExtensionHost.FeedbackGlyph = glyph.GetString();
+        if (menu.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String
+            && Enum.TryParse<Windows.System.VirtualKey>(key.GetString(), true, out var virtualKey))
+            GitHubExtensionHost.FeedbackKey = virtualKey;
+        GitHubExtensionHost.FeedbackCtrl = menu.TryGetProperty("ctrl", out var ctrl) && ctrl.ValueKind == JsonValueKind.True;
+        GitHubExtensionHost.FeedbackShift = menu.TryGetProperty("shift", out var shift) && shift.ValueKind == JsonValueKind.True;
     }
 
     // Returns every installed extension's manifest, in folder order.
@@ -138,7 +197,8 @@ internal static class ExtensionStore
             CopyDirectory(dir, Path.Combine(destination, Path.GetFileName(dir)));
     }
 
-    private static T? LoadProvider<T>(string id) where T : class
+    // Loads an installed extension through its [RiseExtension] entry type. Null when it is missing or incompatible.
+    internal static LoadedExtension? LoadExtension(string id)
     {
         var folder = InstallFolderFor(id);
         var manifestPath = Path.Combine(folder, ManifestName);
@@ -155,25 +215,21 @@ internal static class ExtensionStore
             loadCounts[id] = count + 1;
             var shadow = Path.Combine(ShadowRoot, $"{id}-{count}");
             CopyDirectory(folder, shadow);
-            var assembly = Assembly.LoadFrom(Path.Combine(shadow, manifest.Entry));
-
-            var type = assembly.GetTypes().FirstOrDefault(t =>
-                typeof(T).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
-            return type == null ? null : (T?)Activator.CreateInstance(type);
+            return ExtensionLoader.Load(id, shadow, manifest.Entry);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Extension '{id}' failed to load {typeof(T).Name}: {ex}");
+            System.Diagnostics.Debug.WriteLine($"Extension '{id}' failed to load: {ex}");
             return null;
         }
     }
 
-    // Validates a .risex archive and installs it. Returns the installed manifest, or throws InvalidDataException.
-    internal static ExtensionManifest Install(string risexPath)
+    // Validates a .rmpx archive and installs it. Returns the installed manifest, or throws InvalidDataException.
+    internal static ExtensionManifest Install(string packagePath)
     {
-        using var archive = ZipFile.OpenRead(risexPath);
+        using var archive = ZipFile.OpenRead(packagePath);
         var manifestEntry = archive.GetEntry(ManifestName)
-            ?? throw new InvalidDataException("The package isn't a valid .risex extension.");
+            ?? throw new InvalidDataException("The package isn't a valid .rmpx extension.");
 
         ExtensionManifest manifest;
         using (var stream = manifestEntry.Open())
@@ -297,7 +353,7 @@ internal static class ExtensionStore
 
     internal const string CatalogReleasesUrl = "https://api.github.com/repos/raynedotstudio/risems-core-extensions/releases";
 
-    // Returns the newest .risex asset for each extension across the catalogue's releases (newest release first).
+    // Returns the newest .rmpx asset for each extension across the catalogue's releases (newest release first).
     // Returns an empty list if there are no releases or the API is unreachable.
     internal static async Task<List<CatalogEntry>> FetchCatalogAsync()
     {
@@ -308,14 +364,16 @@ internal static class ExtensionStore
             using var http = new System.Net.Http.HttpClient();
             http.DefaultRequestHeaders.UserAgent.ParseAdd("RiseMediaPlayer");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-            using var doc = JsonDocument.Parse(await http.GetStringAsync(CatalogReleasesUrl));
+            using var listing = await http.GetAsync(CatalogReleasesUrl);
+            if (!listing.IsSuccessStatusCode) return result;
+            using var doc = JsonDocument.Parse(await listing.Content.ReadAsStringAsync());
             foreach (var release in doc.RootElement.EnumerateArray())
             {
                 if (release.GetProperty("draft").GetBoolean()) continue;
                 foreach (var asset in release.GetProperty("assets").EnumerateArray())
                 {
                     var name = asset.GetProperty("name").GetString() ?? "";
-                    if (!name.EndsWith(".risex", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!name.EndsWith(".rmpx", StringComparison.OrdinalIgnoreCase)) continue;
                     if (!seen.Add(name)) continue;
                     var url = asset.GetProperty("browser_download_url").GetString();
                     if (url == null) continue;
@@ -355,12 +413,12 @@ internal static class ExtensionStore
     {
         if (CatalogManifestCache.TryGetValue(url, out var cached)) return cached;
 
-        var temp = Path.Combine(Path.GetTempPath(), $"risems-probe-{Guid.NewGuid():N}.risex");
+        var temp = Path.Combine(Path.GetTempPath(), $"risems-probe-{Guid.NewGuid():N}.rmpx");
         try
         {
             using (var response = await http.GetAsync(url))
             {
-                response.EnsureSuccessStatusCode();
+                if (!response.IsSuccessStatusCode) return null;
                 await File.WriteAllBytesAsync(temp, await response.Content.ReadAsByteArrayAsync());
             }
             using var archive = ZipFile.OpenRead(temp);
@@ -394,7 +452,7 @@ internal static class ExtensionStore
     // Downloads a catalogue package to a temp file and installs it. Returns the installed manifest.
     internal static async Task<ExtensionManifest> InstallFromCatalogAsync(CatalogEntry entry)
     {
-        var temp = Path.Combine(Path.GetTempPath(), $"risems-{Guid.NewGuid():N}.risex");
+        var temp = Path.Combine(Path.GetTempPath(), $"risems-{Guid.NewGuid():N}.rmpx");
         try
         {
             using var http = new System.Net.Http.HttpClient();
@@ -413,12 +471,12 @@ internal static class ExtensionStore
         }
     }
 
-    // Lets the user pick a .risex file. Returns its path, or null if the user cancelled.
+    // Lets the user pick a .rmpx file. Returns its path, or null if the user cancelled.
     internal static async Task<string?> PickPackageAsync(IntPtr owner)
     {
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, owner);
-        picker.FileTypeFilter.Add(".risex");
+        picker.FileTypeFilter.Add(".rmpx");
         var file = await picker.PickSingleFileAsync();
         return file?.Path;
     }
@@ -442,7 +500,7 @@ internal static class ExtensionStore
         }
     }
 
-    // Installs a local .risex file after the caller has confirmed it.
+    // Installs a local .rmpx file after the caller has confirmed it.
     internal static ExtensionManifest InstallLocalPackage(string path)
     {
         var manifest = Install(path);

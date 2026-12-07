@@ -1,4 +1,3 @@
-using Rise.Amm;
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -7,16 +6,30 @@ using System.Threading.Tasks;
 
 namespace Rise.App.Player;
 
-internal sealed class MpvMediaConverter : IMediaConverter
+internal sealed record MpvConvertProfile(
+    string ContainerFormat,
+    string VideoCodec,
+    string AudioCodec,
+    bool IsVideoOutput,
+    bool IsLossless);
+
+internal sealed record MpvConvertRequest(
+    string SourcePath,
+    string DestinationPath,
+    MpvConvertProfile Profile,
+    int QualityPercent,
+    bool Deinterlace);
+
+internal sealed class MpvMediaConverter
 {
     private const int EventShutdown = 1;
     private const int EventEndFile = 7;
     private const int EndReasonError = 4;
 
-    public Task ConvertAsync(MediaConvertRequest request, IProgress<double> progress, CancellationToken cancellationToken) =>
+    public Task ConvertAsync(MpvConvertRequest request, IProgress<double> progress, CancellationToken cancellationToken) =>
         Task.Run(() => ConvertCore(request, progress, cancellationToken), cancellationToken);
 
-    private static void ConvertCore(MediaConvertRequest request, IProgress<double> progress, CancellationToken cancellationToken)
+    private static void ConvertCore(MpvConvertRequest request, IProgress<double> progress, CancellationToken cancellationToken)
     {
         var handle = MpvNative.mpv_create();
         if (handle == IntPtr.Zero)

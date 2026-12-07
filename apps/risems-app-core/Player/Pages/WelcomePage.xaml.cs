@@ -21,14 +21,10 @@ public sealed partial class WelcomePage : UserControl
     // Binds the extension list to the view model. Must be called before the page is shown.
     internal void Initialize(PlayerViewModel model)
     {
-        if (viewModel != null) viewModel.LyricsChanged -= OnExtensionsChanged;
         viewModel = model;
-        viewModel.LyricsChanged += OnExtensionsChanged;
-        Unloaded += (_, _) => viewModel.LyricsChanged -= OnExtensionsChanged;
         RefreshExtensions();
     }
 
-    private void OnExtensionsChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshExtensions);
 
     private void RefreshExtensions()
     {

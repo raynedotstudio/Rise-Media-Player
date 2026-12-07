@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
-using Rise.Lyrics;
 using Windows.System;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
@@ -12,6 +11,8 @@ using System.IO;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
+
 using System.Threading.Tasks;
 
 namespace Rise.App.Player;
@@ -29,20 +30,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly List<string> files = new();
     public ObservableCollection<QueueItem> QueueItems { get; } = new();
     public ObservableCollection<QueueItem> QueueAlbumItems { get; } = new();
-    public ObservableCollection<LyricLine> LyricsLines { get; } = new();
-
-    // Display-only rows: a leading "..." when the first lyric starts after 0, and a credits block after the last lyric. Never saved or embedded.
-    public ObservableCollection<LyricLine> DisplayLyricsLines { get; } = new();
-
-    public string LyricsSource { get; private set; } = "";
-
-    public string LyricsSubmitter { get; private set; } = "";
-    public string LyricsSubmitterKeyId { get; private set; } = "";
-    public string LyricsVideoId { get; private set; } = "";
     private readonly List<int> shuffleOrder = new();
     private int index;
     private int shufflePosition;
-    private int lyricsVersion;
     private int folderScanVersion;
     public int LastNavigationDirection { get; private set; } = 1;
     private bool disposed;
@@ -65,8 +55,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public void NotifyBackdropChanged() => BackdropChanged?.Invoke(this, EventArgs.Empty);
     public event EventHandler? FullScreenRequested;
     public event EventHandler? AdvancedConsoleRequested;
-    public event EventHandler? LyricsChanged;
-    public event EventHandler<LyricLine?>? ActiveLyricLineChanged;
     public event EventHandler? VisualisationChanging;
     public event EventHandler? VisualisationChanged;
     public event EventHandler? PlaybackEnded;
@@ -86,16 +74,39 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     // Loads the lyrics extension off the UI thread after startup, then refreshes bindings on the UI thread.
     public void LoadLyricsExtensionsInBackground()
     {
+        LyricsExtensionHost.Seek = ms => dispatcher.Enqueue(() => Seek(ms));
         _ = Task.Run(() =>
         {
             // An AMM launch may already have loaded lyrics synchronously.
-            if (LyricsExtensionHost.Provider == null) ExtensionStore.LoadLyricsInstalled();
+            if (LyricsExtensionHost.Session == null) ExtensionStore.LoadLyricsInstalled();
             if (VisualiserExtensionHost.Renderer == null) ExtensionStore.LoadVisualiserInstalled();
-            if (GitHubExtensionHost.Provider == null) ExtensionStore.LoadGitHubInstalled();
+            if (GitHubExtensionHost.Extension == null) ExtensionStore.LoadGitHubInstalled();
             dispatcher.Enqueue(() =>
             {
                 ApplyVisualiserState();
                 RaiseExtensionState();
+                ExtensionsReloaded?.Invoke();
+            });
+        });
+    }
+
+    // Raised on the UI thread once optional providers have reloaded after an install or removal.
+    public event Action? ExtensionsReloaded;
+
+    // Reloads every optional provider after an install or removal, so new extensions work without a restart.
+    private void ReloadExtensionsAfterChangeInBackground()
+    {
+        _ = Task.Run(() =>
+        {
+            ExtensionStore.LoadLyricsInstalled();
+            ExtensionStore.LoadVisualiserInstalled();
+            ExtensionStore.LoadGitHubInstalled();
+            dispatcher.Enqueue(() =>
+            {
+                ApplyVisualiserState();
+                RaiseExtensionState();
+                RefreshShellMenu();
+                ExtensionsReloaded?.Invoke();
             });
         });
     }
@@ -110,6 +121,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         playback.Failed += OnPlaybackFailed;
         if (playback is IPlaybackCompletionSource completion) completion.Completed += OnPlaybackCompleted;
         if (playback is MpvPlaybackService mpvOverlap) mpvOverlap.TrackAdvanced += OnOverlapTrackAdvanced;
+        AmmExtensionHost.SaveMediaTags = SaveMediaTagsAsync;
         var (savedVis, savedVisMode) = PlayerSettings.Load();
         restoringSettings = true;
         try
@@ -413,7 +425,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         renderer.SetTransparentBackground(!VisualiserMode);
         renderer.SetUseAlbumArtColors(PlayerSettings.LoadUseAlbumArtVisualiserColors());
         ApplyVisualiserPalette(Properties?.AlbumArt);
-        ApplyCustomPreset();
+        renderer.SelectCustomPreset();
     }
 
     private void ApplyVisualiserPalette(byte[]? albumArt)
@@ -436,13 +448,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [ObservableProperty] public partial bool ShowLyrics { get; set; }
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLyrics))]
-    [NotifyPropertyChangedFor(nameof(NoLyricsVisibility))]
-    public partial LyricLine? ActiveLyricLine { get; set; }
-    public bool HasLyrics => LyricsLines.Count > 0;
+
+    // Reported by the lyrics extension. The player only needs to know whether any lyric lines exist, to gate its controls.
+    public bool HasLyrics { get; private set; }
     public bool IsLoadingLyrics { get; private set; }
-    public string NoLyricsVisibility => LyricsLines.Count == 0 ? "Visible" : "Collapsed";
+    public string NoLyricsVisibility => HasLyrics ? "Collapsed" : "Visible";
 
     [RelayCommand]
     private void ToggleFullScreen()
@@ -965,17 +975,25 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    public CustomVisualiserPreset? CachedCustomVisualiser => CustomVisualiserStore.GetCachedPreset();
+    // The stored custom preset, as reported by the visualiser extension. Null when none is imported or the extension is missing.
+    public CustomVisualiserPreset? CachedCustomVisualiser
+    {
+        get
+        {
+            var info = VisualiserExtensionHost.Renderer?.CustomPresetInfo();
+            return info is { } p ? new CustomVisualiserPreset(p.Name, p.Extension) : null;
+        }
+    }
 
     [RelayCommand]
     private async Task AddCustomVisualiser()
     {
         try
         {
-            var imported = await CustomVisualiserStore.PickAndCacheAsync(picker);
+            var renderer = VisualiserExtensionHost.Renderer;
+            if (renderer == null || !renderer.AddCustomPreset()) return;
             OnPropertyChanged(nameof(CachedCustomVisualiser));
-            ApplyCustomPreset();
-            if (imported != null && CanVisualise)
+            if (CanVisualise)
             {
                 if (Visualisation != AudioVisualisation.Custom)
                     await SelectVisualisationAsync(AudioVisualisation.Custom);
@@ -986,15 +1004,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         catch (Exception ex) { Report(ex); }
     }
 
-    // Passes the cached custom preset path to the renderer, if one is loaded.
-    private void ApplyCustomPreset() =>
-        VisualiserExtensionHost.Renderer?.SetCustomPreset(CustomVisualiserStore.ActivePresetPath);
-
     [RelayCommand]
     private async Task SelectCustomVisualiserAsync()
     {
-        if (CachedCustomVisualiser == null) return;
-        ApplyCustomPreset();
+        if (VisualiserExtensionHost.Renderer?.SelectCustomPreset() != true) return;
         if (Visualisation != AudioVisualisation.Custom)
             await SelectVisualisationAsync(AudioVisualisation.Custom);
         else
@@ -1163,10 +1176,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                     advanced.WriteProperty("loop-file", repeatOne ? "inf" : "no");
                 });
             }
-            if (Properties?.IsVideo != true)
-                _ = LoadLyricsForPathAsync(files[index]);
-            else
-                SetLyrics(Array.Empty<LyricLine>());
+            _ = LyricsExtensionHost.LoadAsync(new
+            {
+                path = files[index],
+                title = Properties?.Title ?? "",
+                artist = Properties?.Artist ?? "",
+                album = Properties?.Album ?? "",
+                isVideo = Properties?.IsVideo == true,
+            });
 
         }
         catch (Exception ex)
@@ -1319,62 +1336,85 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         return RemoveQueueItemAsync(QueueItems[targetIndex]);
     }
 
-    public Rise.Amm.MediaTagData? CreatePropertiesDataForPath(string path)
+    public Task<JsonElement?> CreatePropertiesDataForPathAsync(string path)
     {
-        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
-        if (amm == null || string.IsNullOrWhiteSpace(path)) return null;
+        if (!AmmExtensionHost.IsLoaded || string.IsNullOrWhiteSpace(path)) return Task.FromResult<JsonElement?>(null);
         if (Properties != null && string.Equals(Properties.Path, path, StringComparison.OrdinalIgnoreCase))
-            return CreatePropertiesData();
-        if (!File.Exists(path)) return null;
+            return CreatePropertiesDataAsync();
+        if (!File.Exists(path)) return Task.FromResult<JsonElement?>(null);
         var fi = new FileInfo(path);
         var artwork = EmbeddedArtwork.Read(path);
         var isVideo = artwork.IsVideo ?? false;
-        var input = new Rise.Amm.MediaTagInput(path, Path.GetFileNameWithoutExtension(path), "", "", fi.Length, isVideo, false, artwork.Data, "", "", Array.Empty<Rise.Amm.MediaTrackSummary>());
-        return amm.Read(input);
+        var input = new
+        {
+            path,
+            title = Path.GetFileNameWithoutExtension(path),
+            artist = "",
+            album = "",
+            size = fi.Length,
+            isVideo,
+            isStream = false,
+            albumArt = artwork.Data,
+            sizeText = "",
+            lyrics = "",
+            tracks = Array.Empty<object>(),
+        };
+        return AmmExtensionHost.Invoke("amm.read", JsonSerializer.SerializeToElement(new { input }));
     }
 
-    public Rise.Amm.MediaTagData? CreatePropertiesData()
+    public async Task<JsonElement?> CreatePropertiesDataAsync()
     {
-        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
-        if (amm == null || Properties == null) return null;
+        if (!AmmExtensionHost.IsLoaded || Properties == null) return null;
         var tracks = AudioTracks.Concat(SubtitleTracks).Concat(VideoTracks)
-            .Select(t => new Rise.Amm.MediaTrackSummary(t.Type.ToString(), t.Label, t.Width, t.Height))
+            .Select(t => new { kind = t.Type.ToString(), label = t.Label, width = t.Width, height = t.Height })
             .ToArray();
-        var lyricsText = LyricsLines.Count > 0
-            ? string.Join(Environment.NewLine, LyricsLines.Select(l => l.Text))
-            : "";
-        var input = new Rise.Amm.MediaTagInput(
-            Properties.Path, Properties.Title, Properties.Artist, Properties.Album,
-            Properties.Size, Properties.IsVideo, Properties.IsStream,
-            Properties.AlbumArt, Properties.SizeText, lyricsText, tracks);
-        return amm.Read(input);
+        var lyricsText = await LyricsExtensionHost.PlainTextAsync();
+        var input = new
+        {
+            path = Properties.Path,
+            title = Properties.Title,
+            artist = Properties.Artist,
+            album = Properties.Album,
+            size = Properties.Size,
+            isVideo = Properties.IsVideo,
+            isStream = Properties.IsStream,
+            albumArt = Properties.AlbumArt,
+            sizeText = Properties.SizeText,
+            lyrics = lyricsText,
+            tracks,
+        };
+        return await AmmExtensionHost.Invoke("amm.read", JsonSerializer.SerializeToElement(new { input }));
     }
 
-    public async Task<(bool Success, string? Error)> SaveMediaTagsAsync(Rise.Amm.MediaTagUpdate update)
+    private static JsonElement? Success() => JsonSerializer.SerializeToElement(new { success = true });
+
+    private static JsonElement? Failure(string error) => JsonSerializer.SerializeToElement(new { success = false, error });
+
+    public async Task<JsonElement?> SaveMediaTagsAsync(JsonElement? update)
     {
-        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
-        if (amm == null) return (false, Strings.Get("Vm_Amm_Not_Installed.Text"));
-        var isCurrent = Properties != null && string.Equals(Properties.Path, update.Path, StringComparison.OrdinalIgnoreCase);
+        if (!Rise.App.Player.Extensions.AmmExtensionHost.IsLoaded) return Failure(Strings.Get("Vm_Amm_Not_Installed.Text"));
+        var path = update is { ValueKind: JsonValueKind.Object } u && u.TryGetProperty("path", out var p) ? p.GetString() ?? "" : "";
+        var isCurrent = Properties != null && string.Equals(Properties.Path, path, StringComparison.OrdinalIgnoreCase);
         if (!isCurrent)
         {
             try
             {
-                await amm.SaveAsync(update);
-                return (true, null);
+                await Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.save", update);
+                return Success();
             }
-            catch (Exception ex) { return (false, ex.Message); }
+            catch (Exception ex) { return Failure(ex.Message); }
         }
 
         var state = playback.GetState();
         try
         {
             await playback.StopAsync();
-            await amm.SaveAsync(update);
-            return (true, null);
+            await Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.save", update);
+            return Success();
         }
         catch (Exception ex)
         {
-            return (false, ex.Message);
+            return Failure(ex.Message);
         }
         finally
         {
@@ -1382,10 +1422,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             {
                 MediaProperties reloaded;
                 if (playback is IVisualisationPlaybackService vis)
-                    reloaded = await vis.OpenAsync(update.Path, EffectiveVisualisation, state.Position, !state.IsPlaying);
+                    reloaded = await vis.OpenAsync(path, EffectiveVisualisation, state.Position, !state.IsPlaying);
                 else
                 {
-                    reloaded = await playback.OpenAsync(update.Path);
+                    reloaded = await playback.OpenAsync(path);
                     if (state.Position > 0) playback.Seek(state.Position);
                     if (!state.IsPlaying) await playback.TogglePauseAsync();
                 }
@@ -1412,168 +1452,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (ShowLyrics) ShowQueue = false;
     }
 
-    [RelayCommand]
-    private async Task LoadLrcAsync()
-    {
-        try
-        {
-            var selected = await picker.PickFilesAsync(LyricExtensions);
-            if (selected.Count == 0) return;
-            var content = await File.ReadAllTextAsync(selected[0]);
-            SetLyrics(LyricFileLoader.ParseSynced(content));
-        }
-        catch (Exception ex) { Report(ex); }
-    }
-
-    public void SetLyrics(IReadOnlyList<LyricLine> lines)
-    {
-        ++lyricsVersion;
-        LyricsLines.Clear();
-        foreach (var line in lines) LyricsLines.Add(line);
-        RebuildDisplayLyrics();
-        ActiveLyricLine = null;
-        NotifyLyricsGates();
-        LyricsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private async Task LoadLyricsForPathAsync(string path)
-    {
-        var token = ++lyricsVersion;
-        LyricsLines.Clear();
-        DisplayLyricsLines.Clear();
-        LyricsSource = "";
-        LyricsSubmitter = "";
-        LyricsSubmitterKeyId = "";
-        LyricsVideoId = "";
-        ActiveLyricLine = null;
-        SetLoadingLyrics(true);
-        NotifyLyricsGates();
-        LyricsChanged?.Invoke(this, EventArgs.Empty);
-
-        var lines = await Task.Run(() => LyricFileLoader.LoadForMedia(path));
-        if (disposed || token != lyricsVersion) return;
-
-        var current = Properties;
-        var provider = LyricsExtensionHost.Provider;
-        if (provider != null && lines.Count == 0 && current?.Path == path && PlayerSettings.LoadLyricsInternetFallback())
-        {
-            var duration = await Task.Run(() => LyricFileLoader.GetDurationSeconds(path));
-            if (PlayerSettings.LoadLyricsUnison())
-            {
-                var plain = await provider.FetchPlainAsync(current.Title, current.Artist, current.Album, duration);
-                if (disposed || token != lyricsVersion) return;
-                var referenceLines = plain?.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
-                var unison = await provider.FetchUnisonAsync(current.Title, current.Artist, current.Album, referenceLines);
-                if (disposed || token != lyricsVersion) return;
-                if (unison != null)
-                {
-                    lines = unison.Lines;
-                    LyricsSource = Strings.Get("Vm_Lyrics_Unison.Text");
-                    LyricsSubmitter = unison.Submitter;
-                    LyricsSubmitterKeyId = unison.SubmitterKeyId;
-                    LyricsVideoId = unison.VideoId;
-                }
-            }
-
-            if (lines.Count == 0 && PlayerSettings.LoadLyricsLrclib())
-            {
-                var online = await provider.FetchLrclibAsync(current.Title, current.Artist, current.Album, duration);
-                if (disposed || token != lyricsVersion) return;
-                if (online != null)
-                {
-                    lines = online.Lines;
-                    LyricsSource = Strings.Get("Vm_Lyrics_Lrclib.Text");
-                    LyricsSubmitter = "";
-                    if (PlayerSettings.LoadLyricsEmbed())
-                    {
-                        var syncedText = online.SyncedText;
-                        _ = Task.Run(() => LyricFileLoader.TryEmbed(path, syncedText));
-                    }
-                }
-            }
-        }
-
-        foreach (var line in lines) LyricsLines.Add(line);
-        RebuildDisplayLyrics();
-        SetLoadingLyrics(false);
-        NotifyLyricsGates();
-        if (!HasLyrics && ShowLyrics) ShowLyrics = false;
-        LyricsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void SetLoadingLyrics(bool loading)
-    {
-        if (IsLoadingLyrics == loading) return;
-        IsLoadingLyrics = loading;
-        OnPropertyChanged(nameof(IsLoadingLyrics));
-        OnPropertyChanged(nameof(CanShowLyrics));
-    }
-
-    private void NotifyLyricsGates()
-    {
-        OnPropertyChanged(nameof(HasLyrics));
-        OnPropertyChanged(nameof(NoLyricsVisibility));
-        OnPropertyChanged(nameof(CanShowLyrics));
-    }
-
     public long CurrentPositionMs => HasMedia && !IsBusy && !disposed ? playback.GetState().Position : 0;
 
-    public void SyncLyrics()
+    // Tells the lyrics extension whether its panel is open. The extension decides what to render.
+    public void RaiseLyricsVisibility(bool open)
     {
-        if (HasMedia && !IsBusy && !disposed) UpdateActiveLyric(playback.GetState().Position);
-    }
-
-    private void RebuildDisplayLyrics()
-    {
-        DisplayLyricsLines.Clear();
-        if (LyricsLines.Count == 0) return;
-
-        var first = LyricsLines.FirstOrDefault(l => l.HasTimestamp);
-        if (first != null && first.TimeMs > 0)
-            DisplayLyricsLines.Add(new LyricLine(0, "..."));
-
-        foreach (var line in LyricsLines) DisplayLyricsLines.Add(line);
-
-        var credits = BuildCreditsText();
-        if (!string.IsNullOrEmpty(credits))
-        {
-            var last = LyricsLines.LastOrDefault(l => l.HasTimestamp);
-            var creditsMs = (last?.TimeMs ?? 0) + 1;
-            DisplayLyricsLines.Add(new LyricLine(creditsMs, credits, hasTimestamp: last != null));
-        }
-    }
-
-    private string BuildCreditsText()
-    {
-        if (Properties == null) return "";
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(Properties.Title)) parts.Add(Properties.Title);
-        if (!string.IsNullOrWhiteSpace(Properties.Album)) parts.Add(Properties.Album);
-        if (!string.IsNullOrWhiteSpace(Properties.Artist)) parts.Add(Properties.Artist);
-        try
-        {
-            using var tagFile = TagLib.File.Create(Properties.Path);
-            var writers = tagFile.Tag.Composers?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray() ?? Array.Empty<string>();
-            if (writers.Length > 0) parts.Add(Strings.Format("Vm_Written_By.Text", string.Join(", ", writers)));
-        }
-        catch { }
-        return string.Join(Environment.NewLine, parts);
-    }
-
-    private void UpdateActiveLyric(long positionMs)
-    {
-        if (DisplayLyricsLines.Count == 0) return;
-        LyricLine? current = null;
-        for (var i = 0; i < DisplayLyricsLines.Count; i++)
-        {
-            var line = DisplayLyricsLines[i];
-            if (!line.HasTimestamp) continue;
-            if (line.TimeMs <= positionMs + 150) current = line;
-            else break;
-        }
-        if (ReferenceEquals(current, ActiveLyricLine)) return;
-        ActiveLyricLine = current;
-        ActiveLyricLineChanged?.Invoke(this, ActiveLyricLine);
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(new { open });
+        LyricsExtensionHost.Host?.Publish("player.lyricsVisible", payload);
     }
 
     [RelayCommand]
@@ -1755,9 +1640,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         catch (Exception ex) { Report(ex); }
     }
 
-    public bool LyricsExtensionLoaded => LyricsExtensionHost.Provider != null;
-    public bool AmmExtensionLoaded => AmmExtensionHost.Provider != null;
-    public bool CanShowLyrics => LyricsExtensionLoaded && IsMusic && (HasLyrics || IsLoadingLyrics);
+    public bool LyricsExtensionLoaded => LyricsExtensionHost.Session != null;
+    public bool AmmExtensionLoaded => AmmExtensionHost.IsLoaded;
+    public bool CanShowLyrics => LyricsExtensionLoaded && IsMusic;
 
     // Installs a local package that the caller has already confirmed with the user.
     public bool InstallLocalExtension(string path)
@@ -1766,6 +1651,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         {
             var manifest = ExtensionStore.InstallLocalPackage(path);
             RaiseExtensionState();
+            ReloadExtensionsAfterChangeInBackground();
             RefreshShellMenu();
             StatusMessage = Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version);
             return true;
@@ -1779,6 +1665,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         {
             var manifest = await ExtensionStore.InstallFromCatalogAsync(entry);
             RaiseExtensionState();
+            ReloadExtensionsAfterChangeInBackground();
             RefreshShellMenu();
             StatusMessage = Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version);
             return true;
@@ -1794,20 +1681,22 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             if (result == ExtensionStore.RemoveResult.NotFound) return false;
             if (id == ExtensionStore.LyricsExtensionId)
             {
-                LyricsExtensionHost.Provider = null;
-                LyricsExtensionHost.View = null;
+                LyricsExtensionHost.Session = null;
+                LyricsExtensionHost.Host = null;
             }
             if (id == ExtensionStore.AmmExtensionId)
             {
-                AmmExtensionHost.Provider = null;
+                AmmExtensionHost.Loaded = null;
             }
             if (id == ExtensionStore.VisualiserExtensionId)
             {
+                var wasVisualising = UsesVisualisation;
                 VisualiserExtensionHost.Renderer = null;
+                if (wasVisualising) _ = ReopenAsAlbumArtAfterRemovalAsync();
             }
             if (id == ExtensionStore.GitHubExtensionId)
             {
-                GitHubExtensionHost.Provider = null;
+                GitHubExtensionHost.Extension = null;
             }
             RaiseExtensionState();
             RefreshShellMenu();
@@ -1827,7 +1716,29 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanShowLyrics));
         OnPropertyChanged(nameof(VisualiserExtensionLoaded));
         OnPropertyChanged(nameof(CanVisualise));
-        LyricsChanged?.Invoke(this, EventArgs.Empty);
+        OnPropertyChanged(nameof(EffectiveVisualisation));
+        OnPropertyChanged(nameof(IsVisualisationActive));
+        OnPropertyChanged(nameof(IsVisualising));
+        OnPropertyChanged(nameof(IsImmersive));
+        OnPropertyChanged(nameof(UsesDarkVisualiserOverlay));
+        OnPropertyChanged(nameof(VideoVisibility));
+        OnPropertyChanged(nameof(ArtworkVisibility));
+        OnPropertyChanged(nameof(VisualiserBackdropVisibility));
+    }
+
+    // The playing track was rendered by the removed visualiser, so reopen it as album art to clear the last frame.
+    private async Task ReopenAsAlbumArtAfterRemovalAsync()
+    {
+        Visualisation = AudioVisualisation.AlbumArt;
+        if (Properties == null || !HasMedia) return;
+        try
+        {
+            var state = playback.GetState();
+            Properties = await ((IVisualisationPlaybackService)playback).OpenAsync(Properties.Path, AudioVisualisation.AlbumArt,
+                state.IsSeekable ? state.Position : 0, !state.IsPlaying);
+        }
+        catch (Exception ex) { Report(ex); }
+        finally { Refresh(); RaiseExtensionState(); }
     }
 
     private static void RefreshShellMenu()
@@ -2070,9 +1981,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             case VirtualKey.O when CanOpenSource:
                 OpenFilesCommand.Execute(null);
                 return true;
-            case VirtualKey.I when AmmExtensionLoaded && HasMedia:
-                TogglePropertiesCommand.Execute(null);
-                return true;
             case VirtualKey.Q when HasMultipleFiles:
                 ToggleQueueCommand.Execute(null);
                 return true;
@@ -2147,7 +2055,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         try
         {
             var state = playback.GetState();
-            UpdateActiveLyric(state.Position);
+            LyricsExtensionHost.Host?.Publish("player.lyricsPosition", System.Text.Json.JsonSerializer.SerializeToElement(new { positionMs = state.Position }));
             IsPlaying = state.IsPlaying;
             PlayPauseText = state.IsPlaying ? Strings.Get("Vm_Pause.Text") : Strings.Get("Vm_Play.Text");
             TransportStateChanged?.Invoke(this, EventArgs.Empty);

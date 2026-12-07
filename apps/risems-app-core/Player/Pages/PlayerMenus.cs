@@ -9,6 +9,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
+using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
@@ -128,10 +129,11 @@ internal sealed class PlayerMenus : IDisposable
 
         // Open file location, Properties
         Add(items, Strings.Get("Menu_Open_File_Location.Text"), "\uEC50", model.OpenFileLocationCommand, enabled: () => model.CanOpenFileLocation);
-        Add(items, Strings.Get("Menu_Properties.Text"), "\uF0E3", model.TogglePropertiesCommand, enabled: () => model.HasMedia,
-            visible: () => model.AmmExtensionLoaded, shortcut: "Ctrl+I");
-        Add(items, Strings.Get("Feedback_Report.Text"), "\uED15", new RelayCommand(() => _ = GitHubFeedback.OpenAsync()),
-            visible: () => GitHubFeedback.Available, shortcut: "Ctrl+G");
+        Add(items, Strings.Get("Menu_Properties.Text"), AmmExtensionHost.PropertiesGlyph ?? "\uF0E3", model.TogglePropertiesCommand, enabled: () => model.HasMedia,
+            visible: () => model.AmmExtensionLoaded, shortcutText: () => AmmExtensionHost.PropertiesShortcut);
+        Add(items, Strings.Get("Feedback_Report.Text"), GitHubExtensionHost.FeedbackGlyph ?? "\uED15",
+            new RelayCommand(() => _ = GitHubFeedback.OpenAsync()),
+            visible: () => GitHubFeedback.Available, shortcutText: () => GitHubExtensionHost.FeedbackShortcut);
     }
 
     private void ComposeShowMore(IList<MenuFlyoutItemBase> items, bool context)
@@ -396,15 +398,16 @@ internal sealed class PlayerMenus : IDisposable
 
     private void Add(IList<MenuFlyoutItemBase> items, string text, string glyph, ICommand? command = null,
         object? parameter = null, Func<bool>? enabled = null, Action<MenuFlyoutItem>? update = null,
-        Func<bool>? visible = null, bool allowDisabled = false, string? shortcut = null)
+        Func<bool>? visible = null, bool allowDisabled = false, string? shortcut = null, Func<string?>? shortcutText = null)
     {
         var item = new MenuFlyoutItem { Text = text, Icon = Icon(glyph), Command = command, CommandParameter = parameter };
-        if (shortcut != null) item.KeyboardAcceleratorTextOverride = shortcut;
         items.Add(item);
         updates.Add(() =>
         {
             var isEnabled = enabled?.Invoke() ?? true;
             var isVisible = visible?.Invoke() ?? true;
+            var keys = shortcutText?.Invoke() ?? shortcut;
+            if (keys != null) item.KeyboardAcceleratorTextOverride = keys;
             item.IsEnabled = isEnabled;
             item.Visibility = (isVisible && (allowDisabled || isEnabled)).ToVisibility();
             update?.Invoke(item);
@@ -415,11 +418,11 @@ internal sealed class PlayerMenus : IDisposable
         Func<bool> isChecked, Func<bool> enabled, Func<bool> visible, bool allowDisabled = false, TransportControl? control = null, string? shortcut = null)
     {
         var toggle = new ToggleMenuFlyoutItem { Text = text, Icon = glyph != null ? Icon(glyph) : null, Command = command };
-        if (shortcut != null) toggle.KeyboardAcceleratorTextOverride = shortcut;
         items.Add(toggle);
         if (control is { } bar) barControls[toggle] = bar;
         updates.Add(() =>
         {
+            if (shortcut != null) toggle.KeyboardAcceleratorTextOverride = shortcut;
             var isEnabled = enabled();
             toggle.IsChecked = isChecked();
             toggle.IsEnabled = isEnabled;

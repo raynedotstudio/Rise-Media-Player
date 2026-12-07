@@ -50,14 +50,14 @@ public sealed partial class SettingsView : UserControl
             AutomationProperties.SetName(segment, label);
         }
 
-        ViewModel.LyricsChanged += OnExtensionsChanged;
-        Unloaded += (_, _) => ViewModel.LyricsChanged -= OnExtensionsChanged;
-
         if (compactSidebar)
         {
             // The sidebar shows only the playback controls; the full page keeps every section.
             SettingsTitle.Visibility = Visibility.Collapsed;
         }
+
+        ViewModel.ExtensionsReloaded += OnExtensionsReloaded;
+        Unloaded += (_, _) => ViewModel.ExtensionsReloaded -= OnExtensionsReloaded;
 
         RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
         playbackPage.SetInitializing(true);
@@ -81,12 +81,21 @@ public sealed partial class SettingsView : UserControl
         personalisePage.SyncFromState();
     }
 
-    private void RefreshExtensionList() => UpdateComponentStates();
+    private void RefreshExtensionList()
+    {
+        UpdateComponentStates();
+        personalisePage.RefreshLyricsExtensionState();
+    }
+
+    private void OnExtensionsReloaded()
+    {
+        UpdateComponentStates();
+        personalisePage.RefreshLyricsExtensionState();
+    }
 
     private void OnSegmentChanged(object sender, SelectionChangedEventArgs args) =>
         ShowPage(segmentedControl.SelectedIndex);
 
-    private void OnExtensionsChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshExtensionList);
 
     // Index order matches the segmented items: 0 Library (disabled), 1 Playback, 2 Personalise, 3 About.
     private void ShowPage(int index)
@@ -160,17 +169,10 @@ public sealed partial class SettingsView : UserControl
         RefreshExtensionList();
     }
 
-    // Lists installed extensions in a dialog, each with its own Remove action and an Install entry point.
-    private async void OnManageExtensionsClick(object sender, RoutedEventArgs e)
+    // Lists installed extensions in a flyout anchored to the Manage Extensions button, each with its own Remove action and an Install entry point.
+    private void OnManageExtensionsClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = Strings.Get("Settings_ManageExtensions.Title"),
-            CloseButtonText = Strings.Get("Settings_Done.Text"),
-            DefaultButton = ContentDialogButton.Close,
-        };
-        var content = new StackPanel { Spacing = 8 };
+        var content = new StackPanel { Spacing = 8, MinWidth = 320 };
         var installButton = new Button
         {
             Content = Strings.Get("Settings_InstallExtensionCommand.Label"),
@@ -178,14 +180,20 @@ public sealed partial class SettingsView : UserControl
         };
         var list = new StackPanel { Spacing = 8 };
         installButton.Click += OnInstallExtensionClick;
+        content.Children.Add(new TextBlock
+        {
+            Text = Strings.Get("Settings_ManageExtensions.Title"),
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+        });
         content.Children.Add(installButton);
         content.Children.Add(list);
-        dialog.Content = content;
-        RebuildManageList(list, dialog);
-        await dialog.ShowAsync();
+        RebuildManageList(list);
+
+        var flyout = new Flyout { Content = content, Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.ShowAt(sender as FrameworkElement);
     }
 
-    private void RebuildManageList(StackPanel list, ContentDialog dialog)
+    private void RebuildManageList(StackPanel list)
     {
         list.Children.Clear();
         var installed = ExtensionStore.ListInstalled().ToList();
@@ -223,7 +231,7 @@ public sealed partial class SettingsView : UserControl
                 if (await ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, ViewModel, manifest.Id))
                 {
                     RefreshExtensionList();
-                    RebuildManageList(list, dialog);
+                    RebuildManageList(list);
                 }
             };
             Grid.SetColumn(remove, 2);

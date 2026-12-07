@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Windows.ApplicationModel.Activation;
 using Windows.Storage;
 
@@ -96,19 +97,19 @@ public sealed partial class App : Application
                           launchArgs.Contains("--self-test", StringComparison.OrdinalIgnoreCase) ||
                           protoUri.Contains("--self-test", StringComparison.OrdinalIgnoreCase);
 
-        var risexFiles = GetRisexActivationPaths(activation);
-        if (risexFiles.Count > 0)
+        var packageFiles = GetPackageActivationPaths(activation);
+        if (packageFiles.Count > 0)
         {
-            foreach (var risex in risexFiles)
+            foreach (var package in packageFiles)
             {
-                try { ExtensionStore.Install(risex); }
+                try { ExtensionStore.Install(package); }
                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
             }
         }
 
         ExtensionStore.InstallBundled();
 
-        // Load before handling AMM launches: a cold start from Explorer needs AmmExtensionHost.Provider.
+        // Load before handling AMM launches: a cold start from Explorer needs AmmExtensionHost.Loaded.
         ExtensionStore.LoadInstalled();
 
         if (!isSelfTest && TryHandleAmmLaunch(cmdArgs)) return;
@@ -169,13 +170,13 @@ public sealed partial class App : Application
         }
     }
 
-    private static List<string> GetRisexActivationPaths(AppActivationArguments activation)
+    private static List<string> GetPackageActivationPaths(AppActivationArguments activation)
     {
         var paths = new List<string>();
         if (activation.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
         {
             foreach (var file in files.Files.OfType<StorageFile>())
-                if (string.Equals(Path.GetExtension(file.Path), ".risex", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(Path.GetExtension(file.Path), ".rmpx", StringComparison.OrdinalIgnoreCase))
                     paths.Add(file.Path);
         }
         return paths;
@@ -279,6 +280,13 @@ public sealed partial class App : Application
         return true;
     }
 
+    private static async Task StartAmmPropertiesAsync(object input)
+    {
+        var data = await Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.read", System.Text.Json.JsonSerializer.SerializeToElement(new { input }));
+        if (data == null) return;
+        await Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.showProperties", System.Text.Json.JsonSerializer.SerializeToElement(new { data = data.Value, lyricsAvailable = Rise.App.Player.Extensions.LyricsExtensionHost.Session != null }));
+    }
+
     private static bool TryHandleAmmLaunch(string[] cmdArgs)
     {
         if (cmdArgs.Length < 2) return false;
@@ -286,10 +294,9 @@ public sealed partial class App : Application
         var target = cmdArgs[1];
         if (!File.Exists(target)) return false;
 
-        var amm = Rise.App.Player.Extensions.AmmExtensionHost.Provider;
-        if (amm == null) return false;
+        if (!Rise.App.Player.Extensions.AmmExtensionHost.IsLoaded) return false;
         // The lyrics section of the properties dialog needs the lyrics provider, which is otherwise loaded after startup.
-        if (Rise.App.Player.Extensions.LyricsExtensionHost.Provider == null)
+        if (Rise.App.Player.Extensions.LyricsExtensionHost.Session == null)
             Rise.App.Player.Extensions.ExtensionStore.LoadLyricsInstalled();
 
         if (string.Equals(mode, "--amm-properties", StringComparison.OrdinalIgnoreCase))
@@ -297,21 +304,21 @@ public sealed partial class App : Application
             var art = EmbeddedArtwork.Read(target);
             var isVideo = art.IsVideo ?? false;
             var info = new FileInfo(target);
-            var input = new Rise.Amm.MediaTagInput(
-                target,
-                Path.GetFileNameWithoutExtension(target),
-                "", "", info.Length, isVideo, false,
-                art.Data, $"{info.Length:N0} bytes", "", Array.Empty<Rise.Amm.MediaTrackSummary>());
-            var data = amm.Read(input);
-            amm.ShowProperties(
-                data,
-                handle => new WindowsMediaPropertyStorage(handle),
-                async update =>
-                {
-                    try { await amm.SaveAsync(update); return (true, null); }
-                    catch (Exception ex) { return (false, ex.Message); }
-                },
-                Rise.App.Player.Extensions.LyricsExtensionHost.Provider);
+            var input = new
+            {
+                path = target,
+                title = Path.GetFileNameWithoutExtension(target),
+                artist = "",
+                album = "",
+                size = info.Length,
+                isVideo,
+                isStream = false,
+                albumArt = art.Data,
+                sizeText = $"{info.Length:N0} bytes",
+                lyrics = "",
+                tracks = Array.Empty<object>(),
+            };
+            _ = StartAmmPropertiesAsync(input);
             return true;
         }
 
@@ -319,11 +326,7 @@ public sealed partial class App : Application
         {
             var art = EmbeddedArtwork.Read(target);
             var isVideo = art.IsVideo ?? false;
-            amm.ShowConvert(
-                target,
-                isVideo,
-                handle => new WindowsMediaPropertyStorage(handle),
-                new MpvMediaConverter());
+            _ = Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.showConvert", System.Text.Json.JsonSerializer.SerializeToElement(new { sourcePath = target, isVideo }));
             return true;
         }
 
