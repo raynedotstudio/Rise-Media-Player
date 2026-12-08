@@ -186,18 +186,17 @@ public class MpvVideoView : UserControl, IDisposable
             renderParameters[3] = new MpvNative.RenderParam(20, frameHandle.AddrOfPinnedObject());
             if (!service.Render(renderParameters)) return;
             var effect = service.RenderVisualisation;
-            var renderer = VisualiserExtensionHost.Renderer;
             var effectId = effect.ToString();
-            var classic = renderer != null && renderer.UsesFrequencyData(effectId);
+            var classic = FrameRendererFacade.IsAvailable && FrameRendererFacade.UsesFrequencyData(effectId);
             ReadOnlySpan<byte> frame;
             var outputWidth = width;
             var outputHeight = height;
             if (classic)
             {
-                outputWidth = renderer!.OutputWidth;
-                outputHeight = renderer.OutputHeight;
+                outputWidth = FrameRendererFacade.OutputWidth;
+                outputHeight = FrameRendererFacade.OutputHeight;
                 EnsureClassicFrame(outputWidth * outputHeight * 4);
-                var drawn = renderer.Draw(effectId, frameHandle.AddrOfPinnedObject(), nativeFrame.Length,
+                var drawn = FrameRendererFacade.Draw(effectId, frameHandle.AddrOfPinnedObject(), nativeFrame.Length,
                     classicHandle.AddrOfPinnedObject(), classicFrame.Length, width, height, stride);
                 frame = classicFrame.AsSpan(0, Math.Min(drawn, classicFrame.Length));
             }

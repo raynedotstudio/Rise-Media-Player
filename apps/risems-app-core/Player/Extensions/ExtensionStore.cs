@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Rise.App.Player.Services;
@@ -14,10 +15,6 @@ namespace Rise.App.Player.Extensions;
 internal static class ExtensionStore
 {
     internal const int HostApiVersion = 2;
-    internal const string LyricsExtensionId = "risems-ex-lyrics";
-    internal const string VisualiserExtensionId = "risems-ex-visualiser";
-    internal const string AmmExtensionId = "risems-ex-amm";
-    internal const string GitHubExtensionId = "risems-ex-github";
     internal const string ManifestName = "manifest.json";
     internal const string BundledFolderName = "BundledExtensions";
 
@@ -29,20 +26,25 @@ internal static class ExtensionStore
 
     // Installs the bundled .rmpx packages that are missing or older than the shipped version.
     // An extension the user removed stays removed until a newer version ships or the user installs it again.
+    internal static Dictionary<string, string> InstalledVersions() =>
+        ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
+
     internal static void InstallBundled()
     {
         var bundledFolder = Path.Combine(AppContext.BaseDirectory, BundledFolderName);
         if (!Directory.Exists(bundledFolder)) return;
 
-        var installed = ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
+        var installed = InstalledVersions();
         foreach (var package in Directory.GetFiles(bundledFolder, "*.rmpx"))
         {
             try
             {
                 var bundled = ReadLocalPackage(package);
                 if (bundled == null) continue;
+                var bundledArch = PackageHasArchLayout(package);
                 if (installed.TryGetValue(bundled.Id, out var currentVersion)
-                    && !IsNewerVersion(bundled.Version, currentVersion)) continue;
+                    && !IsNewerVersion(bundled.Version, currentVersion)
+                    && InstalledHasArchLayout(bundled.Id) == bundledArch) continue;
                 if (File.Exists(RemovedMarkerPath(bundled.Id))
                     && !IsNewerVersion(bundled.Version, File.ReadAllText(RemovedMarkerPath(bundled.Id)).Trim())) continue;
                 Install(package);
@@ -54,98 +56,20 @@ internal static class ExtensionStore
         }
     }
 
-    // Runs before the window exists: removes folders marked for removal and loads the AMM provider,
-    // which a cold start from Explorer needs to handle AMM launches.
+    // Runs before the window exists: removes folders marked for removal, registers the player services,
+    // and loads every installed extension. Extensions register their own requests, views and menu items.
     internal static void LoadInstalled()
     {
         ProcessPendingRemovals();
         CleanStaleShadowCopies();
-        AmmExtensionHost.Loaded = LoadExtension(AmmExtensionId);
-        AmmExtensionHost.PropertiesGlyph = null;
-        AmmExtensionHost.PropertiesKey = null;
-        AmmExtensionHost.PropertiesCtrl = false;
-        AmmExtensionHost.PropertiesShift = false;
-        if (AmmExtensionHost.Loaded != null)
+        AmmHostServices.Register();
+        foreach (var manifest in ListInstalled())
         {
-            AmmHostServices.Register(payload => AmmExtensionHost.SaveMediaTags?.Invoke(payload) ?? Task.FromResult<JsonElement?>(null));
-            _ = ReadPropertiesMenuAsync(AmmExtensionHost.Loaded);
+            var extension = LoadExtension(manifest.Id);
+            // Extensions raise player events (for example player.seek) that the player must act on.
+            if (extension != null) extension.Host.Raised += ExtensionRegistry.RaiseEvent;
+            ExtensionRegistry.Set(manifest.Id, extension);
         }
-    }
-
-    // Reads the Properties menu description the AMM extension supplies. Menus fall back to no shortcut until it arrives.
-    private static async Task ReadPropertiesMenuAsync(LoadedExtension extension)
-    {
-        var response = await extension.Invoke("amm.menu", null);
-        if (response is not { ValueKind: JsonValueKind.Object } menu) return;
-        if (menu.TryGetProperty("glyph", out var glyph) && glyph.ValueKind == JsonValueKind.String)
-            AmmExtensionHost.PropertiesGlyph = glyph.GetString();
-        if (menu.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String
-            && Enum.TryParse<Windows.System.VirtualKey>(key.GetString(), true, out var virtualKey))
-            AmmExtensionHost.PropertiesKey = virtualKey;
-        AmmExtensionHost.PropertiesCtrl = menu.TryGetProperty("ctrl", out var ctrl) && ctrl.ValueKind == JsonValueKind.True;
-        AmmExtensionHost.PropertiesShift = menu.TryGetProperty("shift", out var shift) && shift.ValueKind == JsonValueKind.True;
-    }
-
-    // Loads the lyrics provider and view. Call after the window is shown, off the UI thread,
-    // and never concurrently with LoadInstalled, because LoadExtension updates shared shadow-copy state.
-    internal static void LoadLyricsInstalled()
-    {
-        var extension = LoadExtension(LyricsExtensionId);
-        LyricsExtensionHost.Session = extension == null ? null : new LyricsSession(extension);
-        LyricsExtensionHost.Host = extension?.Host;
-        if (extension?.Host is { } host)
-        {
-            host.Raised += (name, payload) =>
-            {
-                if (name != "player.seek" || payload is not { ValueKind: System.Text.Json.JsonValueKind.Object } p) return;
-                if (p.TryGetProperty("positionMs", out var ms) && ms.TryGetDouble(out var positionMs))
-                    LyricsExtensionHost.Seek?.Invoke(positionMs);
-            };
-        }
-    }
-
-    // Loads the visualiser renderer. Null until the visualiser extension is installed.
-    internal static void LoadVisualiserInstalled()
-    {
-        var extension = LoadExtension(VisualiserExtensionId);
-        VisualiserExtensionHost.Renderer = extension == null ? null : new VisualiserSession(extension);
-        if (extension != null)
-            ExtensionHost.Services["host.pickVisualiserPreset"] = _ => PickVisualiserPresetAsync();
-    }
-
-    // Shows the file picker for a visualiser preset. Returns the chosen path, or null if cancelled.
-    private static async Task<JsonElement?> PickVisualiserPresetAsync()
-    {
-        var picker = WindowPickers.FileOpen(App.CurrentWindowHandle, Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary);
-        picker.FileTypeFilter.Add(".milk");
-        picker.FileTypeFilter.Add(".avs");
-        var picked = await picker.PickSingleFileAsync();
-        return picked == null ? null : JsonSerializer.SerializeToElement(picked.Path);
-    }
-
-    // Loads the GitHub extension. Null until the GitHub extension is installed.
-    internal static void LoadGitHubInstalled()
-    {
-        GitHubExtensionHost.Extension = LoadExtension(GitHubExtensionId);
-        GitHubExtensionHost.FeedbackGlyph = null;
-        GitHubExtensionHost.FeedbackKey = null;
-        GitHubExtensionHost.FeedbackCtrl = false;
-        GitHubExtensionHost.FeedbackShift = false;
-        if (GitHubExtensionHost.Extension != null) _ = ReadFeedbackMenuAsync(GitHubExtensionHost.Extension);
-    }
-
-    // Reads the feedback menu description the GitHub extension supplies. Menus fall back to no shortcut until it arrives.
-    private static async Task ReadFeedbackMenuAsync(LoadedExtension extension)
-    {
-        var response = await extension.Invoke("github.feedbackMenu", null);
-        if (response is not { ValueKind: JsonValueKind.Object } menu) return;
-        if (menu.TryGetProperty("glyph", out var glyph) && glyph.ValueKind == JsonValueKind.String)
-            GitHubExtensionHost.FeedbackGlyph = glyph.GetString();
-        if (menu.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String
-            && Enum.TryParse<Windows.System.VirtualKey>(key.GetString(), true, out var virtualKey))
-            GitHubExtensionHost.FeedbackKey = virtualKey;
-        GitHubExtensionHost.FeedbackCtrl = menu.TryGetProperty("ctrl", out var ctrl) && ctrl.ValueKind == JsonValueKind.True;
-        GitHubExtensionHost.FeedbackShift = menu.TryGetProperty("shift", out var shift) && shift.ValueKind == JsonValueKind.True;
     }
 
     // Returns every installed extension's manifest, in folder order.
@@ -197,6 +121,28 @@ internal static class ExtensionStore
             CopyDirectory(dir, Path.Combine(destination, Path.GetFileName(dir)));
     }
 
+    // Packages ship one build per architecture under arch\<rid>\; this picks the one for the running process.
+    private static string ArchEntry(string folder, string entry)
+    {
+        var rid = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.Arm64 => "win-arm64",
+            Architecture.X86 => "win-x86",
+            _ => "win-x64",
+        };
+        var archived = Path.Combine("arch", rid, entry);
+        return File.Exists(Path.Combine(folder, archived)) ? archived : entry;
+    }
+
+    private static bool PackageHasArchLayout(string packagePath)
+    {
+        using var zip = ZipFile.OpenRead(packagePath);
+        return zip.Entries.Any(e => e.FullName.StartsWith("arch/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool InstalledHasArchLayout(string id) =>
+        Directory.Exists(Path.Combine(InstallFolderFor(id), "arch"));
+
     // Loads an installed extension through its [RiseExtension] entry type. Null when it is missing or incompatible.
     internal static LoadedExtension? LoadExtension(string id)
     {
@@ -215,7 +161,7 @@ internal static class ExtensionStore
             loadCounts[id] = count + 1;
             var shadow = Path.Combine(ShadowRoot, $"{id}-{count}");
             CopyDirectory(folder, shadow);
-            return ExtensionLoader.Load(id, shadow, manifest.Entry);
+            return ExtensionLoader.Load(id, shadow, ArchEntry(shadow, manifest.Entry));
         }
         catch (Exception ex)
         {
@@ -240,8 +186,8 @@ internal static class ExtensionStore
         // Verify before anything is extracted: unsigned or tampered packages never reach the disk.
         ExtensionSignature.Verify(archive);
 
-        _ = archive.GetEntry(manifest.Entry)
-            ?? throw new InvalidDataException($"The package is missing {manifest.Entry}.");
+        if (archive.GetEntry(manifest.Entry) == null && !archive.Entries.Any(e => e.FullName.StartsWith("arch/", StringComparison.Ordinal) && e.FullName.EndsWith("/" + manifest.Entry, StringComparison.Ordinal)))
+            throw new InvalidDataException($"The package is missing {manifest.Entry}.");
 
         var target = InstallFolderFor(manifest.Id);
         if (File.Exists(RemovedMarkerPath(manifest.Id))) File.Delete(RemovedMarkerPath(manifest.Id));
@@ -393,7 +339,7 @@ internal static class ExtensionStore
     // Returns the catalogue packages that are newer than the installed copy of the same extension.
     internal static async Task<List<CatalogEntry>> FindUpdatesAsync()
     {
-        var installed = ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
+        var installed = InstalledVersions();
         var updates = new List<CatalogEntry>();
         foreach (var entry in await FetchCatalogAsync())
         {

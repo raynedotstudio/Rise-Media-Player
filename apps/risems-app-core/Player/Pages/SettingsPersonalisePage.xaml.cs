@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Linq;
 using Windows.UI;
+using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
@@ -18,6 +19,8 @@ public sealed partial class SettingsPersonalisePage : UserControl
     }
 
     public PlayerViewModel ViewModel { get; set; } = null!;
+
+    internal SettingsViewModel Settings { get; set; } = null!;
 
     internal void SetInitializing(bool value) => initializing = value;
 
@@ -72,21 +75,19 @@ public sealed partial class SettingsPersonalisePage : UserControl
 
     private async System.Threading.Tasks.Task ResetLyricsSettingsAsync()
     {
-        var session = Rise.App.Player.Extensions.LyricsExtensionHost.Session;
-        if (session == null) return;
-        await session.ResetSettingsAsync();
+        if (!ExtensionRegistry.Handles(LyricsSettingsRequests.Reset)) return;
+        await ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Reset);
         LoadLyricsSettings();
     }
 
     // Values come from the lyrics extension, which stores them. Greyed out until it is installed.
     private async void LoadLyricsSettings()
     {
-        bool loaded = ViewModel.LyricsExtensionLoaded;
+        bool loaded = ExtensionRegistry.Handles(LyricsSettingsRequests.Get);
         LyricsSection.Opacity = loaded ? 1 : 0.5;
         LyricsSection.IsHitTestVisible = loaded;
-        var session = Rise.App.Player.Extensions.LyricsExtensionHost.Session;
-        if (session == null) return;
-        var element = await session.GetSettingsAsync();
+        if (!loaded) return;
+        var element = await ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Get);
         if (element is not { } values) return;
         initializing = true;
         try
@@ -108,8 +109,10 @@ public sealed partial class SettingsPersonalisePage : UserControl
     private void SaveLyricsSettings(string name, bool value)
     {
         if (initializing) return;
+        if (!ExtensionRegistry.Handles(LyricsSettingsRequests.Set)) return;
         var values = new System.Text.Json.Nodes.JsonObject { [name] = value };
-        _ = Rise.App.Player.Extensions.LyricsExtensionHost.Session?.SetSettingsAsync(values);
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(values);
+        _ = ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Set, payload);
     }
 
     private void OnLyricsInternetToggled(object sender, RoutedEventArgs e) =>

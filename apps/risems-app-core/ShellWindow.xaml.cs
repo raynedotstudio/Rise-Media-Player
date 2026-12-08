@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Rise.App.Player;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
+using Rise.App.Player.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -16,27 +17,8 @@ using System.Threading.Tasks;
 
 namespace Rise.App;
 
-public sealed class ExtensionUpdateItem
-{
-    internal ExtensionUpdateItem(CatalogEntry entry)
-    {
-        Entry = entry;
-        Name = entry.Name;
-        VersionText = Strings.Format("Ui_Update_Version.Text", entry.Version);
-    }
-
-    internal CatalogEntry Entry { get; }
-    public string Name { get; }
-    public string VersionText { get; }
-}
-
 public sealed partial class ShellWindow : Window
 {
-    private readonly List<ExtensionUpdateItem> pendingUpdates = new();
-    private bool updateCheckStarted;
-    private bool updateInProgress;
-    private string? pendingAppUpdateUrl;
-
     private readonly PlayerPage playerPage;
     private HomePage? homePage;
     private readonly WelcomePage welcomePage;
@@ -54,17 +36,21 @@ public sealed partial class ShellWindow : Window
     private bool pageAnimating;
     private readonly Rise.App.Player.Services.WindowsMediaControls? mediaControls;
     public PlayerViewModel ViewModel { get; }
+    private readonly UpdateViewModel updates;
 
     public ShellWindow()
     {
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var playback = new MpvPlaybackService();
         ViewModel = new PlayerViewModel(playback, new WindowsFilePicker(handle), new WindowsFolderPicker(handle), new UiDispatcher(DispatcherQueue), new WindowsClipboardImage());
+        updates = new UpdateViewModel(ViewModel);
+        updates.AppUpdateAvailable += OnAppUpdateAvailable;
+        updates.ExtensionUpdatesAvailable += OnExtensionUpdatesAvailable;
+        updates.ExtensionUpdatesCleared += OnExtensionUpdatesCleared;
         InitializeComponent();
         playerPage = new PlayerPage(ViewModel, handle);
         homePage = new HomePage(ViewModel);
         homePage.SettingsRequested += (_, _) => OpenShellSettings();
-        homePage.PropertiesRequested += (_, path) => OpenPropertiesForPath(path);
         welcomePage = new WelcomePage();
         welcomePage.Initialize(ViewModel);
         welcomePage.GetStartedRequested += (_, _) => ShowPage();
@@ -74,8 +60,6 @@ public sealed partial class ShellWindow : Window
         ViewModel.FullScreenRequested += OnFullScreenRequested;
         ViewModel.StreamRequested += OnStreamRequested;
         ViewModel.WaitForDiscRequested += async (_, dvd) => await playerPage.ShowWaitForDiscDialogAsync(dvd, WindowLayout.XamlRoot);
-        ViewModel.PropertiesRequested += OnPropertiesRequested;
-        ViewModel.ConvertRequested += OnConvertRequested;
         ViewModel.SettingsRequested += OnSettingsRequested;
         ViewModel.BackdropChanged += (_, _) => DispatcherQueue.TryEnqueue(ShowPage);
         mediaControls = TryCreateMediaControls(handle);
@@ -205,99 +189,46 @@ public sealed partial class ShellWindow : Window
     {
         startupComplete = true;
         ShowPage();
-        if (!updateCheckStarted)
-        {
-            updateCheckStarted = true;
-            _ = CheckForAppUpdateAsync();
-            _ = CheckForExtensionUpdatesAsync();
-        }
+        updates.Start();
     }
 
-    private async Task CheckForAppUpdateAsync()
+    private void OnAppUpdateAvailable(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
     {
-        var release = await AppUpdateService.FindUpdateAsync();
-        if (release is null) return;
-
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            pendingAppUpdateUrl = release.PageUrl;
-            AppUpdateDialog.Title = Strings.Get("Ui_AppUpdate_Title.Text");
-            AppUpdateDialog.PrimaryButtonText = Strings.Get("Ui_AppUpdate_Open.Text");
-            AppUpdateDialog.CloseButtonText = Strings.Get("Ui_Update_Later.Text");
-            AppUpdateMessage.Text = Strings.Format("Ui_AppUpdate_Body.Text", release.Version);
-            _ = AppUpdateDialog.ShowAsync();
-        });
-    }
+        AppUpdateDialog.Title = Strings.Get("Ui_AppUpdate_Title.Text");
+        AppUpdateDialog.PrimaryButtonText = Strings.Get("Ui_AppUpdate_Open.Text");
+        AppUpdateDialog.CloseButtonText = Strings.Get("Ui_Update_Later.Text");
+        AppUpdateMessage.Text = Strings.Format("Ui_AppUpdate_Body.Text", updates.AppUpdateVersion);
+        _ = AppUpdateDialog.ShowAsync();
+    });
 
     private async void OnAppUpdateOpenClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        if (pendingAppUpdateUrl is null) return;
-        await Windows.System.Launcher.LaunchUriAsync(new Uri(pendingAppUpdateUrl));
+        if (updates.AppUpdateUrl is null) return;
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(updates.AppUpdateUrl));
     }
 
-    private async Task CheckForExtensionUpdatesAsync()
+    private void OnExtensionUpdatesAvailable(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
     {
-        try
-        {
-            var updates = await ExtensionStore.FindUpdatesAsync();
-            if (updates.Count == 0) return;
+        ExtensionUpdateList.ItemsSource = updates.PendingUpdates;
+        ExtensionUpdateDialog.Title = Strings.Get("Ui_Update_Title.Text");
+        ExtensionUpdateMessage.Text = Strings.Get("Ui_Update_Body.Text");
+        ExtensionUpdateDialog.PrimaryButtonText = Strings.Get("Ui_Update_All.Text");
+        ExtensionUpdateDialog.CloseButtonText = Strings.Get("Ui_Update_Later.Text");
+        _ = ExtensionUpdateDialog.ShowAsync();
+    });
 
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                pendingUpdates.Clear();
-                pendingUpdates.AddRange(updates.Select(entry => new ExtensionUpdateItem(entry)));
-                ExtensionUpdateList.ItemsSource = pendingUpdates;
-                ExtensionUpdateDialog.Title = Strings.Get("Ui_Update_Title.Text");
-                ExtensionUpdateMessage.Text = Strings.Get("Ui_Update_Body.Text");
-                ExtensionUpdateDialog.PrimaryButtonText = Strings.Get("Ui_Update_All.Text");
-                ExtensionUpdateDialog.CloseButtonText = Strings.Get("Ui_Update_Later.Text");
-                _ = ExtensionUpdateDialog.ShowAsync();
-            });
-        }
-        catch (Exception)
-        {
-            // Update checks are best effort; a network failure should not affect startup.
-        }
-    }
+    private void OnExtensionUpdatesCleared(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(ExtensionUpdateDialog.Hide);
 
     private async void OnUpdateAllClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        if (updateInProgress) { args.Cancel = true; return; }
         args.Cancel = true;
-        updateInProgress = true;
-        try
-        {
-            foreach (var item in pendingUpdates.ToList())
-                await InstallUpdateAsync(item);
-        }
-        finally
-        {
-            updateInProgress = false;
-        }
-        if (pendingUpdates.Count == 0) ExtensionUpdateDialog.Hide();
+        await updates.UpdateAllAsync();
     }
 
     private async void OnUpdateOneClick(object sender, RoutedEventArgs args)
     {
-        if (updateInProgress) return;
-        if (sender is not FrameworkElement { Tag: ExtensionUpdateItem item }) return;
-        updateInProgress = true;
-        try
-        {
-            await InstallUpdateAsync(item);
-        }
-        finally
-        {
-            updateInProgress = false;
-        }
-        if (pendingUpdates.Count == 0) ExtensionUpdateDialog.Hide();
-    }
-
-    private async Task InstallUpdateAsync(ExtensionUpdateItem item)
-    {
-        var installed = await ViewModel.InstallFromCatalogAsync(item.Entry);
-        if (!installed) return;
-        pendingUpdates.Remove(item);
+        if (sender is FrameworkElement { Tag: ExtensionUpdateItem item })
+            await updates.UpdateOneAsync(item);
     }
 
     private void OnBackButtonClick(object sender, RoutedEventArgs e)
@@ -599,36 +530,6 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    private async void OnPropertiesRequested(object? sender, System.EventArgs args)
-    {
-        var data = await ViewModel.CreatePropertiesDataAsync();
-        if (data == null) return;
-        ShowPropertiesWindow(data.Value);
-    }
-
-    private async void OpenPropertiesForPath(string path)
-    {
-        if (!Player.Extensions.AmmExtensionHost.IsLoaded) return;
-        var data = await ViewModel.CreatePropertiesDataForPathAsync(path);
-        if (data == null) return;
-        ShowPropertiesWindow(data.Value);
-    }
-
-    private void ShowPropertiesWindow(System.Text.Json.JsonElement data)
-    {
-        if (!Player.Extensions.AmmExtensionHost.IsLoaded) return;
-        playerPage.HideMenus();
-        _ = Player.Extensions.AmmExtensionHost.Invoke("amm.showProperties", System.Text.Json.JsonSerializer.SerializeToElement(new { data, lyricsAvailable = ViewModel.CanShowLyrics }));
-    }
-
-    private void OnConvertRequested(object? sender, System.EventArgs args)
-    {
-        if (!ViewModel.CanOpenFileLocation || ViewModel.Properties == null) return;
-        if (!Player.Extensions.AmmExtensionHost.IsLoaded) return;
-        playerPage.HideMenus();
-        _ = Player.Extensions.AmmExtensionHost.Invoke("amm.showConvert", System.Text.Json.JsonSerializer.SerializeToElement(new { sourcePath = ViewModel.Properties.Path, isVideo = ViewModel.Properties.IsVideo }));
-    }
-
     private void OnSettingsRequested(object? sender, System.EventArgs args)
     {
         playerPage.HideMenus();
@@ -688,8 +589,6 @@ public sealed partial class ShellWindow : Window
         playerPage.ControlsRevealedChanged -= OnControlsRevealedChanged;
         ViewModel.FullScreenRequested -= OnFullScreenRequested;
         ViewModel.StreamRequested -= OnStreamRequested;
-        ViewModel.PropertiesRequested -= OnPropertiesRequested;
-        ViewModel.ConvertRequested -= OnConvertRequested;
         ViewModel.SettingsRequested -= OnSettingsRequested;
         StreamDialog.Hide();
         AppWindow.Changed -= OnAppWindowChanged;

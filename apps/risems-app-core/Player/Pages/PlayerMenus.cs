@@ -86,8 +86,8 @@ internal sealed class PlayerMenus : IDisposable
         // Queue, Lyrics, Playback speed >
         AddToggle(items, Strings.Get("Menu_Queue.Text"), "\uE90B", model.ToggleQueueCommand, () => model.ShowQueue,
             () => model.HasMultipleFiles, () => true, control: TransportControl.Queue, shortcut: "Ctrl+Q");
-        AddToggle(items, Strings.Get("Menu_Lyrics.Text"), "\uF12E", model.ToggleLyricsCommand, () => model.ShowLyrics,
-            () => model.CanShowLyrics, () => model.LyricsExtensionLoaded, control: TransportControl.Lyrics);
+        AddToggle(items, Strings.Get("Menu_Lyrics.Text"), "\uF12E", model.ToggleSidebarCommand, () => model.ShowLyrics,
+            () => model.CanShowSidebar, () => ExtensionRegistry.HasSidebar, control: TransportControl.Lyrics);
 
         var speedMenu = Submenu(items, Strings.Get("Menu_Playback_Speed.Text"), "\uEC57", () => model.CanUseAdvanced);
         foreach (var (label, value) in new[]
@@ -129,11 +129,12 @@ internal sealed class PlayerMenus : IDisposable
 
         // Open file location, Properties
         Add(items, Strings.Get("Menu_Open_File_Location.Text"), "\uEC50", model.OpenFileLocationCommand, enabled: () => model.CanOpenFileLocation);
-        Add(items, Strings.Get("Menu_Properties.Text"), AmmExtensionHost.PropertiesGlyph ?? "\uF0E3", model.TogglePropertiesCommand, enabled: () => model.HasMedia,
-            visible: () => model.AmmExtensionLoaded, shortcutText: () => AmmExtensionHost.PropertiesShortcut);
-        Add(items, Strings.Get("Feedback_Report.Text"), GitHubExtensionHost.FeedbackGlyph ?? "\uED15",
-            new RelayCommand(() => _ = GitHubFeedback.OpenAsync()),
-            visible: () => GitHubFeedback.Available, shortcutText: () => GitHubExtensionHost.FeedbackShortcut);
+        foreach (var (host, item) in ExtensionMenuRegistry.Items)
+        {
+            var entry = (host, item);
+            Add(items, item.Title, item.Glyph ?? "\uE8A5", new RelayCommand(() => _ = entry.host.Request(entry.item.Command)),
+                enabled: () => model.HasMedia, shortcutText: () => ExtensionMenuRegistry.ShortcutText(entry.item.Shortcut));
+        }
     }
 
     private void ComposeShowMore(IList<MenuFlyoutItemBase> items, bool context)
@@ -167,22 +168,12 @@ internal sealed class PlayerMenus : IDisposable
             while (visuals.Items.Count > customStartIndex)
                 visuals.Items.RemoveAt(visuals.Items.Count - 1);
 
+            if (!ExtensionRegistry.Handles(VisualiserRequests.Menu)) return;
             visuals.Items.Add(new MenuFlyoutSeparator());
-            if (model.CachedCustomVisualiser is CustomVisualiserPreset cached)
-            {
-                visuals.Items.Add(new RadioMenuFlyoutItem
-                {
-                    Text = $"{cached.Name} ({cached.Extension})",
-                    GroupName = "CustomVisualisers",
-                    IsChecked = model.Visualisation == AudioVisualisation.Custom,
-                    Command = model.SelectCustomVisualiserCommand
-                });
-            }
-
             visuals.Items.Add(new MenuFlyoutItem
             {
                 Text = Strings.Get("Menu_Add_Visualiser.Text"),
-                Command = model.AddCustomVisualiserCommand
+                Command = new RelayCommand(() => _ = ExtensionRegistry.InvokeFirst(VisualiserRequests.AddPreset))
             });
         });
 
@@ -228,7 +219,6 @@ internal sealed class PlayerMenus : IDisposable
             enabled: () => model.CanSetVideoFit && model.CanUseAdvanced);
         Add(snapshotSub.Items, Strings.Get("Menu_Save_As.Text"), "\uE74E", model.SaveSnapshotAsCommand,
             enabled: () => model.CanSetVideoFit && model.CanUseAdvanced, shortcut: "Shift+S");
-        Add(moreSub.Items, Strings.Get("Menu_Convert.Text"), "\uE8AB", model.OpenConvertCommand, enabled: () => model.CanOpenFileLocation);
 
         // MPV tools items, moved directly into Show more options. Hidden unless advanced mode is available.
         var mpvItems = new List<MenuFlyoutItemBase>();

@@ -63,8 +63,12 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         DiagnosticInstance = this;
         ViewModel = viewModel;
         InitializeComponent();
-        SubscribeLyricsViewAttach();
-        ViewModel.ExtensionsReloaded += SubscribeLyricsViewAttach;
+        ViewModel.SubscribeExtensionViews();
+        ViewModel.ExtensionsReloaded += ViewModel.SubscribeExtensionViews;
+        ViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(PlayerViewModel.SidebarElement)) OnSidebarElementChanged(ViewModel.SidebarElement);
+        };
         sidebarColumn = new SidebarColumnController(
             PanelColumn, SidebarHost, SidebarTransform, PanelSplitter, WindowLayout, Root,
             DispatcherQueue.CreateTimer());
@@ -193,7 +197,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         if (args.PropertyName == nameof(PlayerViewModel.ShowLyrics))
         {
             var lyricsOpen = ViewModel.ShowLyrics && ViewModel.IsMusic;
-            ViewModel.RaiseLyricsVisibility(lyricsOpen);
             if (lyricsOpen) ShowSidebarPage(LyricsPanel);
             else HideSidebarPage(LyricsPanel);
             UpdateControls();
@@ -292,7 +295,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             (RepeatButton, TransportControl.Repeat, true),
             (QueueButton, TransportControl.Queue, ViewModel.HasMultipleFiles),
             (ShuffleButton, TransportControl.Shuffle, true),
-            (LyricsButton, TransportControl.Lyrics, !isVideo && ViewModel.CanShowLyrics),
+            (LyricsButton, TransportControl.Lyrics, !isVideo && ViewModel.CanShowSidebar),
             (TracksButton, TransportControl.Tracks, isVideo && ViewModel.CanShowTracks),
             (VideoFitButton, TransportControl.Fit, ViewModel.CanSetVideoFit && !ViewModel.VideoFitsArea(MediaSpace.ActualWidth, MediaSpace.ActualHeight)),
             (FullScreenButton, TransportControl.FullScreen, ViewModel.CanFullScreen)
@@ -511,7 +514,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             CompactTrackCard.Visibility = Visibility.Collapsed;
             lastCompactTargetY = double.NaN;
         }
-        if (ViewModel.ArtworkVisibility == "Visible")
+        if (ViewModel.ArtworkVisibility == Visibility.Visible)
         {
             var sliderH = SeekSlider.ActualHeight > 0 ? SeekSlider.ActualHeight : 32;
             var musicTargetY = reveal ? -(sliderH * 0.5) : 0;
@@ -685,17 +688,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             args.Handled = true;
             return true;
         }
-        if (GitHubFeedback.MatchesShortcut(args.Key, ctrl, shift))
+        if (ExtensionMenuRegistry.FindShortcut(args.Key, ctrl, shift) is { } shortcut)
         {
-            _ = GitHubFeedback.OpenAsync();
-            args.Handled = true;
-            return true;
-        }
-        if (AmmExtensionHost.PropertiesKey is { } propertiesKey && args.Key == propertiesKey
-            && ctrl == AmmExtensionHost.PropertiesCtrl && shift == AmmExtensionHost.PropertiesShift
-            && ViewModel.HasMedia && ViewModel.AmmExtensionLoaded)
-        {
-            ViewModel.TogglePropertiesCommand.Execute(null);
+            _ = shortcut.Host.Request(shortcut.Item.Command);
             args.Handled = true;
             return true;
         }
@@ -1170,7 +1165,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void UpdateMusicNowPlayingShift()
     {
-        if (ViewModel.ArtworkVisibility != "Visible")
+        if (ViewModel.ArtworkVisibility != Visibility.Visible)
         {
             ToolTipService.SetToolTip(MusicArtworkFrame, null);
             if (Math.Abs(lastMusicShiftX) > 0.5)
@@ -1271,7 +1266,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     {
         if (!ViewModel.IsMusic) return;
         if (!ViewModel.ShowLyrics) HideSettingsPanel();
-        ViewModel.ToggleLyricsCommand.Execute(null);
+        ViewModel.ToggleSidebarCommand.Execute(null);
     }
 
     internal bool ShowSettingsPanel { get; private set; }
@@ -1292,7 +1287,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private void ShowSettingsPanelExclusive()
     {
         if (ViewModel.ShowQueue) ViewModel.ToggleQueueCommand.Execute(null);
-        if (ViewModel.ShowLyrics) ViewModel.ToggleLyricsCommand.Execute(null);
+        if (ViewModel.ShowLyrics) ViewModel.ToggleSidebarCommand.Execute(null);
         ShowSettingsPanelContent();
     }
 
@@ -1359,24 +1354,11 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     // The title bar hides on idle, so the docked panels only need to follow their top offset.
     private void UpdateDockedPanelChrome(bool revealed) => sidebarColumn.UpdateChrome(PinnedLyricsMargin(revealed));
 
-    // Mounts the element an extension attached to the lyrics slot. The panel stays empty until an extension provides one.
-    internal const string LyricsSlot = "player.lyricsPanel";
-
-    // The lyrics host loads in the background, so it can be null when the page is built. Subscribe once it exists.
-    private Rise.App.Player.Extensions.ExtensionHost? subscribedLyricsHost;
-
-    private void SubscribeLyricsViewAttach()
+    // Mounts the element an extension attached to the sidebar slot. The panel stays empty until an extension provides one.
+    private void OnSidebarElementChanged(UIElement? element)
     {
-        var host = LyricsExtensionHost.Host;
-        if (host == null || ReferenceEquals(host, subscribedLyricsHost)) return;
-        subscribedLyricsHost = host;
-        host.ViewAttached += OnExtensionViewAttached;
-    }
-
-    private void OnExtensionViewAttached(string slot, UIElement element)
-    {
-        if (slot != LyricsSlot) return;
-        DispatcherQueue.TryEnqueue(() => { LyricsPanel.Children.Clear(); LyricsPanel.Children.Add(element); });
+        LyricsPanel.Children.Clear();
+        if (element != null) LyricsPanel.Children.Add(element);
     }
 
     private static Thickness PinnedLyricsMargin(bool revealed) => new(0, revealed ? 48 : 24, 0, 0);
@@ -1388,7 +1370,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         timer.Stop();
         hoverTimer.Stop();
         ViewModel.PropertyChanged -= OnViewModelChanged;
-        ViewModel.ExtensionsReloaded -= SubscribeLyricsViewAttach;
+        ViewModel.ExtensionsReloaded -= ViewModel.SubscribeExtensionViews;
         StopWaveformAnimation();
         ViewModel.AdvancedConsoleRequested -= OnAdvancedConsoleRequested;
         ViewModel.PlaybackEnded -= OnPlaybackEnded;

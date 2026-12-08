@@ -11,6 +11,11 @@ namespace Rise.App.Player.Extensions;
 // Each load works from a fresh shadow copy, so the install folder can be replaced while the app runs.
 internal static class ExtensionLoader
 {
+    // Captured on the UI thread at startup. Extensions build WinUI elements in Initialize, so it must run there.
+    private static Microsoft.UI.Dispatching.DispatcherQueue? uiQueue;
+
+    internal static void CaptureUiThread() => uiQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+
     internal static LoadedExtension? Load(string id, string shadowFolder, string entry)
     {
         var assembly = Assembly.LoadFrom(Path.Combine(shadowFolder, entry));
@@ -22,8 +27,30 @@ internal static class ExtensionLoader
         if (instance == null) return null;
 
         var host = new ExtensionHost(id);
-        instance.Initialize(host);
+        InitializeOnUi(instance, host);
         return new LoadedExtension(id, host);
+    }
+
+    // Blocks a background caller until Initialize has run on the UI thread. Safe because the caller is never the UI thread.
+    private static void InitializeOnUi(IRiseExtension instance, ExtensionHost host)
+    {
+        var queue = uiQueue;
+        if (queue == null || queue.HasThreadAccess)
+        {
+            instance.Initialize(host);
+            return;
+        }
+
+        using var done = new System.Threading.ManualResetEventSlim(false);
+        Exception? failure = null;
+        queue.TryEnqueue(() =>
+        {
+            try { instance.Initialize(host); }
+            catch (Exception ex) { failure = ex; }
+            finally { done.Set(); }
+        });
+        done.Wait();
+        if (failure != null) throw failure;
     }
 }
 

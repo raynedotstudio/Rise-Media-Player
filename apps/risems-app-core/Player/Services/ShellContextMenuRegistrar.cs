@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace Rise.App.Player;
@@ -19,9 +20,12 @@ internal static class ShellContextMenuRegistrar
 
     internal static string ConvertIconPath => Path.Combine(IconFolder, "convert.ico");
 
+    // The shell menu is registered before extensions load, so it checks the installed manifests instead of loaded state.
+    private const string AmmManifestId = "risems-ex-amm";
+
     internal static bool IsAmmInstalled() =>
         PlayerSettings.IsComponentEnabled("Amm") &&
-        File.Exists(Path.Combine(Player.Extensions.ExtensionStore.InstallFolderFor(Player.Extensions.ExtensionStore.AmmExtensionId), Player.Extensions.ExtensionStore.ManifestName));
+        Player.Extensions.ExtensionStore.ListInstalled().Any(manifest => manifest.Id == AmmManifestId);
 
     internal static void Register()
     {

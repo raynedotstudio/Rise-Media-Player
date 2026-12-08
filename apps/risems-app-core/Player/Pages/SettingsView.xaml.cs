@@ -8,12 +8,15 @@ using System.Threading.Tasks;
 using CommunityToolkit.WinUI.Controls;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
+using Rise.App.Player.ViewModels;
 
 namespace Rise.App.Player;
 
 public sealed partial class SettingsView : UserControl
 {
     private readonly Action<ElementTheme> onThemeChanged;
+    private readonly SettingsViewModel settings;
+    private readonly ExtensionCatalogViewModel catalog;
     private readonly SettingsPlaybackPage playbackPage;
     private readonly SettingsPersonalisePage personalisePage;
     private readonly SettingsAboutPage aboutPage;
@@ -25,15 +28,17 @@ public sealed partial class SettingsView : UserControl
         ViewModel = viewModel;
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
-        FeedbackButton.Visibility = GitHubFeedback.Available.ToVisibility();
+        FeedbackButton.Visibility = ExtensionRegistry.Handles(ExtensionRegistry.FeedbackUriRequest).ToVisibility();
 
-        playbackPage = new SettingsPlaybackPage { ViewModel = viewModel };
-        personalisePage = new SettingsPersonalisePage { ViewModel = viewModel };
-        personalisePage.ThemeChanged += theme =>
+        settings = new SettingsViewModel(viewModel);
+        catalog = new ExtensionCatalogViewModel(viewModel);
+        settings.ThemeChanged += theme =>
         {
             RootGrid.RequestedTheme = theme;
             onThemeChanged(theme);
         };
+        playbackPage = new SettingsPlaybackPage { ViewModel = viewModel, Settings = settings };
+        personalisePage = new SettingsPersonalisePage { ViewModel = viewModel, Settings = settings };
         aboutPage = new SettingsAboutPage();
 
         var segmentLabels = new (SegmentedItem Segment, string Label)[]
@@ -59,7 +64,7 @@ public sealed partial class SettingsView : UserControl
         ViewModel.ExtensionsReloaded += OnExtensionsReloaded;
         Unloaded += (_, _) => ViewModel.ExtensionsReloaded -= OnExtensionsReloaded;
 
-        RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
+        RootGrid.RequestedTheme = settings.Theme;
         playbackPage.SetInitializing(true);
         personalisePage.SetInitializing(true);
         try
@@ -87,11 +92,7 @@ public sealed partial class SettingsView : UserControl
         personalisePage.RefreshLyricsExtensionState();
     }
 
-    private void OnExtensionsReloaded()
-    {
-        UpdateComponentStates();
-        personalisePage.RefreshLyricsExtensionState();
-    }
+    private void OnExtensionsReloaded() => RefreshExtensionList();
 
     private void OnSegmentChanged(object sender, SelectionChangedEventArgs args) =>
         ShowPage(segmentedControl.SelectedIndex);
@@ -113,34 +114,13 @@ public sealed partial class SettingsView : UserControl
     }
 
     private void OnFeedbackClick(object sender, RoutedEventArgs e)
-        => _ = GitHubFeedback.OpenAsync();
+        => _ = ExtensionRegistry.OpenLinkAsync(ExtensionRegistry.FeedbackUriRequest);
 
     // Builds the install menu anchored to the Manage Extensions dialog button.
     private async void OnInstallExtensionClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement anchor) return;
-        var flyout = new MenuFlyout();
-        var entries = await ExtensionStore.FetchCatalogAsync();
-        var installed = ExtensionStore.ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries)
-        {
-            // Only offer packages that are missing or newer than the installed copy.
-            if (installed.TryGetValue(entry.Id, out var currentVersion)
-                && !ExtensionStore.IsNewerVersion(entry.Version, currentVersion)) continue;
-
-            var label = string.IsNullOrEmpty(entry.Version) ? entry.Name : $"{entry.Name} {entry.Version}";
-            var item = new MenuFlyoutItem { Text = label, Tag = entry };
-            var glyph = ExtensionManifest.ToGlyph(entry.Glyph);
-            if (glyph is not null) item.Icon = new FontIcon { Glyph = glyph };
-            item.Click += OnCatalogItemClick;
-            flyout.Items.Add(item);
-        }
-        if (entries.Count > 0) flyout.Items.Add(new MenuFlyoutSeparator());
-
-        var import = new MenuFlyoutItem { Text = Strings.Get("Settings_ImportLocalExtension.Text") };
-        import.Click += OnImportLocalClick;
-        flyout.Items.Add(import);
-
+        var flyout = await ExtensionDialogs.BuildInstallFlyoutAsync(catalog, OnCatalogItemClick, OnImportLocalClick);
         flyout.ShowAt(anchor);
     }
 
@@ -148,7 +128,7 @@ public sealed partial class SettingsView : UserControl
     {
         if (sender is not MenuFlyoutItem { Tag: CatalogEntry entry }) return;
         if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, entry.Name, entry.Version)) return;
-        await ViewModel.InstallFromCatalogAsync(entry);
+        await catalog.InstallFromCatalogAsync(entry);
         RefreshExtensionList();
     }
 
@@ -156,16 +136,11 @@ public sealed partial class SettingsView : UserControl
     {
         var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
         if (path == null) return;
-
-        var manifest = ExtensionStore.ReadLocalPackage(path);
-        if (manifest == null)
-        {
-            ViewModel.Error = Strings.Get("Settings_InvalidPackage.Text");
-            return;
-        }
+        var manifest = catalog.ReadLocalPackage(path);
+        if (manifest == null) return;
         if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, manifest.Name, manifest.Version)) return;
 
-        ViewModel.InstallLocalExtension(path);
+        catalog.InstallLocalExtension(path);
         RefreshExtensionList();
     }
 
@@ -228,7 +203,7 @@ public sealed partial class SettingsView : UserControl
             var remove = new Button { Content = Strings.Get("Settings_RemoveExtension.Content"), Tag = manifest.Id };
             remove.Click += async (_, _) =>
             {
-                if (await ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, ViewModel, manifest.Id))
+                if (await ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, catalog, manifest.Id))
                 {
                     RefreshExtensionList();
                     RebuildManageList(list);
@@ -243,7 +218,6 @@ public sealed partial class SettingsView : UserControl
     private void OnLanguageMenuClick(object sender, RoutedEventArgs e)
     {
         var flyout = new MenuFlyout();
-        var current = PlayerSettings.LoadLanguage();
         foreach (var (tag, key) in new[]
         {
             ("en-GB", "Settings_Language_EnGB.Content"),
@@ -251,12 +225,11 @@ public sealed partial class SettingsView : UserControl
             ("es-ES", "Settings_Language_EsES.Content"),
         })
         {
-            var item = new ToggleMenuFlyoutItem { Text = Strings.Get(key), Tag = tag, IsChecked = tag == current };
+            var item = new ToggleMenuFlyoutItem { Text = Strings.Get(key), Tag = tag, IsChecked = tag == settings.Language };
             item.Click += (s, _) =>
             {
-                if (s is not ToggleMenuFlyoutItem { Tag: string selected } || selected == PlayerSettings.LoadLanguage()) return;
-                PlayerSettings.SaveLanguage(selected);
-                ViewModel.RequestRestart(Strings.Format("Settings_Language_RestartBar.Title", Strings.Get(key)));
+                if (s is ToggleMenuFlyoutItem { Tag: string selected })
+                    settings.SetLanguage(selected, Strings.Get(key));
             };
             flyout.Items.Add(item);
         }
@@ -267,16 +240,10 @@ public sealed partial class SettingsView : UserControl
     {
         try
         {
-            PlayerSettings.SaveTheme(ElementTheme.Default);
-            RootGrid.RequestedTheme = ElementTheme.Default;
-            onThemeChanged(ElementTheme.Default);
+            settings.ResetAppearance();
 
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(AudioVisualisation.AlbumArt.ToString());
             ViewModel.VisualiserMode = false;
-            PlayerSettings.SaveUseAlbumArtVisualiserColors(false);
-            VisualiserExtensionHost.Renderer?.SetUseAlbumArtColors(false);
-            PlayerSettings.SaveNowPlayingBackdrop("Acrylic");
-            ViewModel.NotifyBackdropChanged();
             personalisePage.ResetFromDefaults();
             if (!ViewModel.IsPitchPreserved)
                 ViewModel.TogglePreservePitchCommand.Execute(null);
@@ -284,14 +251,19 @@ public sealed partial class SettingsView : UserControl
 
             SyncAllFromState();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            ViewModel.Error = ex.Message;
+        }
     }
 
     internal async Task RunSettingsSelfTestAsync(Action<string> log)
     {
-        void Check(string name, bool ok, string detail = "") =>
-            log(ok ? $"PASS: Setting '{name}'{(string.IsNullOrEmpty(detail) ? "" : $" ({detail})")}"
-                   : $"FAIL: Setting '{name}'{(string.IsNullOrEmpty(detail) ? "" : $" ({detail})")}");
+        void Check(string name, bool ok, string detail = "")
+        {
+            var suffix = string.IsNullOrEmpty(detail) ? "" : $" ({detail})";
+            log($"{(ok ? "PASS" : "FAIL")}: Setting '{name}'{suffix}");
+        }
 
         await Task.Delay(150);
 
@@ -299,7 +271,6 @@ public sealed partial class SettingsView : UserControl
         var origBackdrop = PlayerSettings.LoadNowPlayingBackdrop();
         var origVis = ViewModel.Visualisation;
         var origVisMode = ViewModel.VisualiserMode;
-        var origArtColors = PlayerSettings.LoadUseAlbumArtVisualiserColors();
         var origColourSource = PlayerSettings.LoadVisualiserColourSource();
         var origPitch = ViewModel.IsPitchPreserved;
         var origSound = ViewModel.SoundProfile;
@@ -311,18 +282,18 @@ public sealed partial class SettingsView : UserControl
         ShowPage(2);
         try
         {
-            SettingsPersonalisePage.SelectByTag(p.ThemeCombo, "Light");
+            ComboBoxTagHelper.SelectByTag(p.ThemeCombo, "Light");
             await Task.Delay(50);
             Check("AppTheme=Light", PlayerSettings.LoadTheme() == ElementTheme.Light && RootGrid.RequestedTheme == ElementTheme.Light);
 
-            SettingsPersonalisePage.SelectByTag(p.BackdropCombo, "Mica");
+            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Mica");
             await Task.Delay(50);
             Check("NowPlayingBackdrop=Mica", PlayerSettings.LoadNowPlayingBackdrop() == "Mica");
-            SettingsPersonalisePage.SelectByTag(p.BackdropCombo, "Tabbed");
+            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Tabbed");
             await Task.Delay(50);
             Check("NowPlayingBackdrop=Tabbed", PlayerSettings.LoadNowPlayingBackdrop() == "Tabbed");
 
-            SettingsPersonalisePage.SelectByTag(p.VisualisationCombo, "Bars");
+            ComboBoxTagHelper.SelectByTag(p.VisualisationCombo, "Bars");
             await Task.Delay(650);
             Check("AudioVisualisation=Bars", ViewModel.Visualisation == AudioVisualisation.Bars);
 
@@ -330,10 +301,10 @@ public sealed partial class SettingsView : UserControl
             await Task.Delay(50);
             Check("VisualiserMode", ViewModel.VisualiserMode == !origVisMode);
 
-            SettingsPersonalisePage.SelectByTag(p.VisualiserColourSourceCombo, "Custom");
+            ComboBoxTagHelper.SelectByTag(p.VisualiserColourSourceCombo, "Custom");
             await Task.Delay(50);
             Check("VisualiserColourSource=Custom", PlayerSettings.LoadVisualiserColourSource() == "Custom" && p.CustomColoursCard.Visibility == Visibility.Visible);
-            SettingsPersonalisePage.SelectByTag(p.VisualiserColourSourceCombo, origColourSource);
+            ComboBoxTagHelper.SelectByTag(p.VisualiserColourSourceCombo, origColourSource);
             await Task.Delay(50);
             Check("VisualiserColourSource restored", PlayerSettings.LoadVisualiserColourSource() == origColourSource);
 
@@ -343,7 +314,7 @@ public sealed partial class SettingsView : UserControl
 
             if (ViewModel.IsEqualiserInstalled)
             {
-                SettingsPersonalisePage.SelectByTag(pb.SoundProfileCombo, "BassBoost");
+                ComboBoxTagHelper.SelectByTag(pb.SoundProfileCombo, "BassBoost");
                 await Task.Delay(50);
                 Check("SoundProfile=BassBoost", ViewModel.SoundProfile == SoundProfile.BassBoost);
             }
@@ -368,22 +339,19 @@ public sealed partial class SettingsView : UserControl
                 PlayerSettings.LoadTheme() == ElementTheme.Default &&
                 ViewModel.Visualisation == AudioVisualisation.AlbumArt &&
                 !ViewModel.VisualiserMode &&
-                !PlayerSettings.LoadUseAlbumArtVisualiserColors() &&
+                PlayerSettings.LoadVisualiserColourSource() == "BuiltIn" &&
                 PlayerSettings.LoadNowPlayingBackdrop() == "Acrylic" &&
                 !PlayerSettings.LoadAdvancedMode() &&
                 ViewModel.IsPitchPreserved);
         }
         finally
         {
-            PlayerSettings.SaveTheme(origTheme);
-            onThemeChanged(origTheme);
+            settings.Theme = origTheme;
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(origVis.ToString());
             ViewModel.VisualiserMode = origVisMode;
-            PlayerSettings.SaveVisualiserColourSource(origColourSource);
-            VisualiserExtensionHost.Renderer?.SetUseAlbumArtColors(origArtColors);
-            PlayerSettings.SaveNowPlayingBackdrop(origBackdrop);
-            ViewModel.NotifyBackdropChanged();
-            PlayerSettings.SaveAdvancedMode(origAdv);
+            settings.VisualiserColourSource = origColourSource;
+            settings.Backdrop = origBackdrop;
+            settings.AdvancedMode = origAdv;
             if (ViewModel.IsPitchPreserved != origPitch)
                 ViewModel.TogglePreservePitchCommand.Execute(null);
             ViewModel.SelectSoundProfileCommand.Execute(origSound.ToString());
@@ -396,6 +364,6 @@ public sealed partial class SettingsView : UserControl
         var eqInstalled = eqEnabled && ViewModel.IsEqualiserInstalled;
         playbackPage.ApplyComponentStates(eqInstalled);
         personalisePage.ApplyComponentStates(ViewModel.VisualiserExtensionLoaded);
-        FeedbackButton.Visibility = GitHubFeedback.Available.ToVisibility();
+        FeedbackButton.Visibility = ExtensionRegistry.Handles(ExtensionRegistry.FeedbackUriRequest).ToVisibility();
     }
 }

@@ -1,6 +1,7 @@
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
 using System;
 using System.Collections.Generic;
@@ -27,6 +28,7 @@ public sealed partial class HomePage : UserControl
         Loaded += (_, _) => UpdateResponsiveLayout(ActualWidth);
         SizeChanged += (_, e) => UpdateResponsiveLayout(e.NewSize.Width);
         ViewModel.PropertyChanged += OnViewModelChanged;
+        MountHomeAction();
         ViewModel.RefreshRecentlyPlayed();
     }
 
@@ -34,6 +36,15 @@ public sealed partial class HomePage : UserControl
     {
         if (e.PropertyName is nameof(PlayerViewModel.HasAudioCd) or nameof(PlayerViewModel.HasDvd) or nameof(PlayerViewModel.HasRecentlyPlayed))
             UpdateResponsiveLayout(ActualWidth, forceReflow: true);
+        else if (e.PropertyName == nameof(PlayerViewModel.HomeActionElement))
+            MountHomeAction();
+    }
+
+    // Mounts the element an extension attached to the home action slot. The row stays hidden until one exists.
+    private void MountHomeAction()
+    {
+        HomeActionHost.Content = ViewModel.HomeActionElement;
+        HomeActionHost.Visibility = ViewModel.HomeActionElement is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateResponsiveLayout(double width, bool forceReflow = false)
@@ -73,13 +84,10 @@ public sealed partial class HomePage : UserControl
             Grid.SetRow(card, i / columns);
             Grid.SetColumn(card, i % columns);
         }
-
-        }
+    }
 
     private void OnSettingsClick(object sender, RoutedEventArgs e)
         => SettingsRequested?.Invoke(this, EventArgs.Empty);
-
-    public event EventHandler<string>? PropertiesRequested;
 
     private void OnRecentElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
@@ -98,14 +106,14 @@ public sealed partial class HomePage : UserControl
         foreach (var entry in flyout.Items)
         {
             if (entry is MenuFlyoutItem { Text: "Properties" } props)
-                props.Visibility = ViewModel.AmmExtensionLoaded.ToVisibility();
+                props.Visibility = ExtensionRegistry.CanOpenProperties.ToVisibility();
             else if (entry is MenuFlyoutItem { Tag: "feedback" } feedback)
-                feedback.Visibility = GitHubFeedback.Available.ToVisibility();
+                feedback.Visibility = ExtensionRegistry.Handles(ExtensionRegistry.FeedbackUriRequest).ToVisibility();
         }
     }
 
     private async void OnFeedbackClick(object sender, RoutedEventArgs e)
-        => await GitHubFeedback.OpenAsync();
+        => await ExtensionRegistry.OpenLinkAsync(ExtensionRegistry.FeedbackUriRequest);
 
     private async void OnRecentPlayClick(object sender, RoutedEventArgs e)
     {
@@ -116,7 +124,7 @@ public sealed partial class HomePage : UserControl
     private void OnRecentPropertiesClick(object sender, RoutedEventArgs e)
     {
         if (contextItem != null)
-            PropertiesRequested?.Invoke(this, contextItem.Path);
+            _ = ExtensionRegistry.OpenPropertiesForPathAsync(contextItem.Path);
     }
 
     private async void OnRecentTileClick(object sender, RoutedEventArgs e)

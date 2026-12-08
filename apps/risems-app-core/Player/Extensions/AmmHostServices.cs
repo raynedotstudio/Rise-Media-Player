@@ -3,57 +3,60 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
+using System.Linq;
 using System.Threading.Tasks;
 using Rise.App.Player.Services;
 using Windows.Storage.Pickers;
 
 namespace Rise.App.Player.Extensions;
 
-// The host.* requests the Advanced Metadata Manager calls. Payload and result shapes match the AMM JSON DTOs.
+// The OS and player services extensions request by name (pickers, shell actions, conversion, media description).
+// Payload and result shapes are JSON, so no extension type is needed here.
 internal static class AmmHostServices
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
     private static readonly ConcurrentDictionary<string, CancellationTokenSource> ConvertCancels = new(StringComparer.OrdinalIgnoreCase);
 
-    // Registers the requests once at startup. saveMediaTags is the player's own save path, which stops and reopens playback.
-    internal static void Register(Func<JsonElement?, Task<JsonElement?>> saveMediaTags)
+    internal static void Register()
     {
         var services = ExtensionHost.Services;
 
+        services["player.describeMedia"] = payload =>
+        {
+            var path = Str(payload, "path");
+            return Task.FromResult<JsonElement?>(MediaDescription.Exists(path) ? MediaDescription.For(path) : null);
+        };
+
         services["host.pickArtwork"] = async _ =>
         {
-            var picker = WindowPickers.FileOpen(App.CurrentWindowHandle, PickerLocationId.PicturesLibrary);
-            foreach (var extension in new[] { ".png", ".jpg", ".jpeg", ".bmp" }) picker.FileTypeFilter.Add(extension);
-            var picked = await picker.PickSingleFileAsync();
-            if (picked == null) return null;
-            return Json(Convert.ToBase64String(await File.ReadAllBytesAsync(picked.Path)));
+            var artwork = await Shell().PickArtworkAsync();
+            return artwork == null ? null : Json(Convert.ToBase64String(artwork));
         };
 
         services["host.exportArtwork"] = async payload =>
         {
-            var artwork = Convert.FromBase64String(Str(payload, "artwork"));
-            var picker = WindowPickers.FileSave(App.CurrentWindowHandle, PickerLocationId.PicturesLibrary, Str(payload, "suggestedName"));
-            picker.FileTypeChoices.Add(Strings.Get("Picker_Png.Text"), new[] { ".png" });
-            picker.FileTypeChoices.Add(Strings.Get("Picker_Jpeg.Text"), new[] { ".jpg" });
-            var target = await picker.PickSaveFileAsync();
-            if (target != null) await File.WriteAllBytesAsync(target.Path, artwork);
+            await Shell().ExportArtworkAsync(Convert.FromBase64String(Str(payload, "artwork")), Str(payload, "suggestedName"));
             return null;
         };
 
         services["host.pickSaveDestination"] = async payload =>
         {
-            var picker = WindowPickers.FileSave(App.CurrentWindowHandle, PickerLocationId.VideosLibrary, Str(payload, "suggestedName"));
-            picker.FileTypeChoices.Add(Str(payload, "fileTypeLabel"), new[] { Str(payload, "extension") });
-            var target = await picker.PickSaveFileAsync();
-            return target == null ? null : Json(target.Path);
+            var destination = await Shell().PickSaveDestinationAsync(Str(payload, "suggestedName"), Str(payload, "extension"), Str(payload, "fileTypeLabel"));
+            return destination == null ? null : Json(destination);
         };
 
-        services["host.pickLrcLyrics"] = async _ =>
+        services["host.pickFile"] = async payload =>
         {
-            var picker = WindowPickers.FileOpen(App.CurrentWindowHandle, PickerLocationId.DocumentsLibrary);
-            picker.FileTypeFilter.Add(".lrc");
-            var picked = await picker.PickSingleFileAsync();
-            return picked == null ? null : Json(await File.ReadAllTextAsync(picked.Path));
+            var picked = await PickFirstAsync(payload);
+            return picked is null ? null : Json(await File.ReadAllTextAsync(picked));
+        };
+
+        services["host.pickFilePath"] = async payload =>
+        {
+            System.Diagnostics.Debug.WriteLine("TRACE host.pickFilePath: entered");
+            var picked = await PickFirstAsync(payload);
+            System.Diagnostics.Debug.WriteLine($"TRACE host.pickFilePath: result={picked ?? "<none>"}");
+            return picked is null ? null : Json(picked);
         };
 
         services["host.defaultAppName"] = payload =>
@@ -64,19 +67,26 @@ internal static class AmmHostServices
         services["host.openWindowsProperties"] = payload => Run(() => Shell().OpenWindowsProperties(Str(payload, "path")));
         services["host.openWithDialog"] = payload => Run(() => Shell().OpenWithDialog(Str(payload, "path")));
 
+        services["host.invokeFirst"] = payload =>
+            ExtensionRegistry.InvokeFirst(Str(payload, "request"), Get(payload, "payload"));
+
         services["host.convert"] = ConvertAsync;
         services["host.convertCancel"] = payload =>
         {
             if (ConvertCancels.TryGetValue(Str(payload, "sourcePath"), out var cts)) cts.Cancel();
             return Task.FromResult<JsonElement?>(null);
         };
-
-        services["host.saveMediaTags"] = saveMediaTags;
     }
 
     private static WindowsMediaPropertyStorage Shell() => new(App.CurrentWindowHandle);
 
-    // Runs the conversion in the player's libmpv converter. Progress is raised to the AMM as "amm.convertProgress".
+    private static async Task<string?> PickFirstAsync(JsonElement? payload)
+    {
+        var picked = await new WindowsFilePicker(App.CurrentWindowHandle).PickFilesAsync(ReadStrings(payload, "extensions"));
+        return picked.Count == 0 ? null : picked[0];
+    }
+
+    // Runs the conversion in the player's libmpv converter. Progress is broadcast as "host.convertProgress".
     private static async Task<JsonElement?> ConvertAsync(JsonElement? payload)
     {
         var sourcePath = Str(payload, "sourcePath");
@@ -112,7 +122,7 @@ internal static class AmmHostServices
     }
 
     private static void PublishProgress(string sourcePath, double percent) =>
-        AmmExtensionHost.Loaded?.Host.Publish("amm.convertProgress", Json(new { sourcePath, percent }));
+        ExtensionRegistry.Broadcast("host.convertProgress", Json(new { sourcePath, percent }));
 
     private static Task<JsonElement?> Run(Action action)
     {
@@ -122,6 +132,11 @@ internal static class AmmHostServices
 
     private static string Str(JsonElement? payload, params string[] path) =>
         Get(payload, path) is { ValueKind: JsonValueKind.String } v ? v.GetString() ?? "" : "";
+
+    private static string[] ReadStrings(JsonElement? payload, params string[] path) =>
+        Get(payload, path) is { ValueKind: JsonValueKind.Array } array
+            ? array.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString() ?? "").ToArray()
+            : [];
 
     private static bool Bool(JsonElement? payload, params string[] path) =>
         Get(payload, path) is { ValueKind: JsonValueKind.True };

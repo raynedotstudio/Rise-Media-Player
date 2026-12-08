@@ -105,7 +105,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         if (overlapActive && overlapPlayer != IntPtr.Zero)
         {
             var incoming = Math.Clamp(Math.Round(volume * (1 - fadeGain)), 0, 100);
-            MpvNative.mpv_set_property_string(overlapPlayer, "volume", incoming.ToString(CultureInfo.InvariantCulture));
+            Check(MpvNative.mpv_set_property_string(overlapPlayer, "volume", incoming.ToString(CultureInfo.InvariantCulture)), "set overlap volume");
         }
     }
 
@@ -203,10 +203,10 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             SetOverlapOption("osc", "no");
             SetOverlapOption("ytdl", "no");
             if (MpvNative.mpv_initialize(handle) < 0) throw new InvalidOperationException("overlap init");
-            MpvNative.mpv_set_property_string(handle, "volume", "0");
-            MpvNative.mpv_set_property_string(handle, "pause", "yes");
-            if (MpvNative.Command(handle, "loadfile", nextPath, "replace") < 0) throw new InvalidOperationException("overlap load");
-            MpvNative.mpv_set_property_string(handle, "pause", "no");
+            Check(MpvNative.mpv_set_property_string(handle, "volume", "0"), "set overlap volume");
+            Check(MpvNative.mpv_set_property_string(handle, "pause", "yes"), "pause overlap");
+            Check(MpvNative.Command(handle, "loadfile", nextPath, "replace"), "load overlap track");
+            Check(MpvNative.mpv_set_property_string(handle, "pause", "no"), "resume overlap");
             overlapPath = nextPath;
             overlapActive = true;
             overlapSwapped = false;
@@ -223,7 +223,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     }
 
     private void SetOverlapOption(string name, string value) =>
-        MpvNative.mpv_set_option_string(overlapPlayer, name, value);
+        Check(MpvNative.mpv_set_option_string(overlapPlayer, name, value), $"set overlap option '{name}'");
 
     private void SwapToOverlap()
     {
@@ -231,7 +231,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         {
             if (disposed || !overlapActive || overlapSwapped) return;
             overlapSwapped = true;
-            var position = overlapPlayer == IntPtr.Zero ? 0 : GetDouble2(overlapPlayer, "time-pos");
+            var position = overlapPlayer == IntPtr.Zero ? 0 : GetDouble(overlapPlayer, "time-pos");
             try
             {
                 // The primary reloads the incoming track silently at the secondary's position.
@@ -272,10 +272,6 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         fadeGain = 1;
         ApplyEffectiveVolume();
     }
-
-    private double GetDouble2(IntPtr handle, string property) =>
-        double.TryParse(MpvNative.GetProperty(handle, property), NumberStyles.Float,
-            CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : 0;
 
     private void DestroyOverlap()
     {
@@ -913,8 +909,10 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     private void SetDouble(string property, double value) =>
         Check(MpvNative.mpv_set_property_string(player, property, value.ToString("R", CultureInfo.InvariantCulture)), $"set {property}");
 
-    private double GetDouble(string property) =>
-        double.TryParse(MpvNative.GetProperty(player, property), NumberStyles.Float,
+    private double GetDouble(string property) => GetDouble(player, property);
+
+    private static double GetDouble(IntPtr handle, string property) =>
+        double.TryParse(MpvNative.GetProperty(handle, property), NumberStyles.Float,
             CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : 0;
 
     private static long ToMilliseconds(double seconds) =>

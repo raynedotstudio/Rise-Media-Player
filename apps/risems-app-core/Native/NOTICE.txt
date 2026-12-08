@@ -17,4 +17,6 @@ The following upstream mpv-dev archives were downloaded and SHA-256 verified aga
 	archive SHA-256: 273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
 	Native\x64\libmpv-2.dll SHA-256: 88504ee5560942a955405e99dfb5971368e4cf851321f36565bf2a667271db1b
 
-mpv and the linked FFmpeg and other libraries retain their respective upstream licenses; the mpv project is GPL-2.0-or-later. See https://github.com/mpv-player/mpv and the build project for licensing and dependency provenance.
+mpv and the linked FFmpeg and other libraries retain their respective upstream licenses; the mpv project is GPL-2.0-or-later. The mpv license text is in MPVLICENSE (GPL-2.0, from upstream LICENSE.GPL). See https://github.com/mpv-player/mpv and the build project for licensing and dependency provenance.
+
+Redistribution: the bundled libmpv DLLs are GPL-2.0-or-later. Any release that ships them must also provide MPVLICENSE and the corresponding source offer for the pinned build revision above.

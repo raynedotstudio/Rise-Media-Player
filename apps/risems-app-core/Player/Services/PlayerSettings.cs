@@ -39,7 +39,7 @@ internal static class PlayerSettings
     private const string DefaultLanguage = "en-GB";
     private const string DefaultBackdrop = "Mica";
     private const string DefaultColourSource = "AlbumArt";
-    private const string DefaultCustomColour = "#FF3B30";
+    internal const string DefaultCustomColour = "#FF3B30";
     private const int DefaultCrossfadeSeconds = 3;
     private const int MinWindowWidth = 360;
     private const int MinWindowHeight = 300;

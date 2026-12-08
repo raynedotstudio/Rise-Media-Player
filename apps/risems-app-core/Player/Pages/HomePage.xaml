@@ -46,6 +46,8 @@
                         Click="OnSettingsClick" />
                 </Grid>
 
+                <ContentControl x:Name="HomeActionHost" HorizontalAlignment="Stretch" Visibility="Collapsed" />
+
                 <StackPanel Spacing="10">
                     <Grid x:Name="CardsGrid" ColumnSpacing="6" RowSpacing="6">
                         <Grid.ColumnDefinitions>

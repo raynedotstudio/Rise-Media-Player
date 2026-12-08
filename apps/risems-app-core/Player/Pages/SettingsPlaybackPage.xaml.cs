@@ -34,6 +34,8 @@ public sealed partial class SettingsPlaybackPage : UserControl
 
     public PlayerViewModel ViewModel { get; set; } = null!;
 
+    internal SettingsViewModel Settings { get; set; } = null!;
+
     internal void SyncFromState()
     {
         OpenEqualiserCard.Command = ViewModel.OpenEqualiserCommand;
@@ -41,11 +43,11 @@ public sealed partial class SettingsPlaybackPage : UserControl
         try
         {
             PreservePitchToggle.IsOn = ViewModel.IsPitchPreserved;
-            CrossfadeToggle.IsOn = PlayerSettings.LoadCrossfadeEnabled();
-            InitializeCrossfadeLengthCombo(PlayerSettings.LoadCrossfadeSeconds());
-            SelectByTag(SoundProfileCombo, ViewModel.SoundProfile.ToString());
-            EmbedExternalSubtitlesToggle.IsOn = PlayerSettings.LoadEmbedExternalSubtitles();
-            SyncSubtitleControls(PlayerSettings.LoadSubtitleStyle());
+            CrossfadeToggle.IsOn = Settings.CrossfadeEnabled;
+            InitializeCrossfadeLengthCombo(Settings.CrossfadeSeconds);
+            ComboBoxTagHelper.SelectByTag(SoundProfileCombo, ViewModel.SoundProfile.ToString(), selectFirstWhenMissing: true);
+            EmbedExternalSubtitlesToggle.IsOn = Settings.EmbedExternalSubtitles;
+            SyncSubtitleControls(Settings.SubtitleStyle);
         }
         finally
         {
@@ -58,9 +60,9 @@ public sealed partial class SettingsPlaybackPage : UserControl
 
     internal void SetPitchPreservedDisplay(bool on) => PreservePitchToggle.IsOn = on;
 
-    internal void SetSoundProfileTag(string tag) => SelectByTag(SoundProfileCombo, tag);
+    internal void SetSoundProfileTag(string tag) => ComboBoxTagHelper.SelectByTag(SoundProfileCombo, tag, selectFirstWhenMissing: true);
 
-    internal void SetSubtitleStyleFromSettings() => SyncSubtitleControls(PlayerSettings.LoadSubtitleStyle());
+    internal void SetSubtitleStyleFromSettings() => SyncSubtitleControls(Settings.SubtitleStyle);
 
     internal void SetInitializing(bool value) => initializing = value;
     // Subtitle font and colour controls must be filled before any change event can save the style.
@@ -136,20 +138,7 @@ public sealed partial class SettingsPlaybackPage : UserControl
     {
         combo.Items.Clear();
         foreach (var (name, value) in SubtitleColours) combo.Items.Add(new ComboBoxItem { Content = name, Tag = value });
-        SelectByTag(combo, hex);
-    }
-
-    internal static void SelectByTag(ComboBox combo, string tag)
-    {
-        for (var i = 0; i < combo.Items.Count; i++)
-        {
-            if (combo.Items[i] is ComboBoxItem item && string.Equals(item.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase))
-            {
-                combo.SelectedIndex = i;
-                return;
-            }
-        }
-        if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+        ComboBoxTagHelper.SelectByTag(combo, hex);
     }
 
     private void InitializeCrossfadeLengthCombo(int seconds)
@@ -168,15 +157,13 @@ public sealed partial class SettingsPlaybackPage : UserControl
     private void OnCrossfadeToggled(object sender, RoutedEventArgs e)
     {
         if (initializing) return;
-        PlayerSettings.SaveCrossfadeEnabled(CrossfadeToggle.IsOn);
-        ViewModel.ApplyCrossfadeSettings();
+        Settings.CrossfadeEnabled = CrossfadeToggle.IsOn;
     }
 
     private void OnCrossfadeLengthChanged(object sender, SelectionChangedEventArgs e)
     {
         if (initializing || crossfadeInitializing || CrossfadeLengthCombo.SelectedIndex < 0) return;
-        PlayerSettings.SaveCrossfadeSeconds(CrossfadeLengthCombo.SelectedIndex + PlayerSettings.MinCrossfadeSeconds);
-        ViewModel.ApplyCrossfadeSettings();
+        Settings.CrossfadeSeconds = CrossfadeLengthCombo.SelectedIndex + PlayerSettings.MinCrossfadeSeconds;
     }
 
     private void OnSubtitleStyleChanged(object sender, RangeBaseValueChangedEventArgs e) => SaveSubtitleFromControls();
@@ -192,7 +179,7 @@ public sealed partial class SettingsPlaybackPage : UserControl
     private void OnEmbedExternalSubtitlesToggled(object sender, RoutedEventArgs e)
     {
         if (initializing) return;
-        PlayerSettings.SaveEmbedExternalSubtitles(EmbedExternalSubtitlesToggle.IsOn);
+        Settings.EmbedExternalSubtitles = EmbedExternalSubtitlesToggle.IsOn;
     }
 
     private void SaveSubtitleFromControls()
@@ -217,8 +204,7 @@ public sealed partial class SettingsPlaybackPage : UserControl
             CornerRadius: (int)SubtitleCornerRadiusSlider.Value,
             BlurRadius: (int)SubtitleBlurSlider.Value,
             FontFamily: (SubtitleFontCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty);
-        PlayerSettings.SaveSubtitleStyle(style);
-        ViewModel.ApplySubtitleStyle();
+        Settings.SubtitleStyle = style;
         RefreshSubtitlePreview(style);
     }
 

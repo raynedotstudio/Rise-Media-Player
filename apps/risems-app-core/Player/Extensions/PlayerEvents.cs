@@ -1,0 +1,22 @@
+namespace Rise.App.Player.Extensions;
+
+// Generic player events and the sidebar slot that extensions subscribe to or attach to.
+// The player publishes these to every loaded extension and names no extension.
+internal static class PlayerEvents
+{
+    internal const string CurrentMedia = "player.currentMedia";
+    internal const string Position = "player.position";
+    internal const string SidebarVisibility = "player.sidebarVisibility";
+    internal const string Seek = "player.seek";
+    internal const string ShowVisualisation = "player.showVisualisation";
+    internal const string ReopenAsAlbumArt = "player.reopenAsAlbumArt";
+    internal const string SidebarSlotName = "player.sidebarPanel";
+    // Slot on the homepage that an extension fills with its own button.
+    internal const string HomeActionSlotName = "player.homeAction";
+    // Host services an extension can call to run the player's own commands.
+    internal const string OpenMediaService = "player.openMedia";
+    internal const string AddMediaFoldersService = "player.addMediaFolders";
+    internal const string OpenSettingsService = "player.openSettings";
+    // Request an extension handles to declare that it provides the sidebar.
+    internal const string SidebarCapability = "player.sidebar";
+}

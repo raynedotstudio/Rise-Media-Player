@@ -19,7 +19,7 @@ public sealed partial class App : Application
 
     internal static IntPtr CurrentWindowHandle =>
         Current is App app && app.window != null ? WinRT.Interop.WindowNative.GetWindowHandle(app.window) : IntPtr.Zero;
-    private Window? standaloneAmmWindow;
+    private Window? standaloneSettingsWindow;
 
     public App()
     {
@@ -86,7 +86,7 @@ public sealed partial class App : Application
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         _ = System.Threading.Tasks.Task.Run(DiscHelper.RegisterWindowsShellVerbs);
-        _ = System.Threading.Tasks.Task.Run(ShellContextMenuRegistrar.Register);
+        ExtensionLifecycle.RefreshShellMenuInBackground();
 
         var cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();
         var launchArgs = args.Arguments ?? string.Empty;
@@ -109,10 +109,11 @@ public sealed partial class App : Application
 
         ExtensionStore.InstallBundled();
 
-        // Load before handling AMM launches: a cold start from Explorer needs AmmExtensionHost.Loaded.
+        // Load before handling launch arguments: an extension may need to be loaded to take a cold-start request.
+        ExtensionLoader.CaptureUiThread();
         ExtensionStore.LoadInstalled();
 
-        if (!isSelfTest && TryHandleAmmLaunch(cmdArgs)) return;
+        if (!isSelfTest && await TryHandleExtensionLaunchAsync(cmdArgs)) return;
         if (!isSelfTest && await TryHandleSettingsLaunchAsync(cmdArgs)) return;
 
         try
@@ -131,11 +132,12 @@ public sealed partial class App : Application
             Exit();
             return;
         }
-        window.Activate();
         // Create mpv in the background so an open-with launch does not pay for libmpv init on the first file.
         if (!isSelfTest) window.ViewModel.WarmPlayback();
         // Lyrics load off the startup path; the lyrics UI appears once it finishes.
-        if (!isSelfTest) window.ViewModel.LoadLyricsExtensionsInBackground();
+        if (!isSelfTest) window.ViewModel.LoadExtensionsInBackground();
+
+        window.Activate();
         if (isSelfTest)
         {
             window.CompleteStartup();
@@ -275,61 +277,23 @@ public sealed partial class App : Application
             new WindowsClipboardImage()), _ => { });
         instance.Activated += (_, _) => dispatcher.TryEnqueue(() => settingsWin.Activate());
         settingsWin.Closed += (_, _) => vm?.Dispose();
-        standaloneAmmWindow = settingsWin;
+        standaloneSettingsWindow = settingsWin;
         settingsWin.Activate();
         return true;
     }
 
-    private static async Task StartAmmPropertiesAsync(object input)
-    {
-        var data = await Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.read", System.Text.Json.JsonSerializer.SerializeToElement(new { input }));
-        if (data == null) return;
-        await Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.showProperties", System.Text.Json.JsonSerializer.SerializeToElement(new { data = data.Value, lyricsAvailable = Rise.App.Player.Extensions.LyricsExtensionHost.Session != null }));
-    }
-
-    private static bool TryHandleAmmLaunch(string[] cmdArgs)
+    // Hands a file-launch argument (e.g. --amm-properties <path>) to the extension that owns it.
+    // Returns true when an extension handled the launch, so the shell window is not opened.
+    private static async Task<bool> TryHandleExtensionLaunchAsync(string[] cmdArgs)
     {
         if (cmdArgs.Length < 2) return false;
         var mode = cmdArgs[0];
         var target = cmdArgs[1];
         if (!File.Exists(target)) return false;
 
-        if (!Rise.App.Player.Extensions.AmmExtensionHost.IsLoaded) return false;
-        // The lyrics section of the properties dialog needs the lyrics provider, which is otherwise loaded after startup.
-        if (Rise.App.Player.Extensions.LyricsExtensionHost.Session == null)
-            Rise.App.Player.Extensions.ExtensionStore.LoadLyricsInstalled();
-
-        if (string.Equals(mode, "--amm-properties", StringComparison.OrdinalIgnoreCase))
-        {
-            var art = EmbeddedArtwork.Read(target);
-            var isVideo = art.IsVideo ?? false;
-            var info = new FileInfo(target);
-            var input = new
-            {
-                path = target,
-                title = Path.GetFileNameWithoutExtension(target),
-                artist = "",
-                album = "",
-                size = info.Length,
-                isVideo,
-                isStream = false,
-                albumArt = art.Data,
-                sizeText = $"{info.Length:N0} bytes",
-                lyrics = "",
-                tracks = Array.Empty<object>(),
-            };
-            _ = StartAmmPropertiesAsync(input);
-            return true;
-        }
-
-        if (string.Equals(mode, "--amm-convert", StringComparison.OrdinalIgnoreCase))
-        {
-            var art = EmbeddedArtwork.Read(target);
-            var isVideo = art.IsVideo ?? false;
-            _ = Rise.App.Player.Extensions.AmmExtensionHost.Invoke("amm.showConvert", System.Text.Json.JsonSerializer.SerializeToElement(new { sourcePath = target, isVideo }));
-            return true;
-        }
-
-        return false;
+        var handled = await ExtensionRegistry.InvokeFirst(
+            "launch.file",
+            System.Text.Json.JsonSerializer.SerializeToElement(new { mode, path = target }));
+        return handled is { ValueKind: System.Text.Json.JsonValueKind.True };
     }
 }

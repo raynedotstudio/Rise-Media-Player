@@ -27,9 +27,9 @@ run-name: ${{ github.event_name == 'pull_request' && 'RiseMP PR Validation' || '
 
 env:
   WORKING_DIR: ${{ github.workspace }}
-  SOLUTION_PATH: '${{ github.workspace }}\Rise Media Player Dev.sln'
-  PACKAGE_PROJECT_DIR: '${{ github.workspace }}\Rise Media Player Dev'
-  PACKAGE_PROJECT_PATH: '${{ github.workspace }}\Rise Media Player Dev\Rise.App.csproj'
+  SOLUTION_PATH: '${{ github.workspace }}\rise-media-suite.sln'
+  PACKAGE_PROJECT_DIR: '${{ github.workspace }}\apps\risems-app-core'
+  PACKAGE_PROJECT_PATH: '${{ github.workspace }}\apps\risems-app-core\risems-app-core.csproj'
   AUTOMATED_TESTS_ARCHITECTURE: 'x64'
   AUTOMATED_TESTS_CONFIGURATION: 'Release'
   # AUTOMATED_TESTS_PROJECT_DIR: '${{ github.workspace }}\tests\Files.InteractionTests'
@@ -37,11 +37,9 @@ env:
   # AUTOMATED_TESTS_ASSEMBLY_DIR: '${{ github.workspace }}\artifacts\TestsAssembly'
   ARTIFACTS_STAGING_DIR:  '${{ github.workspace }}\artifacts'
   APPX_PACKAGE_DIR: '${{ github.workspace }}\artifacts\AppxPackages'
-  APPX_SELFSIGNED_CERT_PATH: '${{ github.workspace }}\Rise Media Player Dev\Rise.App_TemporaryKey.pfx'
+  APPX_SELFSIGNED_CERT_PATH: '${{ github.workspace }}\apps\risems-app-core\Rise.App_TemporaryKey.pfx'
   WINAPPDRIVER_EXE86_PATH: 'C:\Program Files (x86)\Windows Application Driver\WinAppDriver.exe'
   WINAPPDRIVER_EXE64_PATH: 'C:\Program Files\Windows Application Driver\WinAppDriver.exe'
-  LASTFM: 'bmFtZXNwYWNlIFJpc2UuQ29tbW9uLkNvbnN0YW50cwp7CiAgICAvLy8gPHN1bW1hcnk+CiAgICAvLy8gQ29udGFpbnMgbGFzdC5mbSByZWxhdGVkIGNvbnN0YW50cy4KICAgIC8vLyA8L3N1bW1hcnk+CiAgICBwdWJsaWMgY2xhc3MgTGFzdEZNCiAgICB7CiAgICAgICAgcHVibGljIGNvbnN0IHN0cmluZyBLZXkgPSAiWW91ckFQSUtleSI7CiAgICAgICAgcHVibGljIGNvbnN0IHN0cmluZyBTZWNyZXQgPSAiWW91clNlY3JldCI7CgogICAgICAgIHB1YmxpYyBjb25zdCBzdHJpbmcgVmF1bHRSZXNvdXJjZSA9ICJSaXNlTVAgLSBMYXN0Rk0gYWNjb3VudCI7CiAgICB9Cn0='
-  APP_CREDENTIALS_PATH: '${{ github.workspace }}\Rise.Common\Constants\LastFM.cs'
 
 jobs:
 
@@ -58,8 +56,10 @@ jobs:
       uses: actions/checkout@v4
       with:
         fetch-depth: 2
-    - name: Setup .NET 8
+    - name: Setup .NET 10
       uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.x
 
     - name: Install XamlStyler.Console
       run: 'dotnet tool install --global XamlStyler.Console'
@@ -106,16 +106,10 @@ jobs:
       uses: microsoft/setup-msbuild@v2
     - name: Setup NuGet
       uses: NuGet/setup-nuget@v2
-    - name: Setup .NET 8
+    - name: Setup .NET 10
       uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: 8.x # It has been too long since I last wrote a CI workflow for a UWP app, so I'm just guessing any version works :P
-
-    - name: Save base64 credentials into a file
-      shell: pwsh
-      run: |
-        $bytes = [Convert]::FromBase64String($env:LASTFM)
-        [IO.File]::WriteAllBytes($env:APP_CREDENTIALS_PATH, $bytes)
+        dotnet-version: 10.x
 
     - name: Restore NuGet
       shell: pwsh
@@ -168,8 +162,3 @@ jobs:
           -p:PackageCertificateKeyFile=$env:APPX_SELFSIGNED_CERT_PATH `
           -p:PackageCertificatePassword="" `
           -p:PackageCertificateThumbprint=$thumbprint
-
-# I have removed parts of the CI related to testing the app.
-# When tests are introduced, please copy that part of the CI
-# back into this file. The fragment is available on GH Gist:
-# https://gist.github.com/Lamparter/b5b52eee990f30b0df691e97adca140e

@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
+using Rise.App.Player.ViewModels;
 using System;
 using System.Linq;
 
@@ -9,7 +10,7 @@ namespace Rise.App.Player;
 
 public sealed partial class WelcomePage : UserControl
 {
-    private PlayerViewModel? viewModel;
+    private ExtensionCatalogViewModel? catalog;
 
     public event EventHandler? GetStartedRequested;
 
@@ -21,7 +22,7 @@ public sealed partial class WelcomePage : UserControl
     // Binds the extension list to the view model. Must be called before the page is shown.
     internal void Initialize(PlayerViewModel model)
     {
-        viewModel = model;
+        catalog = new ExtensionCatalogViewModel(model);
         RefreshExtensions();
     }
 
@@ -41,61 +42,35 @@ public sealed partial class WelcomePage : UserControl
         GetStartedRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    // Same install menu as Settings: catalogue packages first, then a local import.
     private async void OnInstallExtensionClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement anchor || viewModel == null) return;
-        var flyout = new MenuFlyout();
-        var entries = await ExtensionStore.FetchCatalogAsync();
-        var installed = ExtensionStore.ListInstalled().ToDictionary(m => m.Id, m => m.Version, StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries)
-        {
-            if (installed.TryGetValue(entry.Id, out var currentVersion)
-                && !ExtensionStore.IsNewerVersion(entry.Version, currentVersion)) continue;
-
-            var label = string.IsNullOrEmpty(entry.Version) ? entry.Name : $"{entry.Name} {entry.Version}";
-            var item = new MenuFlyoutItem { Text = label, Tag = entry };
-            var glyph = ExtensionManifest.ToGlyph(entry.Glyph);
-            if (glyph is not null) item.Icon = new FontIcon { Glyph = glyph };
-            item.Click += OnCatalogItemClick;
-            flyout.Items.Add(item);
-        }
-        if (entries.Count > 0) flyout.Items.Add(new MenuFlyoutSeparator());
-
-        var import = new MenuFlyoutItem { Text = Strings.Get("Settings_ImportLocalExtension.Text") };
-        import.Click += OnImportLocalClick;
-        flyout.Items.Add(import);
-
+        if (sender is not FrameworkElement anchor || catalog == null) return;
+        var flyout = await ExtensionDialogs.BuildInstallFlyoutAsync(catalog, OnCatalogItemClick, OnImportLocalClick);
         flyout.ShowAt(anchor);
     }
 
     private async void OnCatalogItemClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: CatalogEntry entry } || viewModel == null) return;
+        if (sender is not MenuFlyoutItem { Tag: CatalogEntry entry } || catalog == null) return;
         if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, entry.Name, entry.Version)) return;
-        await viewModel.InstallFromCatalogAsync(entry);
+        await catalog.InstallFromCatalogAsync(entry);
     }
 
     private async void OnImportLocalClick(object sender, RoutedEventArgs e)
     {
-        if (viewModel == null) return;
+        if (catalog == null) return;
         var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
         if (path == null) return;
-
-        var manifest = ExtensionStore.ReadLocalPackage(path);
-        if (manifest == null)
-        {
-            viewModel.Error = Strings.Get("Settings_InvalidPackage.Text");
-            return;
-        }
+        var manifest = catalog.ReadLocalPackage(path);
+        if (manifest == null) return;
         if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, manifest.Name, manifest.Version)) return;
-        viewModel.InstallLocalExtension(path);
+        catalog.InstallLocalExtension(path);
     }
 
     private async void OnRemoveExtensionClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string id } || viewModel == null) return;
-        await ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, viewModel, id);
+        if (sender is not Button { Tag: string id } || catalog == null) return;
+        await ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, catalog, id);
     }
 }
 

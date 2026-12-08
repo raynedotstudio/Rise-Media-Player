@@ -30,10 +30,18 @@ internal sealed class ExtensionHost : IExtensionHost
 
     public void Handle(string name, Func<JsonElement?, Task<JsonElement?>> handler) => handlers[name] = handler;
 
+    // Menu entries this extension has registered, in registration order. Shown by the player's Extensions menu.
+    public void AddMenuItem(ExtensionMenuItem item) => ExtensionMenuRegistry.Add(this, item);
+
     public void Raise(string name, JsonElement? payload = null) => Raised?.Invoke(name, payload);
 
     // Player services extensions can request. Registered once at startup by the player.
     internal static readonly Dictionary<string, Func<JsonElement?, Task<JsonElement?>>> Services = new(StringComparer.Ordinal);
+
+    // Player objects extensions can take. A UIElement cannot travel as JSON, so it is handed over through this table.
+    internal static readonly Dictionary<string, Func<object?>> Providers = new(StringComparer.Ordinal);
+
+    public object? Take(string name) => Providers.TryGetValue(name, out var provider) ? provider() : null;
 
     public Task<JsonElement?> Request(string name, JsonElement? payload = null) =>
         Services.TryGetValue(name, out var service) ? service(payload) : Task.FromResult<JsonElement?>(null);
@@ -91,4 +99,10 @@ internal sealed class ExtensionHost : IExtensionHost
     // Calls a request the extension registered. Returns null when the extension does not handle it.
     internal Task<JsonElement?> Invoke(string name, JsonElement? payload) =>
         handlers.TryGetValue(name, out var handler) ? handler(payload) : Task.FromResult<JsonElement?>(null);
+
+    internal bool Handles(string name) => handlers.ContainsKey(name);
+
+    internal bool HasView(string slot) => views.ContainsKey(slot);
+
+    internal string Id => extensionId;
 }
