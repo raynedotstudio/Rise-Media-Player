@@ -9,6 +9,7 @@ public sealed record MediaProperties(string Path, string Title, string Artist, s
 {
     public bool IsVideo { get; init; }
     public bool IsStream { get; init; }
+    public bool IsSpherical { get; init; }
     public byte[]? AlbumArt { get; init; }
     public string ArtworkError { get; init; } = "";
     public string SizeText => IsStream ? "Network stream" : $"{Size:N0} bytes";

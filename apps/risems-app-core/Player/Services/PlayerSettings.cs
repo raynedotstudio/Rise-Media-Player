@@ -35,6 +35,9 @@ internal static class PlayerSettings
     private const string KeyAmmShowContextMenu = "Amm.ShowContextMenu";
     private const string KeyAmmShowProperties = "Amm.ShowProperties";
     private const string KeyAmmShowConvert = "Amm.ShowConvert";
+    private const string KeyTransportLayout = "Player.TransportLayout";
+    private const string KeyTransportPreset = "Player.TransportPreset";
+    private const string KeyTimeOnSeekBar = "Player.TimeOnSeekBar";
 
     private const string DefaultLanguage = "en-GB";
     private const string DefaultBackdrop = "Mica";
@@ -91,6 +94,24 @@ internal static class PlayerSettings
         Write(KeyVisualisation, visualisation.ToString());
         Write(KeyVisualiserMode, visualiserMode);
     }
+
+    internal static string? LoadTransportLayout() => Read<string?>(KeyTransportLayout, null);
+
+    internal static void SaveTransportLayout(string layout) => Write(KeyTransportLayout, layout);
+
+    // A stored layout from before presets existed counts as Custom, so existing customisation is kept.
+    internal static TransportLayoutPreset LoadTransportPreset()
+    {
+        if (Read<string?>(KeyTransportPreset, null) is { } name && Enum.TryParse<TransportLayoutPreset>(name, out var preset) && Enum.IsDefined(preset))
+            return preset;
+        return Read<string?>(KeyTransportLayout, null) is null ? TransportLayoutPreset.Default : TransportLayoutPreset.Custom;
+    }
+
+    internal static void SaveTransportPreset(TransportLayoutPreset preset) => Write(KeyTransportPreset, preset.ToString());
+
+    internal static bool LoadTimeOnSeekBar() => Read(KeyTimeOnSeekBar, false);
+
+    internal static void SaveTimeOnSeekBar(bool enabled) => Write(KeyTimeOnSeekBar, enabled);
 
     internal static ElementTheme LoadTheme()
     {

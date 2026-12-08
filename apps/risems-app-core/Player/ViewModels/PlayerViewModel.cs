@@ -455,6 +455,76 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public bool IsMusic => HasMedia && Properties?.IsVideo != true;
     public string TrackArtistAlbum => Properties == null ? "" : string.Join(" • ", new[] { Properties.Artist, Properties.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
+    // 360° view: only files whose metadata marks them as spherical enter this mode.
+    public bool IsSphericalVideo => Properties?.IsSpherical == true;
+    [ObservableProperty] internal partial SphericalView SphericalViewState { get; set; } = SphericalView.Default;
+
+    public void LookAround(double yawDegrees, double pitchDegrees)
+    {
+        if (!IsSphericalVideo) return;
+        SphericalViewState = SphericalViewState.Look(yawDegrees, pitchDegrees);
+        ApplySphericalView();
+    }
+
+    public void ZoomSphericalView(double fovDegrees)
+    {
+        if (!IsSphericalVideo) return;
+        SphericalViewState = SphericalViewState.Zoom(fovDegrees);
+        ApplySphericalView();
+    }
+
+    public void ResetSphericalView()
+    {
+        if (!IsSphericalVideo) return;
+        SphericalViewState = SphericalView.Default;
+        ApplySphericalView();
+    }
+
+    private void ApplySphericalView()
+    {
+        if (playback is MpvPlaybackService mpv) mpv.SetSphericalView(IsSphericalVideo, SphericalViewState);
+    }
+
+    // The now-playing bar layout. "Default" is the built-in layout; "Custom" is the user's own, saved after every change.
+    internal TransportLayoutPreset TransportPreset { get; private set; } = PlayerSettings.LoadTransportPreset();
+    internal TransportLayoutModel TransportLayout { get; private set; } = LoadTransportLayout(PlayerSettings.LoadTransportPreset());
+    internal bool TimeOnSeekBar { get; private set; } = PlayerSettings.LoadTimeOnSeekBar();
+    internal Visibility SeekTimeVisibility => TimeOnSeekBar.ToVisibility();
+    internal event EventHandler? TransportLayoutChanged;
+
+    private static TransportLayoutModel LoadTransportLayout(TransportLayoutPreset preset) =>
+        preset == TransportLayoutPreset.Custom
+            ? TransportLayoutModel.Parse(PlayerSettings.LoadTransportLayout())
+            : TransportLayoutModel.Default();
+
+    // Moving any control makes the layout Custom, so the change is kept without a separate save step.
+    internal void MoveTransportItem(TransportControl control, TransportSection section, int index)
+    {
+        TransportLayout.Move(control, section, index);
+        TransportPreset = TransportLayoutPreset.Custom;
+        PlayerSettings.SaveTransportPreset(TransportPreset);
+        PlayerSettings.SaveTransportLayout(TransportLayout.Serialize());
+        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal void SelectTransportPreset(TransportLayoutPreset preset)
+    {
+        if (preset == TransportPreset) return;
+        TransportPreset = preset;
+        TransportLayout = LoadTransportLayout(preset);
+        PlayerSettings.SaveTransportPreset(preset);
+        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal void SetTimeOnSeekBar(bool enabled)
+    {
+        if (enabled == TimeOnSeekBar) return;
+        TimeOnSeekBar = enabled;
+        OnPropertyChanged(nameof(SeekTimeVisibility));
+        PlayerSettings.SaveTimeOnSeekBar(enabled);
+        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     // Pushes the background and palette options to the visualiser renderer, if one is loaded.
     private void ApplyVisualiserState()
     {
@@ -1870,6 +1940,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                 case VirtualKey.S when Properties?.IsVideo == true:
                     SaveSnapshotAsCommand.Execute(null);
                     return true;
+                case VirtualKey.R when IsSphericalVideo:
+                    ResetSphericalView();
+                    return true;
             }
         }
         if (!ctrl && shift)
@@ -2106,6 +2179,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         Chapters = Array.Empty<ChapterItem>();
         CurrentChapter = null;
         AvailableFeatures = PlaybackRequirement.None;
+        SphericalViewState = SphericalView.Default;
+        OnPropertyChanged(nameof(IsSphericalVideo));
+        ApplySphericalView();
         VisualiserPalette.Apply(value?.AlbumArt);
     }
 

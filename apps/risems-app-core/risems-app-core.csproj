@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets\App\App.ico</ApplicationIcon>
@@ -30,6 +30,7 @@
     <Content Include="Assets\Amm\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Native\$(Platform)\libmpv-2.dll" Condition="Exists('Native\$(Platform)\libmpv-2.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Native\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Player\Assets\Shaders\mpv360.glsl" Link="Assets\Shaders\mpv360.glsl" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="BundledExtensions\*.rmpx" Condition="Exists('BundledExtensions')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
@@ -45,6 +46,7 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="TagLibSharp" />
+    <PackageReference Include="Vortice.Direct3D11" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Player\Controls\ChapterProgressBar.xaml">

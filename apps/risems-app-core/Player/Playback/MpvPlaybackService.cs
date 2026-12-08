@@ -27,6 +27,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     internal AudioVisualisation RenderVisualisation { get; private set; }
     private IntPtr player;
     private IntPtr renderContext;
+    private GpuRenderDevice? gpuDevice;
+    private volatile bool rendersOnGpu;
+    private IntPtr gpuFramebuffer;
+    private IntPtr gpuNoTimingWait;
+    private MpvNative.RenderParam[]? gpuRenderParameters;
+    private bool sphericalShaderActive;
     private Thread? eventThread;
     private TaskCompletionSource<bool>? loadCompletion;
     private MidiPlayer? midi;
@@ -69,8 +75,11 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
 
     internal bool IsDisposed => disposed;
 
-    internal void ReportVideoRendererFailure(Exception exception) =>
+    internal void ReportVideoRendererFailure(Exception exception)
+    {
+        RenderDiagnostics.Write($"renderer failure: {exception}");
         RaiseFailed($"mpv video renderer failed: {exception.Message}");
+    }
 
     public bool CanSetVolume { get { lock (gate) return midi == null; } }
 
@@ -340,6 +349,52 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         }
     }
 
+    // Renders the current frame into a Direct3D 11 texture. Returns false when mpv has no new frame and force is not set.
+    internal bool RenderToTexture(IntPtr texture, bool force)
+    {
+        lock (renderGate)
+        {
+            if (!rendersOnGpu || renderContext == IntPtr.Zero || gpuRenderParameters == null) return false;
+            // The core waits for update() to be called, so it is always called, even when a redraw is forced.
+            var updated = (MpvNative.mpv_render_context_update(renderContext) & 1) != 0;
+            if (!updated && !force) return false;
+            Marshal.WriteIntPtr(gpuFramebuffer, texture);
+            var error = MpvNative.mpv_render_context_render(renderContext, gpuRenderParameters);
+            if (error < 0)
+                throw new InvalidOperationException($"mpv Direct3D 11 rendering failed: {MpvNative.ErrorMessage(error)} (mpv error {error}).");
+            return true;
+        }
+    }
+
+    // Stretch ignores the aspect ratio, Fill crops to cover, and every other mode letterboxes.
+    internal void ApplyVideoFit(VideoFitMode mode)
+    {
+        lock (gate)
+        {
+            if (!rendersOnGpu || player == IntPtr.Zero) return;
+            Check(MpvNative.mpv_set_property_string(player, "panscan", mode == VideoFitMode.Fill ? "1" : "0"), "set video fill");
+            Check(MpvNative.mpv_set_property_string(player, "keepaspect", mode == VideoFitMode.Stretch ? "no" : "yes"), "set video aspect");
+        }
+    }
+
+    private static string SphericalShaderPath => Path.Combine(AppContext.BaseDirectory, "Assets", "Shaders", "mpv360.glsl");
+
+    internal void SetSphericalView(bool enabled, SphericalView view)
+    {
+        lock (gate)
+        {
+            if (disposed || player == IntPtr.Zero) return;
+            var wanted = enabled && rendersOnGpu;
+            if (wanted && !sphericalShaderActive)
+                Check(MpvNative.Command(player, "change-list", "glsl-shaders", "append", SphericalShaderPath), "enable 360 shader");
+            else if (!wanted && sphericalShaderActive)
+                Check(MpvNative.Command(player, "change-list", "glsl-shaders", "remove", SphericalShaderPath), "disable 360 shader");
+            sphericalShaderActive = wanted;
+            if (wanted)
+                Check(MpvNative.Command(player, "change-list", "glsl-shader-opts", "add", view.ToMpvShaderOptions()), "set 360 view");
+        }
+    }
+
     internal void GetRenderSize(out int width, out int height)
     {
         width = renderWidth;
@@ -425,6 +480,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 discDevice = fullPath;
                 fullPath = "dvd://";
             }
+            RenderDiagnostics.Write($"open begin {displayName}");
             var artwork = stream || disc ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(fullPath);
             var isVideo = disc
                 ? fullPath.StartsWith("dvd", StringComparison.OrdinalIgnoreCase)
@@ -467,12 +523,14 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 ApplyEffectiveVolume();
                 ClearGapless();
                 Check(MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
+                RenderDiagnostics.Write("loadfile sent");
                 if (crossfadeSeconds > 0 && !stream && !disc) StartFade(0, 1, crossfadeSeconds * 1000);
             }
 
             if (Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(45))).GetAwaiter().GetResult() != completion.Task)
                 throw new TimeoutException($"mpv did not finish loading '{displayName}' within 45 seconds.");
             completion.Task.GetAwaiter().GetResult();
+            RenderDiagnostics.Write("file loaded");
 
             lock (gate)
             {
@@ -498,6 +556,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 {
                     IsVideo = isVideo,
                     IsStream = stream,
+                    IsSpherical = isVideo && file != null && SphericalVideoDetector.IsSpherical(file.FullName),
                     AlbumArt = isVideo ? null : artwork.Data,
                     ArtworkError = artwork.Error
                 };
@@ -514,6 +573,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         finally { openGate.Release(); }
     }
 
+    // Off until the GPU render path stops freezing on the first frame (mpv_render_context_render never returns on the UI thread).
+    private const bool GpuRenderingEnabled = false;
+
+    internal bool RendersOnGpu => rendersOnGpu;
+    internal GpuRenderDevice? GpuDevice => gpuDevice;
+
     private void EnsurePlayer()
     {
         if (player != IntPtr.Zero) return;
@@ -522,10 +587,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
 
         try
         {
+            gpuDevice ??= GpuRenderingEnabled ? GpuRenderDevice.TryCreate() : null;
             SetOption("config", "no");
             SetOption("terminal", "no");
             SetOption("vo", "libmpv");
-            SetOption("hwdec", "no");
+            SetOption("hwdec", gpuDevice != null ? "auto-copy" : "no");
+            if (gpuDevice != null) SetOption("gpu-api", "d3d11");
             SetOption("input-default-bindings", "no");
             SetOption("input-vo-keyboard", "no");
             SetOption("osc", "no");
@@ -549,8 +616,26 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             }
             lock (renderGate)
             {
-                var error = MpvNative.CreateRenderContext(player, out renderContext);
-                Check(error, "create software render context");
+                rendersOnGpu = gpuDevice != null && MpvNative.CreateD3D11RenderContext(player, gpuDevice.Device.NativePointer, out renderContext) >= 0;
+                if (rendersOnGpu)
+                {
+                    gpuFramebuffer = Marshal.AllocHGlobal(IntPtr.Size);
+                    gpuNoTimingWait = Marshal.AllocHGlobal(sizeof(int));
+                    Marshal.WriteInt32(gpuNoTimingWait, 0);
+                    gpuRenderParameters = new[]
+                    {
+                        new MpvNative.RenderParam(22, gpuFramebuffer),
+                        new MpvNative.RenderParam(12, gpuNoTimingWait),
+                        new MpvNative.RenderParam(0, IntPtr.Zero)
+                    };
+                }
+                else
+                {
+                    gpuDevice?.Dispose();
+                    gpuDevice = null;
+                    Check(MpvNative.CreateRenderContext(player, out renderContext), "create software render context");
+                }
+                RenderDiagnostics.Write($"render context created gpu={rendersOnGpu}");
             }
             Check(MpvNative.mpv_set_property_string(player, "volume", volume.ToString(CultureInfo.InvariantCulture)), "set volume");
             eventThread = new Thread(EventLoop) { IsBackground = true, Name = "Rise libmpv events" };
@@ -988,6 +1073,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 MpvNative.mpv_terminate_destroy(player);
                 player = IntPtr.Zero;
             }
+            gpuDevice?.Dispose();
+            gpuDevice = null;
+            if (gpuFramebuffer != IntPtr.Zero) Marshal.FreeHGlobal(gpuFramebuffer);
+            if (gpuNoTimingWait != IntPtr.Zero) Marshal.FreeHGlobal(gpuNoTimingWait);
+            gpuFramebuffer = IntPtr.Zero;
+            gpuNoTimingWait = IntPtr.Zero;
         }
     }
 }

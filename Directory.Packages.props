@@ -11,6 +11,7 @@
     <PackageVersion Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageVersion Include="TagLibSharp" Version="2.3.0" />
+    <PackageVersion Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageVersion Include="MSTest" Version="3.9.3" />
   </ItemGroup>
 </Project>

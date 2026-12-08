@@ -162,6 +162,27 @@ internal static class MpvNative
 
     internal static string ErrorMessage(int error) => Utf8(mpv_error_string(error));
 
+    internal static int CreateD3D11RenderContext(IntPtr handle, IntPtr device, out IntPtr context)
+    {
+        var api = Marshal.StringToCoTaskMemUTF8("d3d11");
+        var initParams = Marshal.AllocHGlobal(IntPtr.Size);
+        var parameters = Marshal.AllocHGlobal(Marshal.SizeOf<RenderParam>() * 3);
+        try
+        {
+            Marshal.WriteIntPtr(initParams, device);
+            Marshal.StructureToPtr(new RenderParam(1, api), parameters, false);
+            Marshal.StructureToPtr(new RenderParam(21, initParams), IntPtr.Add(parameters, Marshal.SizeOf<RenderParam>()), false);
+            Marshal.StructureToPtr(new RenderParam(0, IntPtr.Zero), IntPtr.Add(parameters, Marshal.SizeOf<RenderParam>() * 2), false);
+            return mpv_render_context_create(out context, handle, parameters);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(parameters);
+            Marshal.FreeHGlobal(initParams);
+            Marshal.FreeCoTaskMem(api);
+        }
+    }
+
     internal static int CreateRenderContext(IntPtr handle, out IntPtr context)
     {
         var api = Marshal.StringToCoTaskMemUTF8("sw");

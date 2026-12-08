@@ -63,6 +63,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         DiagnosticInstance = this;
         ViewModel = viewModel;
         InitializeComponent();
+        InitializeTransportLayout();
+        ArrangeQueueHeaderControls();
+        ViewModel.TransportLayoutChanged += (_, _) => { ArrangeTransportItems(); UpdateTransportLayout(); };
         ViewModel.SubscribeExtensionViews();
         ViewModel.ExtensionsReloaded += ViewModel.SubscribeExtensionViews;
         ViewModel.PropertyChanged += (_, args) =>
@@ -114,6 +117,11 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         VideoView.AddHandler(UIElement.RightTappedEvent, new RightTappedEventHandler(OnVideoRightTapped), true);
         VideoView.AddHandler(UIElement.TappedEvent, new TappedEventHandler(OnVideoTapped), true);
         VideoView.AddHandler(UIElement.DoubleTappedEvent, new DoubleTappedEventHandler(OnVideoDoubleTapped), true);
+        VideoArea.PointerPressed += OnSphericalPointerPressed;
+        VideoArea.PointerMoved += OnSphericalPointerMoved;
+        VideoArea.PointerReleased += OnSphericalPointerReleased;
+        VideoArea.PointerCaptureLost += OnSphericalPointerReleased;
+        VideoArea.PointerWheelChanged += OnSphericalPointerWheel;
         foreach (var flyout in menus.Flyouts) TrackFlyout(flyout);
         TrackFlyout(VolumeFlyout);
         InitializeVolumeMuteGesture();
@@ -229,55 +237,64 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         }
     }
 
-    private bool appliedIsVideo;
+    private readonly Dictionary<TransportControl, UIElement> transportElements = new();
+    private readonly Dictionary<TransportSection, StackPanel> transportSections = new();
 
-    private void ApplyPlayerLayout()
+    private void InitializeTransportLayout()
     {
-        var isVideo = ViewModel.Properties?.IsVideo == true;
-        if (appliedIsVideo == isVideo && SecondaryControls.PrimaryCommands.Count > 0) return;
-        appliedIsVideo = isVideo;
+        transportElements[TransportControl.Play] = PlayPauseButton;
+        transportElements[TransportControl.SkipBack] = SkipBackButton;
+        transportElements[TransportControl.Previous] = PreviousButton;
+        transportElements[TransportControl.Next] = NextButton;
+        transportElements[TransportControl.SkipForward] = SkipForwardButton;
+        transportElements[TransportControl.Chapters] = ChaptersButton;
+        transportElements[TransportControl.Time] = TimeInformation;
+        transportElements[TransportControl.Volume] = VolumeButton;
+        transportElements[TransportControl.Tracks] = TracksButton;
+        transportElements[TransportControl.Lyrics] = LyricsButton;
+        transportElements[TransportControl.Queue] = QueueButton;
+        transportElements[TransportControl.Fit] = VideoFitButton;
+        transportElements[TransportControl.FullScreen] = FullScreenButton;
+        transportElements[TransportControl.Settings] = SettingsPanelButton;
 
-        TransportControls.Children.Clear();
-        SecondaryControls.PrimaryCommands.Clear();
+        transportSections[TransportSection.Left] = LeftTransportSection;
+        transportSections[TransportSection.Center] = CenterTransportSection;
+        transportSections[TransportSection.Right] = RightTransportSection;
+        ArrangeTransportItems();
+    }
+
+    private void ArrangeTransportItems()
+    {
+        foreach (var panel in transportSections.Values) panel.Children.Clear();
+        foreach (var (section, panel) in transportSections)
+            foreach (var control in ViewModel.TransportLayout.Items(section))
+                panel.Children.Add(transportElements[control]);
+        RightTransportSection.Children.Add(OptionsButton);
+    }
+
+    // Shuffle and repeat live in the queue header, not in the now-playing bar.
+    private void ArrangeQueueHeaderControls()
+    {
         QueueHeaderControls.Children.Clear();
-
-        // Bar order: Volume, Subtitles|Lyrics, Queue | Zoom|FullScreen | Settings
-        var barOrder = isVideo
-            ? new ICommandBarElement[] { VolumeButton, TracksButton, QueueButton, new AppBarSeparator(), VideoFitButton, FullScreenButton, new AppBarSeparator(), SettingsPanelButton }
-            : new ICommandBarElement[] { VolumeButton, LyricsButton, QueueButton, new AppBarSeparator(), FullScreenButton, new AppBarSeparator(), SettingsPanelButton };
-
-        LeftTransportColumn.Width = GridLength.Auto;
-        CenterTransportColumn.Width = new GridLength(1, GridUnitType.Star);
-        RightTransportColumn.Width = GridLength.Auto;
-        TransportControls.Visibility = Visibility.Visible;
-        SecondaryControls.HorizontalAlignment = HorizontalAlignment.Left;
-
-        foreach (UIElement e in new UIElement[] { PlayPauseButton, SkipBackButton, PreviousButton, NextButton, SkipForwardButton, ChaptersButton, TimeInformation })
-            TransportControls.Children.Add(e);
         foreach (UIElement e in new UIElement[] { ShuffleButton, RepeatButton })
             QueueHeaderControls.Children.Add(e);
-
-        foreach (var e in barOrder)
-            SecondaryControls.PrimaryCommands.Add(e);
-
-        // Higher overflow order is moved into overflow later, so sidebar toggles stay visible longest.
-        var sidebarToggles = isVideo
-            ? new AppBarToggleButton[] { QueueButton, SettingsPanelButton }
-            : new AppBarToggleButton[] { QueueButton, LyricsButton, SettingsPanelButton };
-        foreach (var toggle in sidebarToggles)
-            toggle.DynamicOverflowOrder = 100;
     }
+
+    private readonly Dictionary<TransportControl, double> transportWidths = new();
+
+    private static double OuterWidth(UIElement element) =>
+        element.DesiredSize.Width + (element is FrameworkElement framework ? framework.Margin.Left + framework.Margin.Right : 0);
 
     private void UpdateTransportLayout()
     {
-        ApplyPlayerLayout();
         var isVideo = ViewModel.Properties?.IsVideo == true;
-        var time = TimeInformation;
-        time.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-        var playerWidth = Root.ActualWidth > 0 ? Root.ActualWidth : WindowLayout.ActualWidth;
-        var available = Math.Max(0, playerWidth - Root.Padding.Left - Root.Padding.Right
-            - ControlsSurface.Padding.Left - ControlsSurface.Padding.Right);
-        var controls = PlayerTransportLayout.Calculate(available, time.DesiredSize.Width, isVideo);
+        // The row's real width, and each visible control's real size, so the fit is decided on what is actually drawn.
+        var available = TransportRow.ActualWidth;
+        if (available <= 0) return;
+        foreach (var (control, element) in transportElements)
+            if (element.Visibility == Visibility.Visible) transportWidths[control] = OuterWidth(element);
+        var controls = PlayerTransportLayout.Calculate(available, transportWidths, OuterWidth(OptionsButton), isVideo,
+            ViewModel.TransportLayout, ViewModel.TimeOnSeekBar);
         QueueTabs.Visibility = isVideo ? Visibility.Collapsed : Visibility.Visible;
         if (isVideo && queueAlbumTabSelected)
         {
@@ -286,8 +303,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         foreach (var (element, control, isAvailable) in new (UIElement, TransportControl, bool)[]
         {
             (SkipBackButton, TransportControl.SkipBack, ViewModel.CanSeek),
-            (PreviousButton, TransportControl.Previous, ViewModel.HasPrevious),
-            (NextButton, TransportControl.Next, ViewModel.HasNext),
+            (PreviousButton, TransportControl.Previous, true),
+            (NextButton, TransportControl.Next, true),
             (SkipForwardButton, TransportControl.SkipForward, ViewModel.CanSeek),
             (ChaptersButton, TransportControl.Chapters, ViewModel.HasChapters),
             (TimeInformation, TransportControl.Time, true),
@@ -298,7 +315,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             (LyricsButton, TransportControl.Lyrics, !isVideo && ViewModel.CanShowSidebar),
             (TracksButton, TransportControl.Tracks, isVideo && ViewModel.CanShowTracks),
             (VideoFitButton, TransportControl.Fit, ViewModel.CanSetVideoFit && !ViewModel.VideoFitsArea(MediaSpace.ActualWidth, MediaSpace.ActualHeight)),
-            (FullScreenButton, TransportControl.FullScreen, ViewModel.CanFullScreen)
+            (FullScreenButton, TransportControl.FullScreen, ViewModel.CanFullScreen),
+            (SettingsPanelButton, TransportControl.Settings, true)
         })
             element.Visibility = ((controls & control) != 0 && isAvailable).ToVisibility();
         menus.SetVisibleControls(controls);
@@ -927,6 +945,41 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         if (isLeft) ViewModel.SeekBackCommand.Execute(null);
         else ViewModel.SeekForwardCommand.Execute(null);
         ShowTransportOverlay(isLeft ? SeekBackOverlay : SeekForwardOverlay);
+        args.Handled = true;
+    }
+
+    // Dragging looks around a 360° video; the scroll wheel zooms. Both are ignored for ordinary video.
+    private Windows.Foundation.Point? sphericalDragOrigin;
+
+    private void OnSphericalPointerPressed(object sender, PointerRoutedEventArgs args)
+    {
+        if (!ViewModel.IsSphericalVideo) return;
+        sphericalDragOrigin = args.GetCurrentPoint(VideoArea).Position;
+        VideoArea.CapturePointer(args.Pointer);
+    }
+
+    private void OnSphericalPointerMoved(object sender, PointerRoutedEventArgs args)
+    {
+        if (sphericalDragOrigin is not { } origin) return;
+        var position = args.GetCurrentPoint(VideoArea).Position;
+        var fov = ViewModel.SphericalViewState.Fov;
+        var yaw = -(position.X - origin.X) * fov / Math.Max(1, VideoArea.ActualWidth);
+        var pitch = (position.Y - origin.Y) * fov / Math.Max(1, VideoArea.ActualHeight);
+        ViewModel.LookAround(yaw, pitch);
+        sphericalDragOrigin = position;
+    }
+
+    private void OnSphericalPointerReleased(object sender, PointerRoutedEventArgs args)
+    {
+        sphericalDragOrigin = null;
+        VideoArea.ReleasePointerCaptures();
+    }
+
+    private void OnSphericalPointerWheel(object sender, PointerRoutedEventArgs args)
+    {
+        if (!ViewModel.IsSphericalVideo) return;
+        var notches = args.GetCurrentPoint(VideoArea).Properties.MouseWheelDelta / 120.0;
+        ViewModel.ZoomSphericalView(-notches * 5);
         args.Handled = true;
     }
 

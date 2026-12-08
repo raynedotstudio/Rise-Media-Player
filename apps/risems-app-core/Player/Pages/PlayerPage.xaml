@@ -362,26 +362,6 @@
 
             <Border x:Name="ControlsSurface" Grid.Row="2" Padding="16" CornerRadius="12" Background="{x:Null}" Visibility="Collapsed">
                 <Grid x:Name="PlaybackControls" RowSpacing="8" ColumnSpacing="16">
-                    <VisualStateManager.VisualStateGroups>
-                        <VisualStateGroup>
-                            <VisualState x:Name="WideControls">
-                                <VisualState.StateTriggers>
-                                    <AdaptiveTrigger MinWindowWidth="720" />
-                                </VisualState.StateTriggers>
-                            </VisualState>
-                            <VisualState x:Name="NarrowControls">
-                                <VisualState.StateTriggers>
-                                    <AdaptiveTrigger MinWindowWidth="0" />
-                                </VisualState.StateTriggers>
-                                <VisualState.Setters>
-                                    <Setter Target="SecondaryControls.(Grid.Row)" Value="2" />
-                                    <Setter Target="SecondaryControls.(Grid.Column)" Value="0" />
-                                    <Setter Target="SecondaryControls.(Grid.ColumnSpan)" Value="2" />
-                                    <Setter Target="SecondaryControls.HorizontalAlignment" Value="Left" />
-                                </VisualState.Setters>
-                            </VisualState>
-                        </VisualStateGroup>
-                    </VisualStateManager.VisualStateGroups>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -393,9 +373,18 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Grid Grid.Row="1" Grid.ColumnSpan="2">
-                        <playerctl:ChapterProgressBar x:Name="SeekChapterBar" VerticalAlignment="Center" MinHeight="32" Margin="0,-8,0,0" IsHitTestVisible="False" ChapterPositions="{x:Bind ViewModel.ChapterPositions, Mode=OneWay}" />
-                        <playerctl:ChapterSlider x:Name="SeekSlider" Style="{StaticResource SeekSliderStyle}" VerticalAlignment="Center" MinHeight="32" Margin="0" Padding="0" Minimum="0" Maximum="{x:Bind ViewModel.Duration, Mode=OneWay}" Value="{x:Bind ViewModel.Position, Mode=OneWay}" ChapterPositions="{x:Bind ViewModel.ChapterPositions, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSeek, Mode=OneWay}" IsThumbToolTipEnabled="False" AutomationProperties.Name="Playback position" KeyUp="OnSeekKeyUp" PointerEntered="OnSeekPointerEntered" PointerMoved="OnSeekPointerMoved" PointerExited="OnSeekPointerExited" ValueChanged="OnSeekValueChanged">
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SeekTimeButton" Grid.Column="0" Style="{StaticResource PlayerControlButtonStyle}" Command="{x:Bind ViewModel.ToggleTimeDisplayCommand}" Visibility="{x:Bind ViewModel.SeekTimeVisibility, Mode=OneWay}" VerticalAlignment="Center" Padding="6,2" AutomationProperties.Name="Toggle elapsed or remaining time">
+                            <TextBlock Text="{x:Bind ViewModel.LeftTimeText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Button>
+                        <TextBlock x:Name="SeekTotalTime" Grid.Column="2" Text="{x:Bind ViewModel.TotalTimeText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.SeekTimeVisibility, Mode=OneWay}" />
+                        <playerctl:ChapterProgressBar x:Name="SeekChapterBar" Grid.Column="1" VerticalAlignment="Center" MinHeight="32" Margin="0,-8,0,0" IsHitTestVisible="False" ChapterPositions="{x:Bind ViewModel.ChapterPositions, Mode=OneWay}" />
+                        <playerctl:ChapterSlider x:Name="SeekSlider" Grid.Column="1" Style="{StaticResource SeekSliderStyle}" VerticalAlignment="Center" MinHeight="32" Margin="0" Padding="0" Minimum="0" Maximum="{x:Bind ViewModel.Duration, Mode=OneWay}" Value="{x:Bind ViewModel.Position, Mode=OneWay}" ChapterPositions="{x:Bind ViewModel.ChapterPositions, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSeek, Mode=OneWay}" IsThumbToolTipEnabled="False" AutomationProperties.Name="Playback position" KeyUp="OnSeekKeyUp" PointerEntered="OnSeekPointerEntered" PointerMoved="OnSeekPointerMoved" PointerExited="OnSeekPointerExited" ValueChanged="OnSeekValueChanged">
                             <playerctl:ChapterSlider.Resources>
                                 <SolidColorBrush x:Key="SliderTrackFill" Color="Transparent" />
                                 <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="Transparent" />
@@ -410,11 +399,11 @@
                     </Grid>
                     <Grid x:Name="TransportRow" Grid.Row="3" Grid.ColumnSpan="2" ColumnSpacing="16">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="LeftTransportColumn" Width="Auto" />
-                            <ColumnDefinition x:Name="CenterTransportColumn" Width="*" />
-                            <ColumnDefinition x:Name="RightTransportColumn" Width="Auto" />
+                            <ColumnDefinition x:Name="LeftTransportColumn" Width="*" />
+                            <ColumnDefinition x:Name="CenterTransportColumn" Width="Auto" />
+                            <ColumnDefinition x:Name="RightTransportColumn" Width="*" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel x:Name="TransportControls" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <StackPanel x:Name="LeftTransportSection" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Left">
                             <Button x:Name="PlayPauseButton" Style="{ThemeResource AccentButtonStyle}" Padding="0" Command="{x:Bind ViewModel.TogglePauseCommand}" IsEnabled="{x:Bind ViewModel.CanControl, Mode=OneWay}" Width="56" Height="56" CornerRadius="28" AutomationProperties.Name="{x:Bind ViewModel.PlayPauseText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.PlayPauseText, Mode=OneWay}" RenderTransformOrigin="0.5,0.5" PointerEntered="OnPlayPauseHoverChanged" PointerExited="OnPlayPauseHoverChanged" PointerCanceled="OnPlayPauseHoverChanged">
                                                             <Button.RenderTransform>
                                                                 <ScaleTransform x:Name="PlayPauseScale" />
@@ -463,9 +452,8 @@
                                 <TextBlock Text="{x:Bind ViewModel.Elapsed, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Button>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                        <CommandBar x:Name="SecondaryControls" MinWidth="0" Height="40" Padding="0" VerticalAlignment="Center" DefaultLabelPosition="Collapsed" Background="Transparent" IsDynamicOverflowEnabled="True" OverflowButtonVisibility="Collapsed" IsOpen="False">
-                            <CommandBar.PrimaryCommands>
+                        <StackPanel x:Name="CenterTransportSection" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                        <StackPanel x:Name="RightTransportSection" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <AppBarButton x:Name="VolumeButton" Style="{StaticResource SecondaryControlButtonStyle}" IsEnabled="{x:Bind ViewModel.CanSetVolume, Mode=OneWay}" x:Uid="Transport_Volume">
                                 <Button.Flyout>
                                     <Flyout x:Name="VolumeFlyout">
@@ -509,8 +497,6 @@
                             <AppBarToggleButton x:Name="FullScreenButton" Style="{StaticResource SecondaryControlToggleButtonStyle}" Command="{x:Bind ViewModel.ToggleFullScreenCommand}" IsChecked="{x:Bind ViewModel.IsFullScreen, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.FullScreenText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.FullScreenText, Mode=OneWay}">
                                 <FontIcon Glyph="{x:Bind ViewModel.FullScreenGlyph, Mode=OneWay}" />
                             </AppBarToggleButton>
-                            </CommandBar.PrimaryCommands>
-                        </CommandBar>
                             <AppBarButton x:Name="OptionsButton" Style="{StaticResource SecondaryControlButtonStyle}" Height="40" VerticalAlignment="Center" x:Uid="Transport_NowPlayingOptions">
                                 <FontIcon Glyph="&#xE712;" />
                             </AppBarButton>

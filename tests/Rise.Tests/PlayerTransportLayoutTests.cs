@@ -1,0 +1,52 @@
+using System.Collections.Generic;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Rise.App.Player;
+
+namespace Rise.Tests;
+
+[TestClass]
+public sealed class PlayerTransportLayoutTests
+{
+    private static readonly IReadOnlyDictionary<TransportControl, double> Widths = new Dictionary<TransportControl, double>
+    {
+        [TransportControl.Play] = 60,
+        [TransportControl.Previous] = 52,
+        [TransportControl.Next] = 52,
+        [TransportControl.Time] = 72,
+    };
+
+    private static TransportControl Calculate(double width, bool video = true, bool timeOnSeekBar = false) =>
+        PlayerTransportLayout.Calculate(width, Widths, 44, video, TransportLayoutModel.Default(), timeOnSeekBar);
+
+    [TestMethod]
+    public void PreviousAndNextAreKeptAtAnyWidth()
+    {
+        var controls = Calculate(0);
+        Assert.IsTrue(controls.HasFlag(TransportControl.Previous));
+        Assert.IsTrue(controls.HasFlag(TransportControl.Next));
+    }
+
+    [TestMethod]
+    public void EverythingFitsInAWideBar()
+    {
+        var controls = Calculate(2000);
+        Assert.IsTrue(controls.HasFlag(TransportControl.Volume));
+        Assert.IsTrue(controls.HasFlag(TransportControl.Settings));
+        Assert.IsTrue(controls.HasFlag(TransportControl.Tracks));
+    }
+
+    [TestMethod]
+    public void NarrowBarDropsLowerPriorityControlsFirst()
+    {
+        var controls = Calculate(560);
+        Assert.IsFalse(controls.HasFlag(TransportControl.Queue));
+        Assert.IsTrue(controls.HasFlag(TransportControl.Play));
+    }
+
+    [TestMethod]
+    public void TimeLeavesTheBarWhenItIsOnTheSeekBar()
+    {
+        Assert.IsFalse(Calculate(2000, timeOnSeekBar: true).HasFlag(TransportControl.Time));
+        Assert.IsTrue(Calculate(2000, timeOnSeekBar: false).HasFlag(TransportControl.Time));
+    }
+}
