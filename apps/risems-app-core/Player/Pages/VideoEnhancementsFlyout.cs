@@ -6,12 +6,12 @@ using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
-// Builds the video enhancements flyout. Slider and checkbox values are read from mpv when the flyout opens,
+// Builds the video enhancements panel shown in the sidebar. Slider and checkbox values are read from mpv when the panel opens,
 // so the UI reflects the live state.
 internal sealed class VideoEnhancementsFlyout
 {
     private readonly PlayerViewModel model;
-    private readonly StackPanel panel = new() { Width = 300, Spacing = 12 };
+    private readonly StackPanel panel = new() { Spacing = 12 };
     private readonly ToggleSwitch enabledToggle = new()
     {
         OnContent = Strings.Get("Video_Enhancements_On.Text"),
@@ -26,12 +26,8 @@ internal sealed class VideoEnhancementsFlyout
         this.model = model;
     }
 
-    internal static void Show(PlayerViewModel model, FrameworkElement anchor)
-    {
-        var builder = new VideoEnhancementsFlyout(model);
-        var flyout = new Flyout { Content = builder.Build() };
-        FlyoutPlacement.ShowAtBottomRight(flyout, anchor);
-    }
+    // Returns the enhancements content for the video sidebar panel.
+    internal static StackPanel CreateContent(PlayerViewModel model) => new VideoEnhancementsFlyout(model).Build();
 
     private StackPanel Build()
     {

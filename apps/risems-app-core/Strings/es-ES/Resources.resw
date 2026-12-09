@@ -89,6 +89,34 @@
   <data name="Settings_Backdrop_Mica.Content" xml:space="preserve">
     <value>Mica</value>
   </data>
+  <data name="Settings_NoticePosition.Header" xml:space="preserve">
+    <value>Notice position</value>
+  </data>
+  <data name="Settings_NoticePosition.Description" xml:space="preserve">
+    <value>Show notices at the top or bottom of the window</value>
+  </data>
+  <data name="Settings_NoticePosition_Top.Content" xml:space="preserve">
+    <value>Top</value>
+  </data>
+  <data name="Settings_NoticePosition_Bottom.Content" xml:space="preserve">
+    <value>Bottom</value>
+  </data>
+  <data name="Settings_NoticeTimeout.Header" xml:space="preserve">
+    <value>Cierre automático de avisos</value>
+  </data>
+  <data name="Settings_NoticeTimeout.Description" xml:space="preserve">
+    <value>Segundos antes de que un aviso se cierre automáticamente. Ponga 0 para mantener los avisos abiertos.</value>
+  </data>
+  <data name="Lyrics_Font_Family.Text" xml:space="preserve">
+    <value>Fuente de letras</value>
+  </data>
+  <data name="Lyrics_Font_Size.Text" xml:space="preserve">
+    <value>Tamano de letras</value>
+  </data>
+  <data name="Lyrics_Font_Reset.Text" xml:space="preserve">
+    <value>Restablecer</value>
+  </data>
+
   <data name="Settings_Backdrop_Tabbed.Content" xml:space="preserve">
     <value>Con pestañas</value>
   </data>
@@ -97,6 +125,48 @@
   </data>
   <data name="Settings_PreservePitch.Header" xml:space="preserve">
     <value>Conservar el tono del audio</value>
+  </data>
+  <data name="Settings_Streaming.Header" xml:space="preserve">
+    <value>Streaming</value>
+  </data>
+  <data name="Settings_Streaming.Text" xml:space="preserve">
+    <value>Streaming</value>
+  </data>
+  <data name="Settings_Streaming.Description" xml:space="preserve">
+    <value>Formato, cookies y cabeceras para streams en linea</value>
+  </data>
+  <data name="Settings_StreamQuality.Header" xml:space="preserve">
+    <value>Calidad del stream</value>
+  </data>
+  <data name="Settings_StreamQuality.Description" xml:space="preserve">
+    <value>Resolucion maxima para YouTube y otros streams en linea</value>
+  </data>
+  <data name="Settings_StreamQuality_Auto.Content" xml:space="preserve">
+    <value>Automatica (la mejor disponible)</value>
+  </data>
+  <data name="Settings_StreamQuality_1080.Content" xml:space="preserve">
+    <value>Hasta 1080p</value>
+  </data>
+  <data name="Settings_StreamQuality_720.Content" xml:space="preserve">
+    <value>Hasta 720p</value>
+  </data>
+  <data name="Settings_StreamQuality_Audio.Content" xml:space="preserve">
+    <value>Solo audio</value>
+  </data>
+  <data name="Settings_BrowserCookies.Header" xml:space="preserve">
+    <value>Usar sesion de Edge</value>
+  </data>
+  <data name="Settings_BrowserCookies.Description" xml:space="preserve">
+    <value>Usar cookies de Microsoft Edge para streams con restriccion de edad o solo para miembros</value>
+  </data>
+  <data name="Settings_AudioDevice.Header" xml:space="preserve">
+    <value>Dispositivo de salida</value>
+  </data>
+  <data name="Settings_AudioDevice.Description" xml:space="preserve">
+    <value>Dispositivo de salida de audio para la reproduccion</value>
+  </data>
+  <data name="Settings_AudioDevice_Default.Text" xml:space="preserve">
+    <value>Predeterminado del sistema</value>
   </data>
   <data name="Settings_PreservePitch.Description" xml:space="preserve">
     <value>Mantiene el tono de voces e instrumentos al cambiar la velocidad</value>
@@ -215,6 +285,12 @@
   <data name="Settings_SectionAudio.Text" xml:space="preserve">
     <value>Procesamiento de audio</value>
   </data>
+  <data name="Settings_SectionStreaming.Text" xml:space="preserve">
+    <value>Streaming</value>
+  </data>
+  <data name="Settings_SectionAdvancedFeatures.Text" xml:space="preserve">
+    <value>Advanced features</value>
+  </data>
   <data name="Settings_SoundProfile.Header" xml:space="preserve">
     <value>Perfil de sonido</value>
   </data>
@@ -248,10 +324,13 @@
   <data name="Settings_SectionAdvanced.Text" xml:space="preserve">
     <value>Avanzado</value>
   </data>
-  <data name="Settings_AdvancedMode.Header" xml:space="preserve">
+  <data name="Settings_AdvancedFeatures.Header" xml:space="preserve">
     <value>Modo avanzado</value>
   </data>
-  <data name="Settings_AdvancedMode.Description" xml:space="preserve">
+  <data name="Settings_AdvancedFeatures.Text" xml:space="preserve">
+    <value>Advanced features</value>
+  </data>
+  <data name="Settings_AdvancedFeatures.Description" xml:space="preserve">
     <value>Activa herramientas de reproducción avanzadas, complementos personalizados de libmpv y diagnósticos</value>
   </data>
   <data name="Settings_AddPlugin.Header" xml:space="preserve">
@@ -419,6 +498,15 @@
   <data name="Settings_Segment_About.Content" xml:space="preserve">
     <value>Acerca de</value>
   </data>
+  <data name="Settings_SectionNowPlaying.Text" xml:space="preserve">
+    <value>Reproduciendo ahora</value>
+  </data>
+  <data name="Settings_MoreSubtitleOptionsPersonalise.Content" xml:space="preserve">
+    <value>M&#225;s opciones de subt&#237;tulos en Personalizar</value>
+  </data>
+  <data name="Settings_MoreSubtitleOptions.Content" xml:space="preserve">
+    <value>M&#225;s opciones de subt&#237;tulos en Reproducci&#243;n</value>
+  </data>
   <data name="Settings_Segment_Playback.Content" xml:space="preserve">
     <value>Reproducción</value>
   </data>
@@ -446,8 +534,11 @@
   <data name="Settings_Segment_Visualiser.Content" xml:space="preserve">
     <value>Visualizador</value>
   </data>
-  <data name="Settings_SectionVisualiser.Text" xml:space="preserve">
+  <data name="Settings_SectionVisualiser.Header" xml:space="preserve">
     <value>Visualizador</value>
+  </data>
+  <data name="Settings_AboutCommand.Label" xml:space="preserve">
+    <value>Acerca de</value>
   </data>
   <data name="Settings_Segment_Amm.Content" xml:space="preserve">
     <value>Administrador de medios avanzado</value>
@@ -461,8 +552,20 @@
   <data name="Settings_Reset.Description" xml:space="preserve">
     <value>Restaura las preferencias de apariencia y reproducción a sus valores predeterminados</value>
   </data>
-  <data name="Settings_ResetButton.Content" xml:space="preserve">
+  <data name="Settings_ResetButton.Label" xml:space="preserve">
     <value>Restablecer</value>
+  </data>
+  <data name="Settings_ResetConfirm.Title" xml:space="preserve">
+    <value>Reset settings?</value>
+  </data>
+  <data name="Settings_ResetConfirm.Content" xml:space="preserve">
+    <value>This restores appearance and playback preferences to their defaults. This can't be undone.</value>
+  </data>
+  <data name="Settings_ResetConfirm.PrimaryButtonText" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Settings_ResetConfirm.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
   </data>
   <data name="Settings_Language_RestartBar.Title" xml:space="preserve">
     <value>Idioma cambiado a {0}</value>
@@ -529,6 +632,18 @@
   </data>
   <data name="Shell_Back.ToolTipService.ToolTip" xml:space="preserve">
     <value>Volver al inicio</value>
+  </data>
+  <data name="Notice_CopyButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Copy message</value>
+  </data>
+  <data name="Notice_CopyButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Copy message</value>
+  </data>
+  <data name="Notice_DismissButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Notice_DismissButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Dismiss</value>
   </data>
   <data name="Shell_Open.AutomationProperties.Name" xml:space="preserve">
     <value>Abrir</value>
@@ -617,6 +732,36 @@
   <data name="Transport_Tracks.ToolTipService.ToolTip" xml:space="preserve">
     <value>Subtitulos y pistas de audio</value>
   </data>
+  <data name="Transport_Speed.AutomationProperties.Name" xml:space="preserve">
+    <value>Playback speed and pitch</value>
+  </data>
+  <data name="Transport_Speed.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Playback speed and pitch</value>
+  </data>
+  <data name="Transport_Share.AutomationProperties.Name" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="Transport_Share.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="Transport_Cast.AutomationProperties.Name" xml:space="preserve">
+    <value>Cast</value>
+  </data>
+  <data name="Transport_Cast.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Cast</value>
+  </data>
+  <data name="Transport_Open.AutomationProperties.Name" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Transport_Open.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Transport_OpenFileLocation.AutomationProperties.Name" xml:space="preserve">
+    <value>Open file location</value>
+  </data>
+  <data name="Transport_OpenFileLocation.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open file location</value>
+  </data>
   <data name="Transport_NowPlayingOptions.AutomationProperties.Name" xml:space="preserve">
     <value>MÁs opciones</value>
   </data>
@@ -670,6 +815,133 @@
   </data>
   <data name="Home_Settings.Content" xml:space="preserve">
     <value>Configuración</value>
+  </data>
+  <data name="Home_ContentHub.Content" xml:space="preserve">
+    <value>Centro de contenido</value>
+  </data>
+  <data name="ContentHubWindow.Title" xml:space="preserve">
+    <value>Centro de contenido</value>
+  </data>
+  <data name="ContentHub_Home.Content" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="ContentHub_HomeTitle.Text" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="ContentHub_Playlists.Content" xml:space="preserve">
+    <value>Listas de reproducci&#243;n</value>
+  </data>
+  <data name="ContentHub_Devices.Content" xml:space="preserve">
+    <value>Dispositivos</value>
+  </data>
+  <data name="ContentHub_Music.Content" xml:space="preserve">
+    <value>M&#250;sica</value>
+  </data>
+  <data name="ContentHub_Songs.Content" xml:space="preserve">
+    <value>Canciones</value>
+  </data>
+  <data name="ContentHub_Albums.Content" xml:space="preserve">
+    <value>&#193;lbumes</value>
+  </data>
+  <data name="ContentHub_Artists.Content" xml:space="preserve">
+    <value>Artistas</value>
+  </data>
+  <data name="ContentHub_Genres.Content" xml:space="preserve">
+    <value>G&#233;neros</value>
+  </data>
+  <data name="ContentHub_Videos.Content" xml:space="preserve">
+    <value>V&#237;deos</value>
+  </data>
+  <data name="ContentHub_AllVideos.Content" xml:space="preserve">
+    <value>Todos los v&#237;deos</value>
+  </data>
+  <data name="ContentHub_ShuffleAndPlay.Content" xml:space="preserve">
+    <value>Reproducir aleatoriamente</value>
+  </data>
+  <data name="ContentHub_ShuffleAndPlayLabel.Text" xml:space="preserve">
+    <value>Reproducir aleatoriamente</value>
+  </data>
+  <data name="ContentHub_PlayAlbum.Text" xml:space="preserve">
+    <value>Reproducir</value>
+  </data>
+  <data name="ContentHub_PlayAlbumNext.Text" xml:space="preserve">
+    <value>Reproducir a continuación</value>
+  </data>
+  <data name="ContentHub_AddAlbumToQueue.Text" xml:space="preserve">
+    <value>Añadir a la cola</value>
+  </data>
+  <data name="ContentHub_ShowAlbum.Text" xml:space="preserve">
+    <value>Mostrar álbum</value>
+  </data>
+  <data name="ContentHub_ShowArtist.Text" xml:space="preserve">
+    <value>Mostrar artista</value>
+  </data>
+  <data name="ContentHub_SortBy.Content" xml:space="preserve">
+    <value>Ordenar por</value>
+  </data>
+  <data name="ContentHub_SortTitle.Text" xml:space="preserve">
+    <value>T&#237;tulo</value>
+  </data>
+  <data name="ContentHub_SortArtist.Text" xml:space="preserve">
+    <value>Artista</value>
+  </data>
+  <data name="ContentHub_SortYear.Text" xml:space="preserve">
+    <value>A&#241;o de lanzamiento</value>
+  </data>
+  <data name="ContentHub_SortDate.Text" xml:space="preserve">
+    <value>Fecha de incorporaci&#243;n</value>
+  </data>
+  <data name="ContentHub_Open.Content" xml:space="preserve">
+    <value>Abrir</value>
+  </data>
+  <data name="ContentHub_AddFolders.Content" xml:space="preserve">
+    <value>A&#241;adir carpetas multimedia</value>
+  </data>
+  <data name="ContentHub_Settings.Content" xml:space="preserve">
+    <value>Configuraci&#243;n</value>
+  </data>
+  <data name="SidebarMenu_MoveTop.Text" xml:space="preserve"><value>Mover arriba del todo</value></data>
+  <data name="SidebarMenu_MoveUp.Text" xml:space="preserve"><value>Subir</value></data>
+  <data name="SidebarMenu_MoveDown.Text" xml:space="preserve"><value>Bajar</value></data>
+  <data name="SidebarMenu_MoveBottom.Text" xml:space="preserve"><value>Mover abajo del todo</value></data>
+  <data name="SidebarMenu_Unpin.Text" xml:space="preserve"><value>Desanclar de la barra lateral</value></data>
+  <data name="SidebarMenu_RemoveSection.Text" xml:space="preserve"><value>Quitar sección completa</value></data>
+  <data name="Settings_SectionSidebar.Text" xml:space="preserve"><value>Elementos de la barra lateral</value></data>
+  <data name="Settings_SidebarGeneral.Header" xml:space="preserve"><value>General</value></data>
+  <data name="Settings_SidebarMusic.Header" xml:space="preserve"><value>M&#250;sica</value></data>
+  <data name="Settings_SidebarVideos.Header" xml:space="preserve"><value>V&#237;deos</value></data>
+  <data name="Settings_SidebarShowHeader.Header" xml:space="preserve"><value>Mostrar encabezado</value></data>
+  <data name="Settings_SidebarItem_Home.Header" xml:space="preserve"><value>Inicio</value></data>
+  <data name="Settings_SidebarItem_Playlists.Header" xml:space="preserve"><value>Listas de reproducci&#243;n</value></data>
+  <data name="Settings_SidebarItem_Devices.Header" xml:space="preserve"><value>Dispositivos</value></data>
+  <data name="Settings_SidebarItem_Songs.Header" xml:space="preserve"><value>Canciones</value></data>
+  <data name="Settings_SidebarItem_Albums.Header" xml:space="preserve"><value>&#193;lbumes</value></data>
+  <data name="Settings_SidebarItem_Artists.Header" xml:space="preserve"><value>Artistas</value></data>
+  <data name="Settings_SidebarItem_Genres.Header" xml:space="preserve"><value>G&#233;neros</value></data>
+  <data name="Settings_SidebarItem_AllVideos.Header" xml:space="preserve"><value>Tu biblioteca</value></data>
+  <data name="ContentHub_ComingSoon.Text" xml:space="preserve">
+    <value>La exploraci&#243;n de la biblioteca llegar&#225; pronto.</value>
+  </data>
+  <data name="ContentHub_Search.PlaceholderText" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
+  <data name="Settings_SectionLibraries.Text" xml:space="preserve">
+    <value>Bibliotecas</value>
+  </data>
+  <data name="Settings_MusicLibraryLocations.Header" xml:space="preserve">
+    <value>Ubicaciones de la biblioteca de m&#250;sica</value>
+  </data>
+  <data name="Settings_VideoLibraryLocations.Header" xml:space="preserve">
+    <value>Ubicaciones de la biblioteca de v&#237;deo</value>
+  </data>
+  <data name="Settings_AddMusicFolder.Content" xml:space="preserve">
+    <value>A&#241;adir carpeta de m&#250;sica</value>
+  </data>
+  <data name="Settings_AddFolderText.Text" xml:space="preserve">
+    <value>Añadir carpeta</value>
+  </data>
+  <data name="Settings_AddVideoFolder.Content" xml:space="preserve">
+    <value>A&#241;adir carpeta de v&#237;deo</value>
   </data>
   <data name="Home_RecentPlay.Text" xml:space="preserve">
     <value>Reproducir</value>
@@ -812,10 +1084,10 @@
     <value>Transmisión</value>
   </data>
   <data name="Vm_Exit_Fullscreen.Text" xml:space="preserve">
-    <value>Salir de pantalla completa (Esc o F11)</value>
+    <value>Salir de pantalla completa</value>
   </data>
   <data name="Vm_Fullscreen.Text" xml:space="preserve">
-    <value>Pantalla completa (F11)</value>
+    <value>Pantalla completa</value>
   </data>
   <data name="Vm_Original_Fit.Text" xml:space="preserve">
     <value>Ajuste original</value>
@@ -864,6 +1136,9 @@
   </data>
   <data name="Vm_Unsupported_Source.Text" xml:space="preserve">
     <value>Origen multimedia no compatible. Elija un archivo compatible o escriba una URL multimedia válida.</value>
+  </data>
+  <data name="Vm_YtDlp_Missing.Text" xml:space="preserve">
+    <value>Los enlaces de YouTube necesitan yt-dlp. Instalelo con 'winget install yt-dlp.yt-dlp' y reinicie la aplicacion.</value>
   </data>
   <data name="Vm_Amm_Not_Installed.Text" xml:space="preserve">
     <value>La extensión AMM no está instalada.</value>
@@ -943,6 +1218,12 @@
   <data name="Ui_Notice.Text" xml:space="preserve">
     <value>Aviso</value>
   </data>
+  <data name="Ui_Resume_Body.Text" xml:space="preserve">
+    <value>Continuar desde {0}?</value>
+  </data>
+  <data name="Ui_Resume_Button.Text" xml:space="preserve">
+    <value>Reanudar</value>
+  </data>
   <data name="Ui_Update_Title.Text" xml:space="preserve">
     <value>Hay actualizaciones de extensiones disponibles</value>
   </data>
@@ -981,6 +1262,9 @@
   </data>
   <data name="Menu_Open.Text" xml:space="preserve">
     <value>Abrir</value>
+  </data>
+  <data name="Menu_Open_With.Text" xml:space="preserve">
+    <value>Abrir con...</value>
   </data>
   <data name="Menu_Open_Files.Text" xml:space="preserve">
     <value>Abrir archivo(s)...</value>
@@ -1168,6 +1452,12 @@
   <data name="Menu_Settings.Text" xml:space="preserve">
     <value>Configuración</value>
   </data>
+  <data name="Menu_Chapters.Text" xml:space="preserve">
+    <value>Chapters</value>
+  </data>
+  <data name="Menu_Time_Display.Text" xml:space="preserve">
+    <value>Toggle elapsed or remaining time</value>
+  </data>
   <data name="Menu_Load_Subtitle.Text" xml:space="preserve">
     <value>Cargar externo...</value>
   </data>
@@ -1191,6 +1481,9 @@
   </data>
   <data name="Player_Skip_Intro.Text" xml:space="preserve">
     <value>Saltar introducciÃ³n</value>
+  </data>
+  <data name="Menu_Secondary_Subtitles.Text" xml:space="preserve">
+    <value>Subtítulos secundarios</value>
   </data>
   <data name="Menu_Subtitle_Options.Text" xml:space="preserve">
     <value>Opciones de subtÃ­tulos</value>
@@ -1480,4 +1773,5 @@
   <data name="Picker_Unknown_App.Text" xml:space="preserve">
     <value>Desconocido</value>
   </data>
+  <data name="Settings_SearchBox.PlaceholderText" xml:space="preserve"><value>Buscar ajustes</value></data>
 </root>

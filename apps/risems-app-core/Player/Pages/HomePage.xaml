@@ -39,11 +39,16 @@
                         Style="{ThemeResource SubtitleTextBlockStyle}"
                         VerticalAlignment="Center"
                         AutomationProperties.HeadingLevel="Level1" />
-                    <Button
-                        x:Name="SettingsButton"
-                        Grid.Column="1"
-                        x:Uid="Home_Settings"
-                        Click="OnSettingsClick" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="ContentHubButton"
+                            x:Uid="Home_ContentHub"
+                            Click="OnContentHubClick" />
+                        <Button
+                            x:Name="SettingsButton"
+                            x:Uid="Home_Settings"
+                            Click="OnSettingsClick" />
+                    </StackPanel>
                 </Grid>
 
                 <ContentControl x:Name="HomeActionHost" HorizontalAlignment="Stretch" Visibility="Collapsed" />

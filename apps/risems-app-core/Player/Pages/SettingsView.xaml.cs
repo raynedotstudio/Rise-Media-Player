@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,6 +20,7 @@ public sealed partial class SettingsView : UserControl
     private readonly ExtensionCatalogViewModel catalog;
     private readonly SettingsPlaybackPage playbackPage;
     private readonly SettingsPersonalisePage personalisePage;
+    private readonly SettingsLibraryPage libraryPage;
     private readonly SettingsAboutPage aboutPage;
 
     public PlayerViewModel ViewModel { get; }
@@ -28,7 +30,6 @@ public sealed partial class SettingsView : UserControl
         ViewModel = viewModel;
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
-        FeedbackButton.Visibility = ExtensionRegistry.Handles(ExtensionRegistry.FeedbackUriRequest).ToVisibility();
 
         settings = new SettingsViewModel(viewModel);
         catalog = new ExtensionCatalogViewModel(viewModel);
@@ -39,14 +40,16 @@ public sealed partial class SettingsView : UserControl
         };
         playbackPage = new SettingsPlaybackPage { ViewModel = viewModel, Settings = settings };
         personalisePage = new SettingsPersonalisePage { ViewModel = viewModel, Settings = settings };
+        personalisePage.SubtitleOptionsRequested += () => ShowSubtitleOptions(1, () => playbackPage.ScrollToSubtitles());
+        playbackPage.SubtitleOptionsRequested += () => ShowSubtitleOptions(2, () => personalisePage.ScrollToSubtitles());
+        libraryPage = new SettingsLibraryPage { ViewModel = viewModel, Settings = settings };
         aboutPage = new SettingsAboutPage();
 
-        var segmentLabels = new (SegmentedItem Segment, string Label)[]
+        var segmentLabels = new (NavigationViewItem Segment, string Label)[]
         {
             (LibrarySegment, Strings.Get("Settings_Segment_Library.Content")),
             (PlaybackSegment, Strings.Get("Settings_Segment_Playback.Content")),
             (PersonaliseSegment, Strings.Get("Settings_Segment_Personalise.Content")),
-            (AboutSegment, Strings.Get("Settings_Segment_About.Content")),
         };
         foreach (var (segment, label) in segmentLabels)
         {
@@ -55,18 +58,13 @@ public sealed partial class SettingsView : UserControl
             AutomationProperties.SetName(segment, label);
         }
 
-        if (compactSidebar)
-        {
-            // The sidebar shows only the playback controls; the full page keeps every section.
-            SettingsTitle.Visibility = Visibility.Collapsed;
-        }
-
         ViewModel.ExtensionsReloaded += OnExtensionsReloaded;
         Unloaded += (_, _) => ViewModel.ExtensionsReloaded -= OnExtensionsReloaded;
 
         RootGrid.RequestedTheme = settings.Theme;
         playbackPage.SetInitializing(true);
         personalisePage.SetInitializing(true);
+        libraryPage.SetInitializing(true);
         try
         {
             SyncAllFromState();
@@ -75,42 +73,139 @@ public sealed partial class SettingsView : UserControl
         {
             playbackPage.SetInitializing(false);
             personalisePage.SetInitializing(false);
+            libraryPage.SetInitializing(false);
         }
+        ToolTipService.SetToolTip(AboutSegment, Strings.Get("Settings_AboutCommand.Label"));
+        AutomationProperties.SetName(AboutSegment, Strings.Get("Settings_AboutCommand.Label"));
         UpdateComponentStates();
-        ShowPage(segmentedControl.SelectedIndex < 0 ? 1 : segmentedControl.SelectedIndex);
+        SettingsNavView.SelectedItem = PlaybackSegment;
+        ShowPage(1);
     }
 
     private void SyncAllFromState()
     {
         playbackPage.SyncFromState();
         personalisePage.SyncFromState();
+        libraryPage.SyncFromState();
     }
 
     private void RefreshExtensionList()
     {
         UpdateComponentStates();
-        personalisePage.RefreshLyricsExtensionState();
+        playbackPage.RefreshLyricsExtensionState();
     }
 
-    private void OnExtensionsReloaded() => RefreshExtensionList();
+    private void OnExtensionsReloaded()
+    {
+        RefreshExtensionList();
+        libraryPage.SyncFromState();
+    }
 
-    private void OnSegmentChanged(object sender, SelectionChangedEventArgs args) =>
-        ShowPage(segmentedControl.SelectedIndex);
+    private void OnSettingsNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (args.SelectedItemContainer is NavigationViewItem { Tag: string tag } && int.TryParse(tag, out var index))
+            ShowPage(index);
+    }
 
 
-    // Index order matches the segmented items: 0 Library (disabled), 1 Playback, 2 Personalise, 3 About.
+    // Index order matches the menu items: 0 Library, 1 Playback, 2 Personalise.
+    private void SelectSegment(int index)
+    {
+        var item = index switch
+        {
+            0 => LibrarySegment,
+            1 => PlaybackSegment,
+            _ => PersonaliseSegment,
+        };
+        if (SettingsNavView.SelectedItem != item)
+            SettingsNavView.SelectedItem = item;
+    }
+
+    // Index order matches the menu items: 0 Library, 1 Playback, 2 Personalise.
     private void ShowPage(int index)
     {
         // SelectionChanged can fire during InitializeComponent, before the page fields are assigned.
-        if (SettingsFrame is null || playbackPage is null || personalisePage is null || aboutPage is null) return;
+        if (SettingsFrame is null || libraryPage is null || playbackPage is null || personalisePage is null || aboutPage is null) return;
 
         SettingsFrame.Content = index switch
         {
+            0 => libraryPage,
             1 => playbackPage,
             2 => personalisePage,
             3 => aboutPage,
             _ => null,
         };
+    }
+
+    // Switches to the target segment and scrolls its subtitle section into view.
+    private void ShowSubtitleOptions(int segment, Action scroll)
+    {
+        SelectSegment(segment);
+        scroll();
+    }
+
+    // A searchable setting: its localised label, the segment it lives on, and how to scroll to it.
+    private sealed record SettingTarget(string LabelKey, int Segment, Func<SettingsView, FrameworkElement> Element)
+    {
+        public string Label => Strings.Get(LabelKey);
+    }
+
+    private static readonly SettingTarget[] searchTargets =
+    {
+        new("Settings_Theme.Header", 2, v => v.personalisePage.ThemeCombo),
+        new("Settings_NoticePosition.Header", 2, v => v.personalisePage.NoticePositionCombo),
+        new("Settings_Backdrop.Header", 2, v => v.personalisePage.BackdropCombo),
+        new("Settings_SectionVisualiser.Header", 2, v => v.personalisePage.VisualiserSection),
+        new("Settings_Subtitles.Text", 2, v => v.personalisePage.SubtitlesHeader),
+        new("Settings_SubtitleFont.Header", 2, v => v.personalisePage.SubtitleFontCombo),
+        new("Settings_Crossfade.Header", 1, v => v.playbackPage.CrossfadeToggle),
+        new("Settings_AutoResume.Header", 1, v => v.playbackPage.AutoResumeToggle),
+        new("Settings_AudioDevice.Header", 1, v => v.playbackPage.AudioDeviceCombo),
+        new("Settings_EmbedExternalSubtitles.Header", 1, v => v.playbackPage.EmbedExternalSubtitlesToggle),
+        new("Settings_LyricsInternet.Header", 1, v => v.playbackPage.LyricsInternetToggle),
+        new("Settings_StreamQuality.Header", 1, v => v.playbackPage.StreamQualityCombo),
+        new("Settings_SoundProfile.Header", 1, v => v.playbackPage.SoundProfileCombo),
+    };
+
+    private void OnSettingsSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        var query = sender.Text?.Trim() ?? string.Empty;
+        sender.ItemsSource = query.Length == 0
+            ? null
+            : searchTargets.Where(t => t.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+    }
+
+    private void OnSettingsSearchSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is not SettingTarget target) return;
+        sender.Text = string.Empty;
+        GoToSetting(target);
+    }
+
+    private void OnSettingsSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        var query = args.QueryText?.Trim() ?? string.Empty;
+        var match = searchTargets.FirstOrDefault(t => t.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+        if (match is null) return;
+        sender.Text = string.Empty;
+        GoToSetting(match);
+    }
+
+    // Switches to the setting's segment, then brings its element into view.
+    private void GoToSetting(SettingTarget target)
+    {
+        // Keep the segment and the shown page in step; ShowPage is the single source of truth for which page is visible.
+        SelectSegment(target.Segment);
+        ShowPage(target.Segment);
+        var element = target.Element(this);
+        DispatcherQueue.TryEnqueue(() => element.StartBringIntoView());
+    }
+    // About is reached only from the overflow menu, so it is not a segment.
+    private void OnAboutClick(object sender, RoutedEventArgs e)
+    {
+        if (SettingsFrame is null || aboutPage is null) return;
+        SettingsFrame.Content = aboutPage;
     }
 
     private void OnFeedbackClick(object sender, RoutedEventArgs e)
@@ -238,13 +333,26 @@ public sealed partial class SettingsView : UserControl
 
     private async void OnResetSettingsClick(object sender, RoutedEventArgs e)
     {
+        var confirm = new ContentDialog
+        {
+            Title = Strings.Get("Settings_ResetConfirm.Title"),
+            Content = Strings.Get("Settings_ResetConfirm.Content"),
+            PrimaryButtonText = Strings.Get("Settings_ResetConfirm.PrimaryButtonText"),
+            CloseButtonText = Strings.Get("Settings_ResetConfirm.CloseButtonText"),
+            DefaultButton = ContentDialogButton.Close,
+            Background = (Brush)Application.Current.Resources["AcrylicBackgroundFillColorDefaultBrush"],
+            XamlRoot = XamlRoot
+        };
+        if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+            return;
+
         try
         {
             settings.ResetAppearance();
 
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(AudioVisualisation.AlbumArt.ToString());
             ViewModel.VisualiserMode = false;
-            personalisePage.ResetFromDefaults();
+            playbackPage.ResetFromDefaults();
             if (!ViewModel.IsPitchPreserved)
                 ViewModel.TogglePreservePitchCommand.Execute(null);
             ViewModel.SelectSoundProfileCommand.Execute(SoundProfile.Flat.ToString());
@@ -274,7 +382,6 @@ public sealed partial class SettingsView : UserControl
         var origColourSource = PlayerSettings.LoadVisualiserColourSource();
         var origPitch = ViewModel.IsPitchPreserved;
         var origSound = ViewModel.SoundProfile;
-        var origAdv = PlayerSettings.LoadAdvancedMode();
         var origAmm = PlayerSettings.LoadAmmContextMenu();
 
         var p = personalisePage;
@@ -308,10 +415,6 @@ public sealed partial class SettingsView : UserControl
             await Task.Delay(50);
             Check("VisualiserColourSource restored", PlayerSettings.LoadVisualiserColourSource() == origColourSource);
 
-            pb.PreservePitchToggle.IsOn = !origPitch;
-            await Task.Delay(50);
-            Check("PreservePitch", ViewModel.IsPitchPreserved == !origPitch);
-
             if (ViewModel.IsEqualiserInstalled)
             {
                 ComboBoxTagHelper.SelectByTag(pb.SoundProfileCombo, "BassBoost");
@@ -319,18 +422,16 @@ public sealed partial class SettingsView : UserControl
                 Check("SoundProfile=BassBoost", ViewModel.SoundProfile == SoundProfile.BassBoost);
             }
 
-            p.AdvancedModeToggle.IsOn = !origAdv;
-            await Task.Delay(50);
-            Check("AdvancedMode", PlayerSettings.LoadAdvancedMode() == !origAdv);
-
             if (ShellContextMenuRegistrar.IsAmmInstalled())
             {
-                p.AmmShowMenuToggle.IsOn = false;
+                ShowPage(0);
+                var lib = libraryPage;
+                lib.AmmShowMenuToggle.IsOn = false;
                 await Task.Delay(50);
-                Check("AmmContextMenuDisabled", !PlayerSettings.LoadAmmContextMenu().ShowMenu && !p.AmmShowPropertiesToggle.IsEnabled && !p.AmmShowConvertToggle.IsEnabled);
-                p.AmmShowMenuToggle.IsOn = origAmm.ShowMenu;
-                p.AmmShowPropertiesToggle.IsOn = origAmm.ShowProperties;
-                p.AmmShowConvertToggle.IsOn = origAmm.ShowConvert;
+                Check("AmmContextMenuDisabled", !PlayerSettings.LoadAmmContextMenu().ShowMenu && !lib.AmmShowPropertiesToggle.IsEnabled && !lib.AmmShowConvertToggle.IsEnabled);
+                lib.AmmShowMenuToggle.IsOn = origAmm.ShowMenu;
+                lib.AmmShowPropertiesToggle.IsOn = origAmm.ShowProperties;
+                lib.AmmShowConvertToggle.IsOn = origAmm.ShowConvert;
             }
 
             OnResetSettingsClick(this, new RoutedEventArgs());
@@ -341,7 +442,6 @@ public sealed partial class SettingsView : UserControl
                 !ViewModel.VisualiserMode &&
                 PlayerSettings.LoadVisualiserColourSource() == "BuiltIn" &&
                 PlayerSettings.LoadNowPlayingBackdrop() == "Acrylic" &&
-                !PlayerSettings.LoadAdvancedMode() &&
                 ViewModel.IsPitchPreserved);
         }
         finally
@@ -351,7 +451,6 @@ public sealed partial class SettingsView : UserControl
             ViewModel.VisualiserMode = origVisMode;
             settings.VisualiserColourSource = origColourSource;
             settings.Backdrop = origBackdrop;
-            settings.AdvancedMode = origAdv;
             if (ViewModel.IsPitchPreserved != origPitch)
                 ViewModel.TogglePreservePitchCommand.Execute(null);
             ViewModel.SelectSoundProfileCommand.Execute(origSound.ToString());
@@ -364,6 +463,5 @@ public sealed partial class SettingsView : UserControl
         var eqInstalled = eqEnabled && ViewModel.IsEqualiserInstalled;
         playbackPage.ApplyComponentStates(eqInstalled);
         personalisePage.ApplyComponentStates(ViewModel.VisualiserExtensionLoaded);
-        FeedbackButton.Visibility = ExtensionRegistry.Handles(ExtensionRegistry.FeedbackUriRequest).ToVisibility();
     }
 }

@@ -1,0 +1,388 @@
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using Rise.App.Player.Services;
+using Rise.App.Player.ViewModels;
+
+namespace Rise.App.Player;
+
+public sealed partial class ContentHubWindow : Window
+{
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private const int BaseWidth = 1000;
+    private const int BaseHeight = 680;
+
+    private const double MinPaneWidth = 160;
+    private const double MaxPaneWidth = 420;
+    private const double DefaultPaneWidth = 320;
+
+    private readonly PlayerViewModel viewModel;
+    private readonly Action<ElementTheme> onThemeChanged;
+    private SettingsView? settingsView;
+    private List<SidebarSection> layout = new();
+    private double paneWidth = DefaultPaneWidth;
+    private double dragStartWidth = DefaultPaneWidth;
+
+    public ContentHubWindow(PlayerViewModel viewModel, Action<ElementTheme> onThemeChanged)
+    {
+        this.viewModel = viewModel;
+        this.onThemeChanged = onThemeChanged;
+        InitializeComponent();
+
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        Title = Strings.Get("ContentHubWindow.Title");
+        ExtendsContentIntoTitleBar = true;
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        SetTitleBar(HubTitleBar);
+
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
+        if (File.Exists(iconPath))
+            AppWindow.SetIcon(iconPath);
+
+        var dpi = GetDpiForWindow(handle);
+        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(
+            (int)Math.Round(BaseWidth * scale),
+            (int)Math.Round(BaseHeight * scale)));
+
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = (int)Math.Round(640 * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Round(440 * scale);
+        }
+
+        RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
+        layout = PlayerSettings.LoadSidebarLayout();
+        paneWidth = Math.Clamp(PlayerSettings.LoadContentHubSidebarWidth(DefaultPaneWidth), MinPaneWidth, MaxPaneWidth);
+        HubNav.OpenPaneLength = paneWidth;
+        HubNav.DisplayModeChanged += (_, args) => ApplyDisplayMode(args.DisplayMode);
+        PositionPaneSplitter();
+        Closed += (_, _) => SavePaneWidth();
+        RebuildSidebar();
+        HubTitle.Text = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault()?.Content?.ToString() ?? string.Empty;
+        ShowHome();
+        _ = viewModel.RefreshLibraryIndexAsync();
+    }
+
+    private static string Glyph(string id) => id switch
+    {
+        "home" => "\uE80F",
+        "playlists" => "\uE8FD",
+        "devices" => "\uE7F4",
+        "songs" => "\uE8D6",
+        "albums" => "\uE93C",
+        "artists" => "\uE77B",
+        "genres" => "\uE8F1",
+        "videos" => "\uE8B2",
+        _ => "\uE8B7",
+    };
+
+    private static string SectionTitleKey(string sectionId) => sectionId switch
+    {
+        SidebarLayout.SectionMusic => "ContentHub_Music",
+        SidebarLayout.SectionVideos => "ContentHub_Videos",
+        _ => string.Empty,
+    };
+
+    private static string ItemTitle(string id) => Strings.Get(ItemKey(id) + ".Content");
+
+    private static string ItemKey(string id) => id switch
+    {
+        "videos" => "ContentHub_AllVideos",
+        _ => "ContentHub_" + char.ToUpperInvariant(id[0]) + id[1..],
+    };
+
+    // Rebuilds the nav menu from the layout, in section order, skipping hidden sections and items.
+    private void RebuildSidebar()
+    {
+        layout = PlayerSettings.LoadSidebarLayout();
+        var selectedTag = (HubNav.SelectedItem as NavigationViewItem)?.Tag as string;
+        HubNav.MenuItems.Clear();
+
+        var first = true;
+        foreach (var section in layout)
+        {
+            if (!section.Visible) continue;
+            var visibleItems = section.Items.Where(i => i.Visible).ToList();
+            if (visibleItems.Count == 0) continue;
+
+            if (section.Id == SidebarLayout.SectionGeneral)
+            {
+                foreach (var item in visibleItems)
+                    HubNav.MenuItems.Add(CreateItem(section.Id, item.Id));
+                first = false;
+                continue;
+            }
+
+            if (!first) HubNav.MenuItems.Add(new NavigationViewItemSeparator());
+            first = false;
+            if (section.ShowHeader)
+                HubNav.MenuItems.Add(new NavigationViewItemHeader { Content = Strings.Get(SectionTitleKey(section.Id) + ".Content") });
+            foreach (var item in visibleItems)
+                HubNav.MenuItems.Add(CreateItem(section.Id, item.Id));
+        }
+
+        var target = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == selectedTag)
+            ?? HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault();
+        if (target != null) HubNav.SelectedItem = target;
+    }
+
+    private NavigationViewItem CreateItem(string sectionId, string itemId)
+    {
+        var item = new NavigationViewItem
+        {
+            Content = ItemTitle(itemId),
+            Tag = itemId,
+            Icon = new FontIcon { Glyph = Glyph(itemId) },
+            ContextFlyout = BuildItemMenu(sectionId, itemId),
+            AllowDrop = true,
+        };
+        item.PointerPressed += (_, e) => BeginPointerDrag(item, e, sectionId, itemId);
+        item.PointerEntered += (_, _) => OnPointerDragEntered(itemId);
+        item.PointerExited += (_, _) => OnPointerDragExited(itemId);
+        item.PointerReleased += (_, _) => OnPointerDragReleased(itemId);
+        item.PointerCanceled += (_, _) => pointerDrag = null;
+        return item;
+    }
+
+    private sealed class PointerDrag
+    {
+        public PointerDrag(string sectionId, string itemId)
+        {
+            SectionId = sectionId;
+            ItemId = itemId;
+        }
+
+        public string SectionId { get; }
+        public string ItemId { get; }
+        public string? TargetId { get; set; }
+    }
+
+    private PointerDrag? pointerDrag;
+
+    private void BeginPointerDrag(NavigationViewItem item, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e, string sectionId, string itemId)
+    {
+        if (!e.GetCurrentPoint(item).Properties.IsLeftButtonPressed) return;
+        pointerDrag = new PointerDrag(sectionId, itemId);
+    }
+
+    // The pointer entering another item during a drag makes that item the drop target.
+    private void OnPointerDragEntered(string itemId)
+    {
+        if (pointerDrag is null || pointerDrag.ItemId == itemId) return;
+        pointerDrag.TargetId = itemId;
+    }
+
+    private void OnPointerDragExited(string itemId)
+    {
+        if (pointerDrag?.TargetId == itemId) pointerDrag.TargetId = null;
+    }
+
+    // Releasing over an item drops the dragged item at that item's position. The layout changes only here, never mid-drag.
+    private void OnPointerDragReleased(string itemId)
+    {
+        var drag = pointerDrag;
+        pointerDrag = null;
+        if (drag is null || drag.ItemId == itemId) return;
+        MoveToTarget(drag.SectionId, drag.ItemId, itemId);
+    }
+
+    // Moves the dragged item to the target's position in its section, which may be in another section.
+    private void MoveToTarget(string sourceSection, string sourceId, string targetId)
+    {
+        var targetSection = layout.FirstOrDefault(s => s.Items.Any(i => i.Id == targetId))?.Id;
+        if (targetSection is null) return;
+
+        var source = layout.First(s => s.Id == sourceSection);
+        var dest = layout.First(s => s.Id == targetSection);
+        var entry = source.Items.FirstOrDefault(i => i.Id == sourceId);
+        if (entry is null) return;
+        source.Items.Remove(entry);
+        var index = dest.Items.FindIndex(i => i.Id == targetId);
+        dest.Items.Insert(index < 0 ? dest.Items.Count : index, entry);
+        CommitLayout();
+    }
+
+    private MenuFlyout BuildItemMenu(string sectionId, string itemId)
+    {
+        var section = layout.First(s => s.Id == sectionId);
+        var index = section.Items.FindIndex(i => i.Id == itemId);
+        var last = section.Items.Count - 1;
+
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveTop.Text"), "\uE898", index > 0, () => MoveItem(sectionId, itemId, MoveKind.Top)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveUp.Text"), "\uE70E", index > 0, () => MoveItem(sectionId, itemId, MoveKind.Up)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveDown.Text"), "\uE70D", index < last, () => MoveItem(sectionId, itemId, MoveKind.Down)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveBottom.Text"), "\uE896", index < last, () => MoveItem(sectionId, itemId, MoveKind.Bottom)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_Unpin.Text"), "\uE77A", true, () => HideItem(sectionId, itemId)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_RemoveSection.Text"), "\uF166", true, () => HideSection(sectionId)));
+        return flyout;
+    }
+
+    private static MenuFlyoutItem MenuItem(string text, string glyph, bool enabled, Action onClick)
+    {
+        var mi = new MenuFlyoutItem
+        {
+            Text = text,
+            Icon = new FontIcon { Glyph = glyph },
+            IsEnabled = enabled,
+        };
+        mi.Click += (_, _) => onClick();
+        return mi;
+    }
+
+    private enum MoveKind { Top, Up, Down, Bottom }
+
+    private void MoveItem(string sectionId, string itemId, MoveKind kind)
+    {
+        var section = layout.First(s => s.Id == sectionId);
+        var index = section.Items.FindIndex(i => i.Id == itemId);
+        if (index < 0) return;
+        var entry = section.Items[index];
+        section.Items.RemoveAt(index);
+        var target = kind switch
+        {
+            MoveKind.Top => 0,
+            MoveKind.Up => Math.Max(0, index - 1),
+            MoveKind.Down => Math.Min(section.Items.Count, index + 1),
+            _ => section.Items.Count,
+        };
+        section.Items.Insert(target, entry);
+        CommitLayout();
+    }
+
+    private void HideItem(string sectionId, string itemId)
+    {
+        var section = layout.First(s => s.Id == sectionId);
+        var entry = section.Items.First(i => i.Id == itemId);
+        entry.Visible = false;
+        CommitLayout();
+    }
+
+    private void HideSection(string sectionId)
+    {
+        layout.First(s => s.Id == sectionId).Visible = false;
+        CommitLayout();
+    }
+
+    private void CommitLayout()
+    {
+        PlayerSettings.SaveSidebarLayout(layout);
+        RebuildSidebar();
+    }
+
+
+    private void OnPaneSplitterManipulationStarted(object sender, Microsoft.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e)
+    {
+        dragStartWidth = HubNav.OpenPaneLength;
+    }
+
+    private void OnPaneSplitterManipulationDelta(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
+    {
+        paneWidth = Math.Clamp(dragStartWidth + e.Cumulative.Translation.X, MinPaneWidth, MaxPaneWidth);
+        HubNav.OpenPaneLength = paneWidth;
+        PositionPaneSplitter();
+    }
+
+    // Keeps the splitter grip on the pane's right edge.
+    private void PositionPaneSplitter()
+    {
+        PaneSplitter.Margin = new Thickness(paneWidth - PaneSplitter.Width / 2, 0, 0, 0);
+    }
+
+    private void SavePaneWidth() => PlayerSettings.SaveContentHubSidebarWidth(paneWidth);
+
+    // The resize handle only makes sense while the pane is expanded beside the content.
+    private void ApplyDisplayMode(NavigationViewDisplayMode mode)
+    {
+        var expanded = mode == NavigationViewDisplayMode.Expanded;
+        PaneSplitter.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (args.SelectedItemContainer is not NavigationViewItem { Tag: string tag } item) return;
+
+        HubTitle.Text = item.Content?.ToString() ?? string.Empty;
+
+        switch (tag)
+        {
+            case "home":
+                ShowHome();
+                break;
+            case "settings":
+                ShowSettings();
+                break;
+            case "playlists":
+            case "devices":
+            case "songs":
+            case "albums":
+                ShowAlbums();
+                break;
+            case "artists":
+            case "genres":
+            case "videos":
+                ShowComingSoon();
+                break;
+        }
+    }
+
+    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is not NavigationViewItem { Tag: string tag }) return;
+
+        switch (tag)
+        {
+            case "open":
+                viewModel.OpenFilesCommand.Execute(null);
+                break;
+            case "addFolders":
+                viewModel.OpenFolderCommand.Execute(null);
+                break;
+        }
+    }
+
+    private void OnBackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args)
+    {
+        var home = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == "home");
+        if (home != null && !ReferenceEquals(HubNav.SelectedItem, home))
+            HubNav.SelectedItem = home;
+        else
+            ShowHome();
+    }
+
+    private void ShowHome()
+    {
+        HomeContent.Visibility = Visibility.Visible;
+        HubFrame.Visibility = Visibility.Collapsed;
+        HubTitle.Visibility = Visibility.Visible;
+    }
+
+    private void ShowSettings()
+    {
+        settingsView ??= new SettingsView(viewModel, onThemeChanged, compactSidebar: false);
+        HubFrame.Content = settingsView;
+        HomeContent.Visibility = Visibility.Collapsed;
+        HubFrame.Visibility = Visibility.Visible;
+        HubTitle.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowAlbums()
+    {
+        HubFrame.Content = new AlbumsHubPage(viewModel);
+        HomeContent.Visibility = Visibility.Collapsed;
+        HubFrame.Visibility = Visibility.Visible;
+        HubTitle.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowComingSoon() => ShowHome();
+}

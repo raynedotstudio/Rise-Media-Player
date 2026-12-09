@@ -11,6 +11,7 @@ internal static class EmbeddedArtwork
 
     public static Result Read(string path)
     {
+        if (MediaSource.IsStream(path) || MediaSource.IsDisc(path)) return new(null, null, "");
         try
         {
             using var file = TagLib.File.Create(path);

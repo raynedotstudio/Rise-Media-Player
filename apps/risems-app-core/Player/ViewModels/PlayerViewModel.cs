@@ -1,9 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
+using Windows.Storage;
 using Windows.System;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
+using Rise.Library;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -255,11 +257,40 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] public partial bool RestartPending { get; set; }
 
+    // Saved position offered to the user for the file that was just opened, in milliseconds. Zero when there is no offer.
+    [ObservableProperty] public partial long ResumeOfferMs { get; set; }
+
     public void RequestRestart(string message)
     {
         StatusMessage = message;
         RestartPending = true;
     }
+
+    public void AcceptResumeOffer()
+    {
+        var target = ResumeOfferMs;
+        ResumeOfferMs = 0;
+        if (target > 0) Seek(target);
+    }
+
+    public void DismissResumeOffer() => ResumeOfferMs = 0;
+
+    // Streams have no stable position to return to, so they never resume.
+    private void OfferOrResume(string path)
+    {
+        ResumeOfferMs = 0;
+        pendingAutoResumeMs = 0;
+        if (Properties?.IsStream == true) return;
+        var saved = ResumeStore.Get(path);
+        if (saved is not { } ms) return;
+        if (ResumeStore.AutoResume)
+            pendingAutoResumeMs = ms;
+        else
+            ResumeOfferMs = ms;
+    }
+
+    // Auto-resume waits until the file reports itself as seekable, which only happens after the first refresh.
+    private long pendingAutoResumeMs;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VideoVisibility))]
     [NotifyPropertyChangedFor(nameof(ArtworkVisibility))]
@@ -431,9 +462,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public string MuteText => IsMuted ? Strings.Get("Vm_Unmute.Text") : Strings.Get("Vm_Mute.Text");
     public bool CanUseAdvanced => CanControl && playback is IAdvancedPlaybackService
         && Properties != null && !MediaSource.IsMidi(Properties.Path);
-    // The Settings advanced-mode preference, read live so the menus reflect changes made in Settings.
-    public bool AdvancedModeEnabled => PlayerSettings.LoadAdvancedMode();
-    public bool ShowMpvTools => CanUseAdvanced && AdvancedModeEnabled;
     public bool CanMute => CanUseAdvanced && CanSetVolume;
     public bool CanRepeat => CanControl;
     public bool IsRepeating => RepeatMode != RepeatMode.Off;
@@ -522,6 +550,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         TimeOnSeekBar = enabled;
         OnPropertyChanged(nameof(SeekTimeVisibility));
         PlayerSettings.SaveTimeOnSeekBar(enabled);
+        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal bool ShuffleRepeatInQueue { get; private set; } = PlayerSettings.LoadShuffleRepeatInQueue();
+
+    internal void SetShuffleRepeatInQueue(bool enabled)
+    {
+        if (enabled == ShuffleRepeatInQueue) return;
+        ShuffleRepeatInQueue = enabled;
+        PlayerSettings.SaveShuffleRepeatInQueue(enabled);
         TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -763,6 +801,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private void SelectSubtitleTrack(string option) => SelectTrack(option, SubtitleTracks, "sid", CanSelectSubtitleTracks);
 
     [RelayCommand]
+    private void SelectSecondarySubtitleTrack(string option) =>
+        SelectTrack(option, SubtitleTracks, "secondary-sid", CanSelectSubtitleTracks);
+
+    [RelayCommand]
     private void SelectVideoTrack(string option) => SelectTrack(option, VideoTracks, "vid", CanSelectVideoTracks);
 
     private void SelectTrack(string option, IReadOnlyList<PlaybackTrack> tracks, string property, bool available)
@@ -907,6 +949,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         Guard(() => action((IAdvancedPlaybackService)playback), ex => AdvancedOutput = ex.Message);
     }
 
+    public IReadOnlyList<AudioDeviceInfo> GetAudioDevices()
+    {
+        if (playback is not IAdvancedPlaybackService service) return [];
+        try { return service.GetAudioDevices(); }
+        catch (Exception) { return []; }
+    }
+
+    public void SetAudioDevice(string device)
+    {
+        if (playback is not IAdvancedPlaybackService service || device.Length == 0) return;
+        Guard(() => service.WriteProperty("audio-device", device), ex => Error = ex.Message);
+    }
+
     public void ApplySubtitleStyle()
     {
         if (!CanUseAdvanced) return;
@@ -943,7 +998,24 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    public Visibility SubtitleVisibility => (SubtitleText.Length > 0).ToVisibility();
+    private string secondarySubtitleText = "";
+
+    // Secondary cue, drawn above the primary one in the same overlay.
+    public string SecondarySubtitleText
+    {
+        get => secondarySubtitleText;
+        private set
+        {
+            if (secondarySubtitleText == value) return;
+            secondarySubtitleText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SubtitleVisibility));
+            OnPropertyChanged(nameof(SecondarySubtitleVisibility));
+        }
+    }
+
+    public Visibility SubtitleVisibility => (SubtitleText.Length > 0 || SecondarySubtitleText.Length > 0).ToVisibility();
+    public Visibility SecondarySubtitleVisibility => (SecondarySubtitleText.Length > 0).ToVisibility();
 
     public Visibility VideoVisibility => (HasMedia && (Properties?.IsVideo == true || UsesVisualisation)).ToVisibility();
     public Visibility ArtworkVisibility => (HasMedia && Properties?.IsVideo != true && (!UsesVisualisation || !VisualiserMode)).ToVisibility();
@@ -989,6 +1061,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public bool UsesDarkVisualiserOverlay => HasMedia && UsesVisualisation && VisualiserMode;
     public bool CanOpenFileLocation => HasMedia && queue.Count > 0
         && !MediaSource.IsStream(queue.Current) && !MediaSource.IsDisc(queue.Current) && File.Exists(queue.Current);
+
+    // Local file path for shell actions such as Open with; only meaningful when CanOpenFileLocation is true.
+    public string CurrentFilePath => queue.Current;
 
     [RelayCommand]
     private void OpenFileLocation()
@@ -1134,14 +1209,22 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public event EventHandler<bool>? WaitForDiscRequested;
 
     internal Task PlayDiscDriveAsync(bool dvd, string driveName) =>
-        OpenAsync(new[] { DiscHelper.BuildDiscUri(dvd, driveName) });
+        OpenAsync(new[] { DiscHelper.BuildDiscUri(dvd ? DiscHelper.DiscKind.Dvd : DiscHelper.DiscKind.AudioCd, driveName) });
+
+    internal Task PlayDiscDriveAsync(DiscHelper.DiscKind kind, string driveName) =>
+        OpenAsync(new[] { DiscHelper.BuildDiscUri(kind, driveName) });
 
     private Task OpenDiscAsync(bool dvd)
     {
         if (IsBusy) return Task.CompletedTask;
         Error = "";
         var drive = DiscHelper.FindReadyDrive(dvd);
-        if (drive != null) return PlayDiscDriveAsync(dvd, drive.Name);
+        if (drive != null)
+        {
+            var kind = !dvd ? DiscHelper.DiscKind.AudioCd
+                : DiscHelper.IsBluRay(drive) ? DiscHelper.DiscKind.BluRay : DiscHelper.DiscKind.Dvd;
+            return PlayDiscDriveAsync(kind, drive.Name);
+        }
 
         if (DiscHelper.GetOpticalDrives().Count > 0)
             WaitForDiscRequested?.Invoke(this, dvd);
@@ -1188,6 +1271,73 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             Error = Strings.Format("Vm_Unable_Open_Folder.Text", ex.Message);
         }
         finally { isPickingFolder = false; }
+    }
+
+    public ObservableCollection<string> MusicLibraryFolders { get; } = new(PlayerSettings.LoadMusicLibraryFolders());
+
+    public ObservableCollection<string> VideoLibraryFolders { get; } = new(PlayerSettings.LoadVideoLibraryFolders());
+
+    private LibraryIndexer? libraryIndexer;
+
+    public LibraryIndexer LibraryIndexer => libraryIndexer ??= new LibraryIndexer(
+        Path.Combine(ApplicationData.Current.LocalFolder.Path, "library-index.json"),
+        MediaFormats.Extensions);
+
+    public async Task RefreshLibraryIndexAsync()
+    {
+        var folders = MusicLibraryFolders.Concat(VideoLibraryFolders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        try
+        {
+            await LibraryIndexer.RefreshAsync(folders);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddMusicFolderAsync() => await AddLibraryFolderAsync(MusicLibraryFolders, PlayerSettings.SaveMusicLibraryFolders);
+
+    [RelayCommand]
+    private async Task AddVideoFolderAsync() => await AddLibraryFolderAsync(VideoLibraryFolders, PlayerSettings.SaveVideoLibraryFolders);
+
+    [RelayCommand]
+    private async Task RemoveMusicFolder(string? path) => await RemoveLibraryFolderAsync(MusicLibraryFolders, path, PlayerSettings.SaveMusicLibraryFolders);
+
+    [RelayCommand]
+    private async Task RemoveVideoFolder(string? path) => await RemoveLibraryFolderAsync(VideoLibraryFolders, path, PlayerSettings.SaveVideoLibraryFolders);
+
+    private async Task AddLibraryFolderAsync(ObservableCollection<string> folders, Action<List<string>> save)
+    {
+        if (disposed || isPickingFolder) return;
+        isPickingFolder = true;
+        Error = "";
+        try
+        {
+            var selected = await folderPicker.PickFolderPathAsync();
+            if (disposed) return;
+            if (selected is not null && !folders.Contains(selected, StringComparer.OrdinalIgnoreCase))
+            {
+                folders.Add(selected);
+                save(folders.ToList());
+                await RefreshLibraryIndexAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            Error = Strings.Format("Vm_Unable_Open_Folder.Text", ex.Message);
+        }
+        finally { isPickingFolder = false; }
+    }
+
+    private async Task RemoveLibraryFolderAsync(ObservableCollection<string> folders, string? path, Action<List<string>> save)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        folders.Remove(path);
+        save(folders.ToList());
+        await RefreshLibraryIndexAsync();
     }
 
     public async Task OpenAsync(IEnumerable<string> paths, bool scanFolder = true)
@@ -1262,6 +1412,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         IsBusy = true;
         Error = "";
         ShowProperties = false;
+        if (MediaSource.IsYouTube(queue.Current) && !YtDlp.IsInstalled())
+        {
+            HasMedia = false;
+            Properties = null;
+            Error = Strings.Get("Vm_YtDlp_Missing.Text");
+            SyncCurrentQueueItem();
+            NotifyNavigation();
+            IsBusy = false;
+            return;
+        }
         try
         {
             Properties = playback is IVisualisationPlaybackService visualPlayback
@@ -1272,6 +1432,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             RecentlyPlayedStore.Record(Properties);
             RefreshRecentlyPlayed();
             if (!string.IsNullOrEmpty(Properties.ArtworkError)) Error = Properties.ArtworkError;
+            OfferOrResume(queue.Current);
             CanSetVolume = playback.CanSetVolume;
             if (CanSetVolume) playback.Volume = Volume;
             ApplySubtitleStyle();
@@ -1487,15 +1648,22 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private void ToggleQueue()
     {
         ShowQueue = !ShowQueue;
-        if (ShowQueue) { ShowLyrics = false; ShowSettingsPanel = false; }
+        if (ShowQueue) { SetLyricsOpen(false); ShowSettingsPanel = false; }
     }
 
     [RelayCommand]
     private void ToggleSidebar()
     {
         if (!CanShowSidebar) return;
-        ShowLyrics = !ShowLyrics;
+        SetLyricsOpen(!ShowLyrics);
         if (ShowLyrics) { ShowQueue = false; ShowSettingsPanel = false; }
+    }
+
+    // Keeps the lyrics extension in step with the panel. It creates its view the first time the panel opens.
+    private void SetLyricsOpen(bool open)
+    {
+        ShowLyrics = open;
+        RaiseSidebarVisibility(open);
     }
 
     // Queue, lyrics, and settings share the sidebar, so opening one closes the others.
@@ -1507,7 +1675,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         ShowSettingsPanel = !ShowSettingsPanel;
         if (!ShowSettingsPanel) return;
         ShowQueue = false;
-        ShowLyrics = false;
+        SetLyricsOpen(false);
     }
 
     public long CurrentPositionMs => HasMedia && !IsBusy && !disposed ? playback.GetState().Position : 0;
@@ -1715,6 +1883,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             ExtensionLifecycle.ReleaseProvider(id);
             RaiseExtensionState();
             ExtensionLifecycle.RefreshShellMenuInBackground();
+            ExtensionsReloaded?.Invoke();
             StatusMessage = result == ExtensionStore.RemoveResult.PendingRestart
                 ? Strings.Format("Vm_Removed_Pending_Restart.Text", displayName)
                 : Strings.Format("Vm_Removed.Text", displayName);
@@ -2061,7 +2230,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             PlayPauseText = state.IsPlaying ? Strings.Get("Vm_Pause.Text") : Strings.Get("Vm_Play.Text");
             TransportStateChanged?.Invoke(this, EventArgs.Empty);
             CanSeek = state.IsSeekable;
+            if (pendingAutoResumeMs > 0 && state.IsSeekable && state.Duration > 0)
+            {
+                var target = pendingAutoResumeMs;
+                pendingAutoResumeMs = 0;
+                playback.Seek(Math.Min(target, state.Duration));
+                state = playback.GetState();
+            }
             Duration = Math.Max(1, state.Duration);
+            if (state.IsSeekable && state.Duration > 0) ResumeStore.Update(queue.Current, state.Position, state.Duration);
             Position = Math.Clamp(state.Position, 0, Duration);
             CurrentTimeText = FormatTime(state.Position);
             TotalTimeText = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true)
@@ -2079,6 +2256,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                 if (CanUseAdvanced)
                 {
                     SubtitleText = ReadOptionalProperty(advanced, "sub-text").Trim();
+                    SecondarySubtitleText = ReadOptionalProperty(advanced, "secondary-sub-text").Trim();
                     IsMuted = IsMpvEnabled(advanced.ReadProperty("mute"));
                     if (double.TryParse(advanced.ReadProperty("speed"), NumberStyles.Float, CultureInfo.InvariantCulture, out var spd))
                         PlaybackSpeed = spd;
@@ -2171,6 +2349,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         AudioTracks = Array.Empty<PlaybackTrack>();
         SubtitleTracks = Array.Empty<PlaybackTrack>();
+        SecondarySubtitleText = "";
         VideoTracks = Array.Empty<PlaybackTrack>();
         IsMuted = false;
         AspectOverride = "-1";
@@ -2282,6 +2461,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         var artist = string.Empty;
         var album = string.Empty;
         byte[]? artwork = null;
+        if (MediaSource.IsStream(path) || MediaSource.IsDisc(path)) return (title, artist, album, artwork);
         try
         {
             using var file = TagLib.File.Create(path);
@@ -2307,6 +2487,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         Debug.WriteLine(ex);
         Error = ex.Message;
     }
+
+    // Runs an extension menu request and shows any failure in the error banner rather than crashing the app.
+    internal void RunExtensionRequest(Func<Task> action) => _ = GuardAsync(action);
 
     // Runs an action, routing any failure to the error banner (or the given handler) instead of throwing into the UI.
     private void Guard(Action action, Action<Exception>? onFailure = null)

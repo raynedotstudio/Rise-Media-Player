@@ -1,0 +1,115 @@
+<Window x:Class="Rise.App.Player.ContentHubWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Rise.App.Player"
+    xmlns:ctAnimations="using:CommunityToolkit.WinUI.Animations">
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="Base" />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootGrid">
+        <Grid.Resources>
+            <x:Double x:Key="HubTitleFontSize">32</x:Double>
+            <Thickness x:Key="HubContentPadding">56,0</Thickness>
+            <Thickness x:Key="HubContentMinimalPadding">16,0</Thickness>
+            <ctAnimations:ImplicitAnimationSet x:Key="HubFadeInAnimation">
+                <ctAnimations:OpacityAnimation EasingType="Linear" To="1" Duration="0:0:0.150" />
+            </ctAnimations:ImplicitAnimationSet>
+            <ctAnimations:ImplicitAnimationSet x:Key="HubFadeOutAnimation">
+                <ctAnimations:OpacityAnimation EasingType="Linear" To="0" Duration="0:0:0.150" />
+            </ctAnimations:ImplicitAnimationSet>
+        </Grid.Resources>
+        <TitleBar
+            x:Name="HubTitleBar"
+            Title="Rise Media Player"
+            Height="48"
+            VerticalAlignment="Top"
+            FontFamily="{ThemeResource ContentControlThemeFontFamily}">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/App/App.ico" />
+            </TitleBar.IconSource>
+        </TitleBar>
+
+        <Grid>
+        <NavigationView
+            x:Name="HubNav"
+            IsBackButtonVisible="Visible"
+            IsSettingsVisible="False"
+            IsTitleBarAutoPaddingEnabled="False"
+            BackRequested="OnBackRequested"
+            OpenPaneLength="320"
+            CompactPaneLength="48"
+            CompactModeThresholdWidth="701"
+            ExpandedModeThresholdWidth="1058"
+            PaneDisplayMode="Auto"
+            SelectionChanged="OnNavSelectionChanged"
+            ItemInvoked="OnNavItemInvoked">
+            <NavigationView.Resources>
+                <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+                <CornerRadius x:Key="NavigationViewContentGridCornerRadius">0</CornerRadius>
+            </NavigationView.Resources>
+            <NavigationView.AutoSuggestBox>
+                <AutoSuggestBox
+                    x:Name="HubSearchBox"
+                    x:Uid="ContentHub_Search"
+                    QueryIcon="Find" />
+            </NavigationView.AutoSuggestBox>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Uid="ContentHub_Open" Tag="open" SelectsOnInvoked="False">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8E5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="ContentHub_AddFolders" Tag="addFolders" SelectsOnInvoked="False">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="ContentHub_Settings" Tag="settings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+
+            <Grid Margin="0,56,0,0">
+                <TextBlock
+                    x:Name="HubTitle"
+                    Margin="56,0,56,12"
+                    VerticalAlignment="Top"
+                    FontSize="{StaticResource HubTitleFontSize}"
+                    FontWeight="SemiBold"
+                    OpticalMarginAlignment="TrimSideBearings"
+                    AutomationProperties.HeadingLevel="Level1" />
+                    <Grid>
+                        <Grid x:Name="HomeContent" Padding="{StaticResource HubContentPadding}" Visibility="Visible" ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}" ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}">
+                            <StackPanel Margin="0,60,0,0" Spacing="8">
+                                <TextBlock x:Uid="ContentHub_ComingSoon" TextWrapping="Wrap" Opacity="0.7" />
+                            </StackPanel>
+                        </Grid>
+                        <ContentControl
+    x:Name="HubFrame"
+    Visibility="Collapsed"
+    Padding="{StaticResource HubContentPadding}"
+    HorizontalContentAlignment="Stretch"
+    VerticalContentAlignment="Stretch"
+    ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}"
+    ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}" />
+                    </Grid>
+                
+            </Grid>
+        </NavigationView>
+
+        <Border
+            x:Name="PaneSplitter"
+            Width="6"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Stretch"
+            Margin="217,0,0,0"
+            Background="Transparent"
+            ManipulationMode="TranslateX"
+            ManipulationStarted="OnPaneSplitterManipulationStarted"
+            ManipulationDelta="OnPaneSplitterManipulationDelta" />
+        </Grid>
+    </Grid>
+</Window>

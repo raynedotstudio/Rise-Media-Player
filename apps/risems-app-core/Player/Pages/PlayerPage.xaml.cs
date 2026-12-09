@@ -20,9 +20,6 @@ namespace Rise.App.Player;
 
 public sealed partial class PlayerPage : UserControl, IDisposable
 {
-    // TEMP DIAGNOSTIC: remove with App.ProbeNegativeLayout.
-    internal static PlayerPage? DiagnosticInstance { get; private set; }
-
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer timer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer hoverTimer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer overlayHideTimer;
@@ -60,11 +57,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     public PlayerPage(PlayerViewModel viewModel, IntPtr owner)
     {
         windowHandle = owner;
-        DiagnosticInstance = this;
         ViewModel = viewModel;
         InitializeComponent();
         InitializeTransportLayout();
-        ArrangeQueueHeaderControls();
         ViewModel.TransportLayoutChanged += (_, _) => { ArrangeTransportItems(); UpdateTransportLayout(); };
         ViewModel.SubscribeExtensionViews();
         ViewModel.ExtensionsReloaded += ViewModel.SubscribeExtensionViews;
@@ -77,9 +72,11 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             DispatcherQueue.CreateTimer());
         sidebarColumn.Finished += CollapseClosedPanels;
         queueAnimator = new QueueListAnimator(QueueList, DispatcherQueue, () => ViewModel.PlayPauseGlyph);
-        menus = new PlayerMenus(viewModel, owner);
-        OptionsButton.Flyout = menus.Context;
+        menus = new PlayerMenus(viewModel, owner, ToggleVideoPanel, ToggleSettingsPanelFromMenu, ShowBarFlyoutFromMenu);
+        OptionsButton.Flyout = menus.Options;
         TracksButton.Flyout = menus.Subtitles;
+        SpeedButton.Flyout = menus.Speed;
+        LyricsButton.ContextFlyout = LyricsFontMenu.Create();
         ViewModel.AdvancedConsoleRequested += OnAdvancedConsoleRequested;
         ViewModel.VisualisationChanging += (_, _) => AnimateVisualiserTransition(fadeOut: true);
         ViewModel.VisualisationChanged += (_, _) => AnimateVisualiserTransition(fadeOut: false);
@@ -151,6 +148,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     {
         SubtitleStyling.ApplyText(SubtitleOverlayText, SubtitleShadowText, SubtitleShadowOffset, style);
         SubtitleStyling.ApplyDropShadow(SubtitleOverlayText, style);
+        SecondarySubtitleOverlayText.FontSize = SubtitleOverlayText.FontSize;
+        SecondarySubtitleOverlayText.FontFamily = SubtitleOverlayText.FontFamily;
+        SecondarySubtitleOverlayText.Foreground = SubtitleOverlayText.Foreground;
         SubtitleOverlay.Padding = new Thickness(style.Padding);
         SubtitleOverlay.CornerRadius = new CornerRadius(style.CornerRadius);
         SubtitleOverlay.Margin = new Thickness(24, 0, 24, style.BottomMargin);
@@ -256,6 +256,13 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         transportElements[TransportControl.Fit] = VideoFitButton;
         transportElements[TransportControl.FullScreen] = FullScreenButton;
         transportElements[TransportControl.Settings] = SettingsPanelButton;
+        transportElements[TransportControl.Speed] = SpeedButton;
+        transportElements[TransportControl.Share] = ShareButton;
+        transportElements[TransportControl.Cast] = CastButton;
+        transportElements[TransportControl.Open] = OpenButton;
+        transportElements[TransportControl.OpenFileLocation] = OpenFileLocationButton;
+        transportElements[TransportControl.Shuffle] = ShuffleButton;
+        transportElements[TransportControl.Repeat] = RepeatButton;
 
         transportSections[TransportSection.Left] = LeftTransportSection;
         transportSections[TransportSection.Center] = CenterTransportSection;
@@ -265,19 +272,27 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void ArrangeTransportItems()
     {
+        // Release shuffle and repeat from the queue header first so they can be re-parented into a bar section.
+        QueueHeaderControls.Children.Clear();
         foreach (var panel in transportSections.Values) panel.Children.Clear();
         foreach (var (section, panel) in transportSections)
             foreach (var control in ViewModel.TransportLayout.Items(section))
-                panel.Children.Add(transportElements[control]);
+                if (control is not (TransportControl.Shuffle or TransportControl.Repeat) || !ViewModel.ShuffleRepeatInQueue)
+                    panel.Children.Add(transportElements[control]);
         RightTransportSection.Children.Add(OptionsButton);
+        ArrangeQueueHeaderControls();
     }
 
-    // Shuffle and repeat live in the queue header, not in the now-playing bar.
+    private bool InQueueHeader(TransportControl control) =>
+        ViewModel.ShuffleRepeatInQueue && control is (TransportControl.Shuffle or TransportControl.Repeat);
+
+    // Shuffle and repeat sit in the queue header while the setting is on. Otherwise they are bar controls, placed by the layout.
     private void ArrangeQueueHeaderControls()
     {
         QueueHeaderControls.Children.Clear();
-        foreach (UIElement e in new UIElement[] { ShuffleButton, RepeatButton })
-            QueueHeaderControls.Children.Add(e);
+        if (!ViewModel.ShuffleRepeatInQueue) return;
+        QueueHeaderControls.Children.Add(ShuffleButton);
+        QueueHeaderControls.Children.Add(RepeatButton);
     }
 
     private readonly Dictionary<TransportControl, double> transportWidths = new();
@@ -294,12 +309,13 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         foreach (var (control, element) in transportElements)
             if (element.Visibility == Visibility.Visible) transportWidths[control] = OuterWidth(element);
         var controls = PlayerTransportLayout.Calculate(available, transportWidths, OuterWidth(OptionsButton), isVideo,
-            ViewModel.TransportLayout, ViewModel.TimeOnSeekBar);
+            ViewModel.TransportLayout, ViewModel.TimeOnSeekBar, ViewModel.ShuffleRepeatInQueue);
         QueueTabs.Visibility = isVideo ? Visibility.Collapsed : Visibility.Visible;
         if (isVideo && queueAlbumTabSelected)
         {
             QueueTabs.SelectedIndex = 0;
         }
+        // In the queue header, shuffle and repeat are not bar controls, so the bar's fit does not decide their visibility.
         foreach (var (element, control, isAvailable) in new (UIElement, TransportControl, bool)[]
         {
             (SkipBackButton, TransportControl.SkipBack, ViewModel.CanSeek),
@@ -316,9 +332,14 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             (TracksButton, TransportControl.Tracks, isVideo && ViewModel.CanShowTracks),
             (VideoFitButton, TransportControl.Fit, ViewModel.CanSetVideoFit && !ViewModel.VideoFitsArea(MediaSpace.ActualWidth, MediaSpace.ActualHeight)),
             (FullScreenButton, TransportControl.FullScreen, ViewModel.CanFullScreen),
-            (SettingsPanelButton, TransportControl.Settings, true)
+            (SettingsPanelButton, TransportControl.Settings, true),
+            (SpeedButton, TransportControl.Speed, ViewModel.CanUseAdvanced),
+            (ShareButton, TransportControl.Share, ViewModel.CanOpenFileLocation),
+            (CastButton, TransportControl.Cast, ViewModel.HasMedia),
+            (OpenButton, TransportControl.Open, true),
+            (OpenFileLocationButton, TransportControl.OpenFileLocation, ViewModel.CanOpenFileLocation)
         })
-            element.Visibility = ((controls & control) != 0 && isAvailable).ToVisibility();
+            element.Visibility = ((InQueueHeader(control) || (controls & control) != 0) && isAvailable).ToVisibility();
         menus.SetVisibleControls(controls);
     }
 
@@ -748,6 +769,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             Title = dvd ? Strings.Get("Dvd_Insert_Title.Text") : Strings.Get("Cd_Insert_Title.Text"),
             Content = content,
             CloseButtonText = Strings.Get("Ui_Cancel.Text"),
+            Background = (Brush)Application.Current.Resources["AcrylicBackgroundFillColorDefaultBrush"],
             XamlRoot = xamlRoot
         };
 
@@ -911,13 +933,23 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void OnVideoFitClick(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.IsZoomedToFill)
-        {
-            VideoFitButton.IsChecked = true;
-            menus.Aspect.ShowAt(VideoFitButton);
-            return;
-        }
         ViewModel.ToggleVideoFitCommand.Execute(null);
+    }
+
+    // Fit/Fill mode menu is opened by right-click or press-and-hold, so a plain click only toggles.
+    private void OnVideoFitRightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e)
+    {
+        VideoFitButton.IsChecked = ViewModel.IsZoomedToFill;
+        menus.Aspect.ShowAt(VideoFitButton);
+        e.Handled = true;
+    }
+
+    private void OnVideoFitHolding(object sender, Microsoft.UI.Xaml.Input.HoldingRoutedEventArgs e)
+    {
+        if (e.HoldingState != Microsoft.UI.Input.HoldingState.Started) return;
+        VideoFitButton.IsChecked = ViewModel.IsZoomedToFill;
+        menus.Aspect.ShowAt(VideoFitButton);
+        e.Handled = true;
     }
 
     // ItemClick fires only for user clicks, so the bound current-chapter selection does not seek.
@@ -1244,8 +1276,9 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         MusicInfoPanel.Measure(new Windows.Foundation.Size(double.PositiveInfinity, availableH));
         var naturalInfoW = MusicInfoPanel.DesiredSize.Width;
 
+        // Side-by-side needs room for a readable info column, so the layout stacks before the text is squeezed.
         var minSideArt = 130.0;
-        var desiredSideInfo = Math.Min(Math.Max(naturalInfoW, 140), Math.Max(140, leftAreaWidth * 0.52));
+        var desiredSideInfo = Math.Min(Math.Max(naturalInfoW, 220), Math.Max(220, leftAreaWidth * 0.52));
         var canSideBySide = leftAreaWidth >= minSideArt + 24 + desiredSideInfo && availableH >= 150;
 
         if (canSideBySide)
@@ -1330,6 +1363,28 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ShowSettingsPanelExclusive();
     }
 
+    private void ToggleSettingsPanelFromMenu()
+    {
+        if (ShowSettingsPanel) HideSettingsPanel();
+        else ShowSettingsPanelExclusive();
+    }
+
+    // Opens a bar control's own flyout when its control is dropped and reached from the options menu.
+    private void ShowBarFlyoutFromMenu(TransportControl control)
+    {
+        if (control == TransportControl.Volume) VolumeFlyout.ShowAt(VolumeButton);
+        else if (control == TransportControl.Chapters) ChaptersFlyout.ShowAt(ChaptersButton);
+        else if (control == TransportControl.Fit) menus.Aspect.ShowAt(VideoFitButton);
+        else if (control == TransportControl.Tracks) menus.Subtitles.ShowAt(TracksButton);
+    }
+
+    private void OnShareButtonClick(object sender, RoutedEventArgs e) => _ = menus.ShareCurrent();
+
+    private void OnCastButtonClick(object sender, RoutedEventArgs e) =>
+        CastFlyoutHelper.ShowCastFlyout(CastButton, ViewModel);
+
+    private void OnOpenButtonClick(object sender, RoutedEventArgs e) => OpenFilesFlyout.ShowAt(OpenButton);
+
     private void OnSettingsPanelButtonClick(object sender, RoutedEventArgs e)
     {
         if (ShowSettingsPanel) { HideSettingsPanel(); return; }
@@ -1361,6 +1416,27 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         HideSidebarPage(SettingsPanel);
     }
 
+    internal bool ShowVideoPanel { get; private set; }
+
+    // Video enhancements share the sidebar, so the queue, lyrics and settings pages close first.
+    internal void ToggleVideoPanel()
+    {
+        if (ShowVideoPanel) { HideVideoPanel(); return; }
+        if (ViewModel.ShowQueue) ViewModel.ToggleQueueCommand.Execute(null);
+        if (ViewModel.ShowLyrics) ViewModel.ToggleSidebarCommand.Execute(null);
+        HideSettingsPanel();
+        ShowVideoPanel = true;
+        if (VideoPanel.Children.Count == 0) VideoPanel.Children.Add(VideoEnhancementsFlyout.CreateContent(ViewModel));
+        ShowSidebarPage(VideoPanel);
+    }
+
+    private void HideVideoPanel()
+    {
+        if (!ShowVideoPanel) return;
+        ShowVideoPanel = false;
+        HideSidebarPage(VideoPanel);
+    }
+
     private SettingsView? settingsPanelView;
 
     private FrameworkElement? activeSidebarPage;
@@ -1370,9 +1446,12 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     {
         if (activeSidebarPage != null && activeSidebarPage != page) activeSidebarPage.Visibility = Visibility.Collapsed;
         if (page == QueuePanel || page == LyricsPanel) HideSettingsPanel();
+        if (page != VideoPanel && ShowVideoPanel) HideVideoPanel();
         activeSidebarPage = page;
         page.Visibility = Visibility.Visible;
         SidebarHost.Visibility = Visibility.Visible;
+        // Extension content is measured while the panel was collapsed, so it must be measured again now it is shown.
+        if (page == LyricsPanel) foreach (var child in LyricsPanel.Children) child.InvalidateMeasure();
         SidebarHost.Margin = PinnedLyricsMargin(ControlsRevealed);
         HoverAnimation.SlideInX(SidebarHost);
         AnimatePanelColumn(open: true);
@@ -1401,7 +1480,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     {
         if (!ViewModel.ShowLyrics && LyricsPanel.Visibility == Visibility.Visible) LyricsPanel.Visibility = Visibility.Collapsed;
         if (!ViewModel.ShowQueue && QueuePanel.Visibility == Visibility.Visible) QueuePanel.Visibility = Visibility.Collapsed;
-        if (!ShowSettingsPanel && activeSidebarPage == null) SidebarHost.Visibility = Visibility.Collapsed;
+        if (!ShowSettingsPanel && !ShowVideoPanel && activeSidebarPage == null) SidebarHost.Visibility = Visibility.Collapsed;
     }
 
     // The title bar hides on idle, so the docked panels only need to follow their top offset.
@@ -1411,7 +1490,10 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private void OnSidebarElementChanged(UIElement? element)
     {
         LyricsPanel.Children.Clear();
-        if (element != null) LyricsPanel.Children.Add(element);
+        if (element == null) return;
+        LyricsPanel.Children.Add(element);
+        // The element can arrive after the panel is already open, so it must be measured against the visible panel.
+        if (LyricsPanel.Visibility == Visibility.Visible) element.InvalidateMeasure();
     }
 
     private static Thickness PinnedLyricsMargin(bool revealed) => new(0, revealed ? 48 : 24, 0, 0);

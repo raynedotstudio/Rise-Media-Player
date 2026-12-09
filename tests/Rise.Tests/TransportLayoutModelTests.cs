@@ -70,6 +70,25 @@ public sealed class TransportLayoutModelTests
     }
 
     [TestMethod]
+    public void SpeedDefaultsToOverflowAndCanMoveToTheBar()
+    {
+        var model = TransportLayoutModel.Default();
+        CollectionAssert.Contains(model.Items(TransportSection.Overflow).ToList(), TransportControl.Speed);
+        model.Move(TransportControl.Speed, TransportSection.Left, 0);
+        CollectionAssert.Contains(model.Items(TransportSection.Left).ToList(), TransportControl.Speed);
+        CollectionAssert.DoesNotContain(model.Items(TransportSection.Overflow).ToList(), TransportControl.Speed);
+    }
+
+    [TestMethod]
+    public void OverflowSectionRoundTripsThroughSerialize()
+    {
+        var model = TransportLayoutModel.Default();
+        model.Move(TransportControl.Volume, TransportSection.Overflow, 0);
+        var restored = TransportLayoutModel.Parse(model.Serialize());
+        CollectionAssert.Contains(restored.Items(TransportSection.Overflow).ToList(), TransportControl.Volume);
+    }
+
+    [TestMethod]
     public void ParseOfNullOrDamagedTextGivesTheDefaultLayout()
     {
         var defaults = TransportLayoutModel.Default().Serialize();

@@ -30,6 +30,10 @@ internal static partial class HtmlStreamResolver
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return new ResolvedStream(url, null);
 
+        // YouTube pages don't expose direct media in HTML, so leave them to yt-dlp via mpv.
+        if (MediaSource.IsYouTube(url))
+            return new ResolvedStream(url, null);
+
         if (LooksLikeSmoothStreaming(uri.AbsolutePath))
             return await ResolveManifestOrSmoothAsync(uri).ConfigureAwait(false);
 

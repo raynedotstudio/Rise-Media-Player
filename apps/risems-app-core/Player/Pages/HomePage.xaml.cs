@@ -20,6 +20,7 @@ public sealed partial class HomePage : UserControl
     public PlayerViewModel ViewModel { get; }
 
     public event EventHandler? SettingsRequested;
+    public event EventHandler? ContentHubRequested;
 
     public HomePage(PlayerViewModel viewModel)
     {
@@ -88,6 +89,9 @@ public sealed partial class HomePage : UserControl
 
     private void OnSettingsClick(object sender, RoutedEventArgs e)
         => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnContentHubClick(object sender, RoutedEventArgs e)
+        => ContentHubRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnRecentElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {

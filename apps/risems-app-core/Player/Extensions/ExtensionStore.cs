@@ -63,8 +63,10 @@ internal static class ExtensionStore
         ProcessPendingRemovals();
         CleanStaleShadowCopies();
         AmmHostServices.Register();
+        BuiltInExtensions.Register();
         foreach (var manifest in ListInstalled())
         {
+            if (BuiltInExtensions.Ids.Contains(manifest.Id, StringComparer.OrdinalIgnoreCase)) continue;
             var extension = LoadExtension(manifest.Id);
             // Extensions raise player events (for example player.seek) that the player must act on.
             if (extension != null) extension.Host.Raised += ExtensionRegistry.RaiseEvent;

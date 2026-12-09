@@ -1,4 +1,5 @@
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -34,6 +35,7 @@ public sealed partial class ShellWindow : Window
     private bool startupComplete;
     private bool homeExiting;
     private bool pageAnimating;
+    private bool noticeAtBottom;
     private readonly Rise.App.Player.Services.WindowsMediaControls? mediaControls;
     public PlayerViewModel ViewModel { get; }
     private readonly UpdateViewModel updates;
@@ -48,9 +50,12 @@ public sealed partial class ShellWindow : Window
         updates.ExtensionUpdatesAvailable += OnExtensionUpdatesAvailable;
         updates.ExtensionUpdatesCleared += OnExtensionUpdatesCleared;
         InitializeComponent();
+        SetNoticeAtBottom(PlayerSettings.LoadNoticeAtBottom());
+        PlayerSettings.NoticePositionChanged += atBottom => DispatcherQueue.TryEnqueue(() => SetNoticeAtBottom(atBottom));
         playerPage = new PlayerPage(ViewModel, handle);
         homePage = new HomePage(ViewModel);
         homePage.SettingsRequested += (_, _) => OpenShellSettings();
+        homePage.ContentHubRequested += (_, _) => OpenContentHub();
         welcomePage = new WelcomePage();
         welcomePage.Initialize(ViewModel);
         welcomePage.GetStartedRequested += (_, _) => ShowPage();
@@ -89,7 +94,6 @@ public sealed partial class ShellWindow : Window
         ViewModel.PropertyChanged += OnPlayerChanged;
         ViewModel.PropertyChanged += OnNotificationChanged;
         PageHost.Shadow = new Microsoft.UI.Xaml.Media.ThemeShadow();
-        ToolTipService.SetToolTip(NotificationCloseButton, Strings.Get("Common_Ok.Content"));
         captionTimer = DispatcherQueue.CreateTimer();
         captionTimer.Interval = System.TimeSpan.FromMilliseconds(250);
         captionTimer.Tick += (_, _) => UpdateTitleBarVisibility();
@@ -113,71 +117,281 @@ public sealed partial class ShellWindow : Window
 
     private void OnNotificationChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is nameof(PlayerViewModel.Error) or nameof(PlayerViewModel.StatusMessage) or nameof(PlayerViewModel.RestartPending))
+        if (args.PropertyName is nameof(PlayerViewModel.Error) or nameof(PlayerViewModel.StatusMessage) or nameof(PlayerViewModel.RestartPending) or nameof(PlayerViewModel.ResumeOfferMs))
             UpdateNotificationBanner();
     }
 
-    private void OnDismissNotificationClick(object sender, RoutedEventArgs args)
+    private void OnCopyNoticeClick(object sender, RoutedEventArgs args)
     {
-        ViewModel.Error = "";
-        ViewModel.StatusMessage = "";
-        ViewModel.RestartPending = false;
+        if (((FrameworkElement)sender).Tag is not NoticeItem notice) return;
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetText(notice.CopyText);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
     }
 
-    private void OnRestartNotificationClick(object sender, RoutedEventArgs args)
+    private void OnNoticeActionClick(object sender, RoutedEventArgs args)
     {
-        Microsoft.Windows.AppLifecycle.AppInstance.Restart(string.Empty);
+        if (((FrameworkElement)sender).Tag is not NoticeItem notice) return;
+        switch (notice.Action)
+        {
+            case NoticeAction.OpenExtensions:
+                OpenShellSettings();
+                break;
+            case NoticeAction.Restart:
+                Microsoft.Windows.AppLifecycle.AppInstance.Restart(string.Empty);
+                break;
+            case NoticeAction.Resume:
+                ViewModel.AcceptResumeOffer();
+                break;
+        }
     }
+
+    // Dismisses one notice. The matching source is cleared so the notice does not come back on the next refresh.
+    private void OnNoticeDismissClick(object sender, RoutedEventArgs args)
+    {
+        if (((FrameworkElement)sender).Tag is not NoticeItem notice) return;
+        DismissNoticeCard(notice, (DependencyObject)sender);
+    }
+
+    private void DismissNoticeCard(NoticeItem notice, DependencyObject? origin = null)
+    {
+        if (notice.IsDismissing) return;
+        notice.IsDismissing = true;
+
+        // Slide the card out first; the source is cleared when the animation completes.
+        var card = origin != null ? FindNoticeCard(origin) : FindNoticeCardFor(notice);
+        if (card == null)
+        {
+            ClearNoticeSource(notice);
+            return;
+        }
+
+        card.IsHitTestVisible = false;
+        var transform = new TranslateTransform();
+        card.RenderTransform = transform;
+        var duration = new Duration(System.TimeSpan.FromMilliseconds(180));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var sb = new Storyboard();
+        var slide = new DoubleAnimation { From = 0, To = NoticeOffset(-40), Duration = duration, EasingFunction = ease };
+        Storyboard.SetTarget(slide, transform);
+        Storyboard.SetTargetProperty(slide, "Y");
+        sb.Children.Add(slide);
+        var fade = new DoubleAnimation { From = 1, To = 0, Duration = duration, EasingFunction = ease };
+        Storyboard.SetTarget(fade, card);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        sb.Children.Add(fade);
+        sb.Completed += (_, _) => ClearNoticeSource(notice);
+        sb.Begin();
+    }
+
+    // Auto-dismiss: a shared timer fills each notice's bar, and the notice closes with the same animation as its X button.
+    private DispatcherQueueTimer? noticeTimer;
+    private DateTime noticeLastTick;
+
+    private void StartNoticeTimer()
+    {
+        noticeTimer ??= CreateNoticeTimer();
+        noticeLastTick = DateTime.UtcNow;
+        if (!noticeTimer.IsRunning) noticeTimer.Start();
+    }
+
+    private void StopNoticeTimer() => noticeTimer?.Stop();
+
+    private DispatcherQueueTimer CreateNoticeTimer()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(50);
+        timer.Tick += (_, _) => TickNotices();
+        return timer;
+    }
+
+    private void TickNotices()
+    {
+        var now = DateTime.UtcNow;
+        var elapsed = now - noticeLastTick;
+        noticeLastTick = now;
+        var timeoutMs = PlayerSettings.LoadNoticeTimeoutSeconds() * 1000.0;
+        if (timeoutMs <= 0 || NotificationList.ItemsSource is not List<NoticeItem> items)
+        {
+            StopNoticeTimer();
+            return;
+        }
+
+        var anyRunning = false;
+        foreach (var item in items.ToList())
+        {
+            if (item.ShowProgress != Visibility.Visible || item.IsPaused || item.IsDismissing) continue;
+            anyRunning = true;
+            item.Progress = Math.Min(100, item.Progress + elapsed.TotalMilliseconds / timeoutMs * 100);
+            if (item.Progress >= 100) DismissNoticeCard(item);
+        }
+
+        if (!anyRunning) StopNoticeTimer();
+    }
+
+    private void OnNoticeCardPointerEntered(object sender, PointerRoutedEventArgs args)
+    {
+        if (((FrameworkElement)sender).DataContext is NoticeItem notice) notice.IsPaused = true;
+    }
+
+    private void OnNoticeCardPointerExited(object sender, PointerRoutedEventArgs args)
+    {
+        if (((FrameworkElement)sender).DataContext is NoticeItem notice) notice.IsPaused = false;
+    }
+
+    // Vertical offset for slide animations: the notice moves away from its edge (up when at the top, down at the bottom).
+    private int NoticeOffset(int distance) => noticeAtBottom ? -distance : distance;
+
+    /// <summary>Moves the notice bar to the bottom or top of the window.</summary>
+    public void SetNoticeAtBottom(bool atBottom)
+    {
+        noticeAtBottom = atBottom;
+        NotificationList.VerticalAlignment = atBottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        NotificationList.Margin = atBottom ? new Thickness(48, 0, 48, 56) : new Thickness(48, 56, 48, 0);
+    }
+
+    private void ClearNoticeSource(NoticeItem notice)
+    {
+        if (ReferenceEquals(notice, noticeError)) ViewModel.Error = "";
+        if (ReferenceEquals(notice, noticeStatus)) ViewModel.StatusMessage = "";
+        if (ReferenceEquals(notice, noticeRestart)) ViewModel.RestartPending = false;
+        if (ReferenceEquals(notice, noticeResume)) ViewModel.DismissResumeOffer();
+    }
+
+    private FrameworkElement? FindNoticeCardFor(NoticeItem notice)
+    {
+        for (var i = 0; i < NotificationList.Items.Count; i++)
+        {
+            if (NotificationList.ContainerFromIndex(i) is not FrameworkElement container) continue;
+            if (container.DataContext == notice) return FindDescendantCard(container);
+        }
+        return null;
+    }
+
+    private static FrameworkElement? FindDescendantCard(DependencyObject parent)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is Border { DataContext: NoticeItem } border) return border;
+            if (FindDescendantCard(child) is { } found) return found;
+        }
+        return null;
+    }
+
+    // The card is the item-level Border whose DataContext is the clicked notice.
+    private static FrameworkElement? FindNoticeCard(DependencyObject child)
+    {
+        DependencyObject? current = child;
+        while (current != null)
+        {
+            if (current is Border { DataContext: NoticeItem } border) return border;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
+    // Current card for each notice source, so dismissing one card clears only its own source.
+    private NoticeItem? noticeError;
+    private NoticeItem? noticeStatus;
+    private NoticeItem? noticeRestart;
+    private NoticeItem? noticeResume;
+
+    private static readonly string[] ExtensionStatusKeys =
+    {
+        "Vm_Installed_Extension.Text", "Vm_Removed.Text", "Vm_Removed_Pending_Restart.Text", "Vm_Loaded_Plugins.Text",
+    };
+
+    private static bool IsExtensionStatus(string message) =>
+        ExtensionStatusKeys.Any(key => MatchesFormattedString(key, message)) ||
+        message.Contains(Strings.Get("Settings_Extensions.Header"), StringComparison.OrdinalIgnoreCase);
+
+    // A formatted resource matches when the literal text around each {n} placeholder appears in order.
+    private static bool MatchesFormattedString(string key, string message)
+    {
+        var pattern = System.Text.RegularExpressions.Regex.Escape(Strings.Get(key));
+        pattern = System.Text.RegularExpressions.Regex.Replace(pattern, @"\\\{\d+\}", ".*?");
+        return System.Text.RegularExpressions.Regex.IsMatch(message, "^" + pattern + "$");
+    }
+
+    private static string FormatResumeTime(long milliseconds) => PlayerViewModel.FormatTime(milliseconds);
 
     private void UpdateNotificationBanner()
     {
         var hasError = !string.IsNullOrWhiteSpace(ViewModel.Error);
         var hasStatus = !string.IsNullOrWhiteSpace(ViewModel.StatusMessage);
-        if (!hasError && !hasStatus)
+        var needsRestart = ViewModel.RestartPending;
+
+        var brushCritical = Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush;
+        var brushPrimary = Application.Current.Resources["TextFillColorPrimaryBrush"] as Brush;
+
+        noticeError = hasError
+            ? new NoticeItem(Strings.Get("Ui_Error_Title.Text"), ViewModel.Error, "\uE783", brushCritical, isError: true)
+            : null;
+
+        noticeStatus = null;
+        if (hasStatus)
         {
-            if (NotificationBanner.Visibility != Visibility.Visible) return;
-            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-            var duration = new Duration(System.TimeSpan.FromMilliseconds(180));
-            var sb = new Storyboard();
-            var op = new DoubleAnimation { To = 0, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(op, NotificationBanner);
-            Storyboard.SetTargetProperty(op, "Opacity");
-            sb.Children.Add(op);
-            var ty = new DoubleAnimation { To = -18, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(ty, NotificationTransform);
-            Storyboard.SetTargetProperty(ty, "Y");
-            sb.Children.Add(ty);
-            sb.Completed += (_, _) =>
-            {
-                if (string.IsNullOrWhiteSpace(ViewModel.Error) && string.IsNullOrWhiteSpace(ViewModel.StatusMessage))
-                    NotificationBanner.Visibility = Visibility.Collapsed;
-            };
-            sb.Begin();
+            var extension = IsExtensionStatus(ViewModel.StatusMessage);
+            noticeStatus = new NoticeItem(
+                Strings.Get("Ui_Notice.Text"),
+                ViewModel.StatusMessage,
+                extension ? "\uE71D" : "\uE946",
+                brushPrimary,
+                extension ? NoticeAction.OpenExtensions : NoticeAction.None,
+                showTitle: false);
+        }
+
+        noticeRestart = needsRestart && !hasError
+            ? new NoticeItem(Strings.Get("Ui_Notice.Text"), Strings.Get("Settings_Language_RestartButton.Content"), "\uE72C", brushPrimary, NoticeAction.Restart, showTitle: false)
+            : null;
+
+        var resumeMs = ViewModel.ResumeOfferMs;
+        noticeResume = resumeMs > 0 && !hasError
+            ? new NoticeItem(Strings.Get("Ui_Notice.Text"), Strings.Format("Ui_Resume_Body.Text", FormatResumeTime(resumeMs)), "\uE768", brushPrimary, NoticeAction.Resume, showTitle: false)
+            : null;
+
+        var items = new List<NoticeItem>();
+        if (noticeError != null) items.Add(noticeError);
+        if (noticeStatus != null) items.Add(noticeStatus);
+        if (noticeRestart != null) items.Add(noticeRestart);
+        if (noticeResume != null) items.Add(noticeResume);
+
+        if (items.Count == 0)
+        {
+            StopNoticeTimer();
+            if (NotificationList.Visibility != Visibility.Visible) return;
+            NotificationList.Visibility = Visibility.Collapsed;
+            NotificationList.ItemsSource = null;
             return;
         }
 
-        NotificationTitle.Text = hasError ? Strings.Get("Ui_Error_Title.Text") : Strings.Get("Ui_Notice.Text");
-        NotificationTitle.Foreground = hasError
-            ? Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush
-            : Application.Current.Resources["TextFillColorPrimaryBrush"] as Brush;
-        NotificationBody.Text = hasError ? ViewModel.Error : ViewModel.StatusMessage;
-        NotificationRestartButton.Visibility = (!hasError && ViewModel.RestartPending).ToVisibility();
+        // Errors and restart prompts stay until closed; the timeout applies to the rest.
+        var timeoutSeconds = PlayerSettings.LoadNoticeTimeoutSeconds();
+        foreach (var item in items)
+        {
+            item.ShowProgress = timeoutSeconds > 0 && !item.IsError && !ReferenceEquals(item, noticeRestart) ? Visibility.Visible : Visibility.Collapsed;
+            item.Progress = 0;
+        }
 
-        var wasCollapsed = NotificationBanner.Visibility != Visibility.Visible;
-        NotificationBanner.Visibility = Visibility.Visible;
+        NotificationList.ItemsSource = items;
+        if (items.Any(i => i.ShowProgress == Visibility.Visible)) StartNoticeTimer();
+        var wasCollapsed = NotificationList.Visibility != Visibility.Visible;
+        NotificationList.Visibility = Visibility.Visible;
         if (wasCollapsed)
         {
-            NotificationBanner.Opacity = 0;
-            NotificationTransform.Y = -18;
+            NotificationList.Opacity = 0;
+            NotificationListTransform.Y = NoticeOffset(-18);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             var duration = new Duration(System.TimeSpan.FromMilliseconds(220));
             var sb = new Storyboard();
             var op = new DoubleAnimation { From = 0, To = 1, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(op, NotificationBanner);
+            Storyboard.SetTarget(op, NotificationList);
             Storyboard.SetTargetProperty(op, "Opacity");
             sb.Children.Add(op);
-            var ty = new DoubleAnimation { From = -18, To = 0, Duration = duration, EasingFunction = ease };
-            Storyboard.SetTarget(ty, NotificationTransform);
+            var ty = new DoubleAnimation { From = NoticeOffset(-18), To = 0, Duration = duration, EasingFunction = ease };
+            Storyboard.SetTarget(ty, NotificationListTransform);
             Storyboard.SetTargetProperty(ty, "Y");
             sb.Children.Add(ty);
             sb.Begin();
@@ -241,6 +455,18 @@ public sealed partial class ShellWindow : Window
         }
 
         ViewModel.CloseMediaCommand.Execute(null);
+    }
+
+    private ContentHubWindow? contentHubWindow;
+
+    private void OpenContentHub()
+    {
+        if (contentHubWindow == null)
+        {
+            contentHubWindow = new ContentHubWindow(ViewModel, theme => WindowLayout.RequestedTheme = theme);
+            contentHubWindow.Closed += (_, _) => contentHubWindow = null;
+        }
+        contentHubWindow.Activate();
     }
 
     private void OpenShellSettings()

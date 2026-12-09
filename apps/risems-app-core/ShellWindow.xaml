@@ -12,7 +12,7 @@
             <RowDefinition x:Name="TitleBarRow" Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <ContentDialog x:Name="StreamDialog" Grid.RowSpan="2" x:Uid="StreamDialog" DefaultButton="Primary"
+        <ContentDialog x:Name="StreamDialog" Grid.RowSpan="2" x:Uid="StreamDialog" DefaultButton="Primary" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
                        IsPrimaryButtonEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}" IsSecondaryButtonEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}" PrimaryButtonClick="OnStreamPlayClick">
             <StackPanel Spacing="16">
                 <FontIcon Glyph="&#xE774;" FontSize="40" HorizontalAlignment="Left" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
@@ -23,7 +23,7 @@
                 <TextBlock Text="{x:Bind ViewModel.StreamError, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
             </StackPanel>
         </ContentDialog>
-        <ContentDialog x:Name="ExtensionUpdateDialog" Grid.RowSpan="2" DefaultButton="Primary" PrimaryButtonClick="OnUpdateAllClick">
+        <ContentDialog x:Name="ExtensionUpdateDialog" Grid.RowSpan="2" DefaultButton="Primary" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" PrimaryButtonClick="OnUpdateAllClick">
             <StackPanel Spacing="12">
                 <TextBlock x:Name="ExtensionUpdateMessage" TextWrapping="Wrap" />
                 <ItemsControl x:Name="ExtensionUpdateList">
@@ -45,36 +45,60 @@
                 </ItemsControl>
             </StackPanel>
         </ContentDialog>
-        <ContentDialog x:Name="AppUpdateDialog" Grid.RowSpan="2" DefaultButton="Primary" PrimaryButtonClick="OnAppUpdateOpenClick">
+        <ContentDialog x:Name="AppUpdateDialog" Grid.RowSpan="2" DefaultButton="Primary" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" PrimaryButtonClick="OnAppUpdateOpenClick">
             <TextBlock x:Name="AppUpdateMessage" TextWrapping="Wrap" />
         </ContentDialog>
         <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <ProgressRing x:Name="LoadingRing" IsActive="True" Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </ContentControl>
-        <Border x:Name="NotificationBanner" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center" MinWidth="340" MaxWidth="560" Margin="16,56,16,0" Padding="16,12" CornerRadius="8" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Visibility="Collapsed" Translation="0,0,32">
-            <Border.Shadow>
-                <ThemeShadow />
-            </Border.Shadow>
-            <Border.RenderTransform>
-                <TranslateTransform x:Name="NotificationTransform" Y="-18" />
-            </Border.RenderTransform>
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock x:Name="NotificationTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="NotificationBody" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button x:Name="NotificationRestartButton" Padding="12,4" Height="36" Visibility="Collapsed" Click="OnRestartNotificationClick" x:Uid="Settings_Language_RestartButton" />
-                    <Button x:Name="NotificationCloseButton" Width="36" Height="36" Padding="0" Click="OnDismissNotificationClick">
-                        <FontIcon Glyph="&#xE8BB;" FontSize="14" />
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
+        <ItemsControl x:Name="NotificationList" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="960" Margin="48,56,48,0" Visibility="Collapsed">
+            <ItemsControl.RenderTransform>
+                <TranslateTransform x:Name="NotificationListTransform" Y="-18" />
+            </ItemsControl.RenderTransform>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:NoticeItem">
+                    <Border Padding="16,12,16,0" CornerRadius="8" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Translation="0,0,32"
+                            PointerEntered="OnNoticeCardPointerEntered" PointerExited="OnNoticeCardPointerExited">
+                        <Border.Shadow>
+                            <ThemeShadow />
+                        </Border.Shadow>
+                        <Grid RowSpacing="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" Foreground="{x:Bind TitleBrush}" />
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Title}" Visibility="{x:Bind ShowTitle, Mode=OneWay}" Style="{ThemeResource BodyStrongTextBlockStyle}" Foreground="{x:Bind TitleBrush}" />
+                                <TextBlock Text="{x:Bind Body}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Button Width="32" Height="32" Padding="0" Visibility="{x:Bind ShowCopy, Mode=OneWay}" x:Uid="Notice_CopyButton" Click="OnCopyNoticeClick" Tag="{Binding}">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                </Button>
+                                <Button Visibility="{x:Bind ShowAction, Mode=OneWay}" Content="{x:Bind ActionText}" Padding="12,4" Height="32" Click="OnNoticeActionClick" Tag="{Binding}" />
+                                <Button Width="32" Height="32" Padding="0" x:Uid="Notice_DismissButton" Click="OnNoticeDismissClick" Tag="{Binding}">
+                                    <FontIcon Glyph="&#xE8BB;" FontSize="12" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <ProgressBar Grid.Row="1" Margin="-16,0,-16,0" Height="3" Minimum="0" Maximum="100" Value="{x:Bind Progress, Mode=OneWay}" Visibility="{x:Bind ShowProgress, Mode=OneWay}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <TitleBar x:Name="PlayerTitleBar" Title="Rise Media Player" Height="48" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <TitleBar.LeftHeader>
                 <StackPanel Orientation="Horizontal" Spacing="2">

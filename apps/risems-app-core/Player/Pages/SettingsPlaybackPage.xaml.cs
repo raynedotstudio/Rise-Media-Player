@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Composition;
@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Numerics;
+using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -16,15 +17,6 @@ namespace Rise.App.Player;
 
 public sealed partial class SettingsPlaybackPage : UserControl
 {
-    private static readonly (string Name, string Hex)[] SubtitleColours =
-    [
-        ("White", "#FFFFFF"),
-        ("Yellow", "#FFFF00"),
-        ("Black", "#000000"),
-        ("Grey", "#808080"),
-        ("Red", "#FF0000"),
-        ("Blue", "#0000FF"),
-    ];
 
     private bool initializing;
     private bool crossfadeInitializing;
@@ -32,30 +24,74 @@ public sealed partial class SettingsPlaybackPage : UserControl
     public SettingsPlaybackPage()
     {
         InitializeComponent();
-        InitializeNowPlayingSettings();
     }
 
     public PlayerViewModel ViewModel { get; set; } = null!;
-
-    private void OnTransportLayoutChanged(object? sender, EventArgs e) => RefreshNowPlayingSettings();
 
     internal SettingsViewModel Settings { get; set; } = null!;
 
     internal void SyncFromState()
     {
         OpenEqualiserCard.Command = ViewModel.OpenEqualiserCommand;
+        AddPluginCard.Command = ViewModel.AddMpvPluginCommand;
+        OpenPluginsFolderCard.Command = ViewModel.OpenMpvPluginsFolderCommand;
+        ConsoleCard.Command = ViewModel.RequestAdvancedConsoleCommand;
+        ConsoleCard.IsEnabled = ViewModel.CanUseAdvanced;
         initializing = true;
         try
         {
-            PreservePitchToggle.IsOn = ViewModel.IsPitchPreserved;
             CrossfadeToggle.IsOn = Settings.CrossfadeEnabled;
             InitializeCrossfadeLengthCombo(Settings.CrossfadeSeconds);
             ComboBoxTagHelper.SelectByTag(SoundProfileCombo, ViewModel.SoundProfile.ToString(), selectFirstWhenMissing: true);
             EmbedExternalSubtitlesToggle.IsOn = Settings.EmbedExternalSubtitles;
-            SyncSubtitleControls(Settings.SubtitleStyle);
-            RefreshNowPlayingSettings();
-            ViewModel.TransportLayoutChanged -= OnTransportLayoutChanged;
-            ViewModel.TransportLayoutChanged += OnTransportLayoutChanged;
+            AutoResumeToggle.IsOn = ResumeStore.AutoResume;
+            var (audioLangs, subLangs) = PlayerSettings.LoadPreferredTrackLanguages();
+            PreferredAudioLanguagesBox.Text = audioLangs;
+            PreferredSubtitleLanguagesBox.Text = subLangs;
+        }
+        finally
+        {
+            initializing = false;
+        }
+        LoadLyricsSettings();
+    }
+
+    // Re-reads the lyrics extension state so the section greys out or enables after an install or removal.
+    internal void RefreshLyricsExtensionState() => LoadLyricsSettings();
+
+    internal void ResetFromDefaults() => _ = ResetLyricsSettingsAsync();
+
+    // BringIntoView scrolls every enclosing ScrollViewer, including the settings page's outer one.
+    internal event Action? SubtitleOptionsRequested;
+
+    private void OnMoreSubtitleOptionsClick(object sender, RoutedEventArgs e) =>
+        SubtitleOptionsRequested?.Invoke();
+
+    internal void ScrollToSubtitles() => PlaybackSubtitlesSection.StartBringIntoView();
+
+    private async System.Threading.Tasks.Task ResetLyricsSettingsAsync()
+    {
+        if (!ExtensionRegistry.Handles(LyricsSettingsRequests.Reset)) return;
+        await ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Reset);
+        LoadLyricsSettings();
+    }
+
+    // Values come from the lyrics extension, which stores them. Greyed out until it is installed.
+    private async void LoadLyricsSettings()
+    {
+        bool loaded = ExtensionRegistry.Handles(LyricsSettingsRequests.Get);
+        LyricsSection.Opacity = loaded ? 1 : 0.5;
+        LyricsSection.IsHitTestVisible = loaded;
+        if (!loaded) return;
+        var element = await ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Get);
+        if (element is not { } values) return;
+        initializing = true;
+        try
+        {
+            LyricsInternetToggle.IsOn = ReadBool(values, "internetFallback");
+            LyricsUnisonCheck.IsChecked = ReadBool(values, "unison");
+            LyricsLrclibCheck.IsChecked = ReadBool(values, "lrclib");
+            LyricsEmbedToggle.IsOn = ReadBool(values, "embed");
         }
         finally
         {
@@ -63,172 +99,41 @@ public sealed partial class SettingsPlaybackPage : UserControl
         }
     }
 
-    private readonly Dictionary<TransportSection, ObservableCollection<TransportChip>> layoutItems = new();
-    private TransportControl? draggedLayoutControl;
+    private static bool ReadBool(System.Text.Json.JsonElement values, string name) =>
+        values.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.True;
 
-    // One drag-enabled grid per section. The grids only show the layout; every move goes through the view model.
-    private void InitializeNowPlayingSettings()
+    private void SaveLyricsSettings(string name, bool value)
     {
-        var grids = new Dictionary<TransportSection, GridView>
-        {
-            [TransportSection.Left] = LeftLayoutGrid,
-            [TransportSection.Center] = CentreLayoutGrid,
-            [TransportSection.Right] = RightLayoutGrid
-        };
-        foreach (var (section, grid) in grids)
-        {
-            var items = new ObservableCollection<TransportChip>();
-            layoutItems[section] = items;
-            grid.ItemsSource = items;
-            grid.SizeChanged += (_, _) => StretchChips(grid);
-            grid.DragItemsStarting += (_, args) =>
-            {
-                draggedLayoutControl = ((TransportChip)args.Items[0]).Control;
-                args.Data.RequestedOperation = DataPackageOperation.Move;
-            };
-            grid.DragItemsCompleted += (_, _) => draggedLayoutControl = null;
-            grid.DragOver += (_, args) => args.AcceptedOperation = DataPackageOperation.Move;
-            grid.Drop += (_, args) =>
-            {
-                if (draggedLayoutControl is not { } control) return;
-                ViewModel.MoveTransportItem(control, section, InsertIndex(grid, control, args.GetPosition(grid)));
-                args.Handled = true;
-            };
-        }
-        PresetPicker.ItemsSource = Enum.GetValues<TransportLayoutPreset>();
+        if (initializing) return;
+        if (!ExtensionRegistry.Handles(LyricsSettingsRequests.Set)) return;
+        var values = new System.Text.Json.Nodes.JsonObject { [name] = value };
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(values);
+        _ = ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Set, payload);
     }
 
-    private const double MinChipWidth = 112;
+    private void OnLyricsInternetToggled(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("internetFallback", LyricsInternetToggle.IsOn);
 
-    // Spreads a row's chips across its full width, in as many columns as fit the minimum chip width.
-    private static void StretchChips(GridView grid)
-    {
-        if (grid.ItemsPanelRoot is not ItemsWrapGrid wrap || grid.ActualWidth <= 0) return;
-        var columns = Math.Max(1, Math.Floor(grid.ActualWidth / MinChipWidth));
-        wrap.ItemWidth = grid.ActualWidth / columns;
-    }
+    private void OnLyricsUnisonChecked(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("unison", LyricsUnisonCheck.IsChecked == true);
 
-    private void RefreshNowPlayingSettings()
-    {
-        foreach (var (section, items) in layoutItems)
-        {
-            items.Clear();
-            foreach (var control in ViewModel.TransportLayout.Items(section))
-                if (control != TransportControl.Time || !ViewModel.TimeOnSeekBar) items.Add(TransportChip.For(control));
-        }
-        PresetPicker.SelectedItem = ViewModel.TransportPreset;
-        TimeOnSeekBarCheck.IsChecked = ViewModel.TimeOnSeekBar;
-    }
+    private void OnLyricsLrclibChecked(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("lrclib", LyricsLrclibCheck.IsChecked == true);
 
-    // The position, among the other chips in reading order, that the pointer is in front of.
-    private static int InsertIndex(GridView grid, TransportControl dragged, Windows.Foundation.Point pointer)
-    {
-        var index = 0;
-        for (var i = 0; i < grid.Items.Count; i++)
-        {
-            if (((TransportChip)grid.Items[i]).Control == dragged) continue;
-            if (grid.ContainerFromIndex(i) is not FrameworkElement chip) continue;
-            var centre = chip.TransformToVisual(grid).TransformPoint(new Windows.Foundation.Point(chip.ActualWidth / 2, chip.ActualHeight / 2));
-            var sameRow = Math.Abs(pointer.Y - centre.Y) <= chip.ActualHeight / 2;
-            if (pointer.Y < centre.Y - chip.ActualHeight / 2 || (sameRow && pointer.X < centre.X)) return index;
-            index++;
-        }
-        return index;
-    }
-
-    private void OnPresetPickerChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (PresetPicker.SelectedItem is TransportLayoutPreset preset) ViewModel.SelectTransportPreset(preset);
-    }
-
-    private void OnTimeOnSeekBarClick(object sender, RoutedEventArgs e) =>
-        ViewModel.SetTimeOnSeekBar(TimeOnSeekBarCheck.IsChecked == true);
+    private void OnLyricsEmbedToggled(object sender, RoutedEventArgs e) =>
+        SaveLyricsSettings("embed", LyricsEmbedToggle.IsOn);
 
     internal void ApplyComponentStates(bool equaliserInstalled) =>
         EqualiserSection.Visibility = equaliserInstalled.ToVisibility();
 
-    internal void SetPitchPreservedDisplay(bool on) => PreservePitchToggle.IsOn = on;
-
     internal void SetSoundProfileTag(string tag) => ComboBoxTagHelper.SelectByTag(SoundProfileCombo, tag, selectFirstWhenMissing: true);
 
-    internal void SetSubtitleStyleFromSettings() => SyncSubtitleControls(Settings.SubtitleStyle);
 
     internal void SetInitializing(bool value) => initializing = value;
-    // Subtitle font and colour controls must be filled before any change event can save the style.
-    private void SyncSubtitleControls(PlayerSettings.SubtitleStyle style)
-    {
-        SubtitleSizeSlider.Value = style.FontSize;
-        SubtitleShadowSlider.Value = style.ShadowDepth;
-        SubtitleBackgroundOpacitySlider.Value = style.BackgroundOpacity;
-        SubtitleBottomMarginSlider.Value = style.BottomMargin;
-        SubtitlePaddingSlider.Value = style.Padding;
-        SubtitleCornerRadiusSlider.Value = style.CornerRadius;
-        SubtitleBlurSlider.Value = style.BlurRadius;
-        FillFontCombo(style.FontFamily);
-        SubtitleOutlineToggle.IsOn = style.Outline;
-        SubtitleBackgroundToggle.IsOn = style.Background;
-        UpdateSubtitleDependentControls();
-        FillColourCombo(SubtitleTextColourCombo, style.TextColour);
-        FillColourCombo(SubtitleOutlineColourCombo, style.OutlineColour);
-        FillColourCombo(SubtitleBackgroundColourCombo, style.BackgroundColour);
-        RefreshSubtitlePreview(style);
-    }
 
-    // Outline and background options only apply while their toggle is on.
-    private void UpdateSubtitleDependentControls()
-    {
-        SubtitleOutlineColourCombo.IsEnabled = SubtitleOutlineToggle.IsOn;
-        SubtitleBackgroundColourCombo.IsEnabled = SubtitleBackgroundToggle.IsOn;
-        SubtitleBackgroundOpacitySlider.IsEnabled = SubtitleBackgroundToggle.IsOn;
-    }
 
-    // Font names come from the installed-font registry table; the empty entry means the default font.
-    private void FillFontCombo(string selected)
-    {
-        SubtitleFontCombo.Items.Clear();
-        SubtitleFontCombo.Items.Add(new ComboBoxItem { Content = Strings.Get("Settings_SubtitleFont_Default.Text"), Tag = "" });
-        foreach (var family in InstalledFontFamilies())
-            SubtitleFontCombo.Items.Add(new ComboBoxItem { Content = family, Tag = family });
-        var index = 0;
-        for (var i = 0; i < SubtitleFontCombo.Items.Count; i++)
-        {
-            if (string.Equals((SubtitleFontCombo.Items[i] as ComboBoxItem)?.Tag?.ToString(), selected, StringComparison.OrdinalIgnoreCase))
-            {
-                index = i;
-                break;
-            }
-        }
-        SubtitleFontCombo.SelectedIndex = index;
-    }
 
-    private static IEnumerable<string> InstalledFontFamilies()
-    {
-        var names = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
-        try
-        {
-            using var fonts = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");
-            if (fonts is null) return names;
-            foreach (var value in fonts.GetValueNames())
-            {
-                // Entries look like "Segoe UI Bold (TrueType)"; keep the family part only.
-                var name = value;
-                var open = name.IndexOf(" (", StringComparison.Ordinal);
-                if (open > 0) name = name[..open];
-                foreach (var style in new[] { " Bold", " Italic", " Light", " Semibold", " Black" })
-                    if (name.EndsWith(style, StringComparison.Ordinal)) name = name[..^style.Length];
-                if (name.Length > 0) names.Add(name);
-            }
-        }
-        catch { }
-        return names;
-    }
 
-    private static void FillColourCombo(ComboBox combo, string hex)
-    {
-        combo.Items.Clear();
-        foreach (var (name, value) in SubtitleColours) combo.Items.Add(new ComboBoxItem { Content = name, Tag = value });
-        ComboBoxTagHelper.SelectByTag(combo, hex);
-    }
 
     private void InitializeCrossfadeLengthCombo(int seconds)
     {
@@ -255,15 +160,8 @@ public sealed partial class SettingsPlaybackPage : UserControl
         Settings.CrossfadeSeconds = CrossfadeLengthCombo.SelectedIndex + PlayerSettings.MinCrossfadeSeconds;
     }
 
-    private void OnSubtitleStyleChanged(object sender, RangeBaseValueChangedEventArgs e) => SaveSubtitleFromControls();
 
-    private void OnSubtitleStyleToggled(object sender, RoutedEventArgs e)
-    {
-        UpdateSubtitleDependentControls();
-        SaveSubtitleFromControls();
-    }
 
-    private void OnSubtitleStyleComboChanged(object sender, SelectionChangedEventArgs e) => SaveSubtitleFromControls();
 
     private void OnEmbedExternalSubtitlesToggled(object sender, RoutedEventArgs e)
     {
@@ -271,48 +169,42 @@ public sealed partial class SettingsPlaybackPage : UserControl
         Settings.EmbedExternalSubtitles = EmbedExternalSubtitlesToggle.IsOn;
     }
 
-    private void SaveSubtitleFromControls()
-    {
-        if (initializing || ViewModel is null) return;
-        var text = SubtitleTextColourCombo?.SelectedItem as ComboBoxItem;
-        var outline = SubtitleOutlineColourCombo?.SelectedItem as ComboBoxItem;
-        var background = SubtitleBackgroundColourCombo?.SelectedItem as ComboBoxItem;
-        if (text is null || outline is null || background is null || SubtitleSizeSlider is null) return;
-        var style = new PlayerSettings.SubtitleStyle(
-            FontSize: (int)SubtitleSizeSlider.Value,
-            TextColour: (string)text.Tag,
-            Outline: SubtitleOutlineToggle.IsOn,
-            OutlineColour: (string)outline.Tag,
-            OutlineSize: PlayerSettings.SubtitleStyle.Default.OutlineSize,
-            ShadowDepth: (int)SubtitleShadowSlider.Value,
-            Background: SubtitleBackgroundToggle.IsOn,
-            BackgroundColour: (string)background.Tag,
-            BackgroundOpacity: (int)SubtitleBackgroundOpacitySlider.Value,
-            BottomMargin: (int)SubtitleBottomMarginSlider.Value,
-            Padding: (int)SubtitlePaddingSlider.Value,
-            CornerRadius: (int)SubtitleCornerRadiusSlider.Value,
-            BlurRadius: (int)SubtitleBlurSlider.Value,
-            FontFamily: (SubtitleFontCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty);
-        Settings.SubtitleStyle = style;
-        RefreshSubtitlePreview(style);
-    }
-
-    // Mirrors PlayerPage.ApplySubtitleOverlayStyle so the preview matches the rendered overlay.
-    private void RefreshSubtitlePreview(PlayerSettings.SubtitleStyle style)
-    {
-        if (SubtitlePreviewText is null) return;
-        SubtitleStyling.ApplyText(SubtitlePreviewText, SubtitlePreviewShadow, SubtitlePreviewShadowOffset, style);
-        SubtitleStyling.ApplyDropShadow(SubtitlePreviewText, style);
-        SubtitlePreviewBox.Padding = new Thickness(style.Padding);
-        SubtitlePreviewBox.CornerRadius = new CornerRadius(style.CornerRadius);
-        SubtitlePreviewBox.Background = SubtitleStyling.BoxBackground(style);
-    }
-
-    private void OnPreservePitchToggled(object sender, RoutedEventArgs e)
+    private void OnAutoResumeToggled(object sender, RoutedEventArgs e)
     {
         if (initializing) return;
-        if (ViewModel.IsPitchPreserved != PreservePitchToggle.IsOn)
-            ViewModel.TogglePreservePitchCommand.Execute(null);
+        ResumeStore.SetAutoResume(AutoResumeToggle.IsOn);
+    }
+
+    private void OnPreferredLanguagesChanged(object sender, TextChangedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SavePreferredTrackLanguages(PreferredAudioLanguagesBox.Text, PreferredSubtitleLanguagesBox.Text);
+    }
+
+
+
+    private void SyncAudioDeviceCombo()
+    {
+        var devices = ViewModel.GetAudioDevices();
+        // The default entry (empty name) lets mpv choose the output device.
+        var items = new List<AudioDeviceInfo> { new(string.Empty, Strings.Get("Settings_AudioDevice_Default.Text")) };
+        items.AddRange(devices);
+        AudioDeviceCombo.ItemsSource = items;
+        var saved = Settings.AudioDevice;
+        AudioDeviceCombo.SelectedItem = items.FirstOrDefault(d => d.Name == saved) ?? items[0];
+    }
+
+    private void OnAudioDeviceSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || AudioDeviceCombo.SelectedItem is not AudioDeviceInfo device) return;
+        Settings.AudioDevice = device.Name;
+    }
+
+    private void OnStreamQualitySelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || StreamQualityCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (!string.IsNullOrEmpty(tag)) Settings.StreamQuality = tag;
     }
 
     private void OnSoundProfileSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -347,6 +239,13 @@ internal sealed record TransportChip(TransportControl Control, string Glyph, Fon
             TransportControl.Queue => new(control, "\uE90B", Segoe, "Queue"),
             TransportControl.Fit => new(control, "\uE799", Segoe, "Zoom"),
             TransportControl.FullScreen => new(control, "\uE740", Segoe, "Full screen"),
+            TransportControl.Speed => new(control, "\uEC57", Segoe, "Speed"),
+            TransportControl.Share => new(control, "\uE72D", Segoe, "Share"),
+            TransportControl.Cast => new(control, "\uEC15", Segoe, "Cast"),
+            TransportControl.Open => new(control, "\uE8E5", Segoe, "Open"),
+            TransportControl.OpenFileLocation => new(control, "\uEC50", Segoe, "Open file location"),
+            TransportControl.Shuffle => new(control, "\uE8B1", Segoe, "Shuffle"),
+            TransportControl.Repeat => new(control, "\uE8EE", Segoe, "Repeat"),
             _ => new(control, "\uE713", Segoe, "Settings")
         };
     }

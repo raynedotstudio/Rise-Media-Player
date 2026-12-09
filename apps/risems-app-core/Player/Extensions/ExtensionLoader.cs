@@ -32,7 +32,7 @@ internal static class ExtensionLoader
     }
 
     // Blocks a background caller until Initialize has run on the UI thread. Safe because the caller is never the UI thread.
-    private static void InitializeOnUi(IRiseExtension instance, ExtensionHost host)
+    internal static void InitializeOnUi(IRiseExtension instance, ExtensionHost host)
     {
         var queue = uiQueue;
         if (queue == null || queue.HasThreadAccess)

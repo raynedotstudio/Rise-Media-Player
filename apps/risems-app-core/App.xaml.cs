@@ -38,50 +38,7 @@ public sealed partial class App : Application
             }
             catch { }
         };
-        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
-        {
-            try
-            {
-                string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, "firstchance.log");
-                File.AppendAllText(path, $"[{DateTime.Now:HH:mm:ss.fff}] {e.Exception.GetType().FullName}: {e.Exception.Message}\n{new System.Diagnostics.StackTrace(1, true)}\n\n");
-                if (e.Exception is ArgumentOutOfRangeException) ProbeNegativeLayout(path);
-            }
-            catch { }
-        };
-    }
-
-    // TEMP DIAGNOSTIC: remove once the sidebar crash is fixed.
-    private static void ProbeNegativeLayout(string logPath)
-    {
-        var root = PlayerPage.DiagnosticInstance;
-        if (root == null) return;
-        // Runs on the first-chance thread; the walk is read-only and any failure is swallowed.
-        try { WalkForProbe(root, logPath); } catch { }
-    }
-
-    private static void WalkForProbe(DependencyObject root, string logPath)
-    {
-        void Walk(DependencyObject node, int depth)
-        {
-            int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
-            for (int i = 0; i < count; i++)
-            {
-                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i);
-                if (child is FrameworkElement fe)
-                {
-                    var m = fe.Margin;
-                    var p = fe is Control c ? c.Padding : fe is Border b ? b.Padding : default(Thickness);
-                    bool badMargin = m.Left < 0 || m.Top < 0 || m.Right < 0 || m.Bottom < 0;
-                    bool badPadding = p.Left < 0 || p.Top < 0 || p.Right < 0 || p.Bottom < 0;
-                    bool badWidth = double.IsNaN(fe.Width) || fe.Width < 0;
-                    if (badMargin || badPadding || badWidth || fe.ActualWidth < 0)
-                        File.AppendAllText(logPath, $"PROBE {fe.GetType().Name} name={fe.Name} w={fe.Width} actualW={fe.ActualWidth} margin={m} padding={p}\n");
-                }
-                Walk(child, depth + 1);
-            }
         }
-        Walk(root, 0);
-    }
 
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
@@ -113,9 +70,7 @@ public sealed partial class App : Application
         ExtensionLoader.CaptureUiThread();
         ExtensionStore.LoadInstalled();
 
-        if (!isSelfTest && await TryHandleExtensionLaunchAsync(cmdArgs)) return;
-        if (!isSelfTest && await TryHandleSettingsLaunchAsync(cmdArgs)) return;
-
+        // The window must exist before extension launches: extension dialogs take its handle as their owner.
         try
         {
             window = new ShellWindow();
@@ -136,6 +91,10 @@ public sealed partial class App : Application
         if (!isSelfTest) window.ViewModel.WarmPlayback();
         // Lyrics load off the startup path; the lyrics UI appears once it finishes.
         if (!isSelfTest) window.ViewModel.LoadExtensionsInBackground();
+
+        // A handled launch shows only the extension's own dialog, so the shell window is never activated.
+        if (!isSelfTest && await TryHandleExtensionLaunchAsync(cmdArgs)) return;
+        if (!isSelfTest && await TryHandleSettingsLaunchAsync(cmdArgs)) return;
 
         window.Activate();
         if (isSelfTest)

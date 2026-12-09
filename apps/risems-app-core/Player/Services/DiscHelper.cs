@@ -15,6 +15,13 @@ internal static class DiscHelper
         catch { return Array.Empty<DriveInfo>(); }
     }
 
+    internal static bool IsDvd(DriveInfo drive) => Directory.Exists(Path.Combine(drive.RootDirectory.FullName, "VIDEO_TS"));
+
+    internal static bool IsBluRay(DriveInfo drive) => Directory.Exists(Path.Combine(drive.RootDirectory.FullName, "BDMV"));
+
+    internal static bool IsVideoDisc(DriveInfo drive) => IsDvd(drive) || IsBluRay(drive);
+
+    // Finds a ready DVD or Blu-ray drive when dvd is true, otherwise a ready audio CD drive.
     internal static DriveInfo? FindReadyDrive(bool dvd)
     {
         try
@@ -23,21 +30,30 @@ internal static class DiscHelper
             if (drives.Length == 0) return null;
 
             if (dvd)
-                return drives.FirstOrDefault(d => Directory.Exists(Path.Combine(d.RootDirectory.FullName, "VIDEO_TS")));
+                return drives.FirstOrDefault(IsVideoDisc);
 
             return drives.FirstOrDefault(d =>
-                !Directory.Exists(Path.Combine(d.RootDirectory.FullName, "VIDEO_TS")) &&
+                !IsVideoDisc(d) &&
                 (Directory.EnumerateFiles(d.RootDirectory.FullName, "*.cda").Any() ||
                  string.Equals(d.DriveFormat, "CDFS", StringComparison.OrdinalIgnoreCase)));
         }
         catch { return null; }
     }
 
-    internal static string BuildDiscUri(bool dvd, string driveName)
+    internal static string BuildDiscUri(bool dvd, string driveName) => BuildDiscUri(dvd ? DiscKind.Dvd : DiscKind.AudioCd, driveName);
+
+    internal static string BuildDiscUri(DiscKind kind, string driveName)
     {
         var clean = driveName.TrimEnd('\\');
-        return dvd ? $"dvd://?device={clean}" : $"cdda://?device={clean}";
+        return kind switch
+        {
+            DiscKind.Dvd => $"dvd://?device={clean}",
+            DiscKind.BluRay => $"bd://?device={clean}",
+            _ => $"cdda://?device={clean}",
+        };
     }
+
+    internal enum DiscKind { AudioCd, Dvd, BluRay }
 
     internal static (string MpvUrl, string? Device) ParseDiscUri(string uri)
     {
@@ -70,8 +86,8 @@ internal static class DiscHelper
                     var drive = new DriveInfo(root);
                     if (drive.DriveType == DriveType.CDRom && drive.IsReady)
                     {
-                        var isDvd = Directory.Exists(Path.Combine(drive.RootDirectory.FullName, "VIDEO_TS"));
-                        return BuildDiscUri(isDvd, drive.Name);
+                        var kind = IsBluRay(drive) ? DiscKind.BluRay : IsDvd(drive) ? DiscKind.Dvd : DiscKind.AudioCd;
+                        return BuildDiscUri(kind, drive.Name);
                     }
                 }
                 catch { }
@@ -89,6 +105,7 @@ internal static class DiscHelper
             if (string.IsNullOrEmpty(exe)) return;
             RegisterVerb("AudioCD", "PlayWithRise", "Play with Rise Media Player", $"\"{exe}\" \"cdda://?device=%1\"", exe);
             RegisterVerb("DVD", "PlayWithRise", "Play with Rise Media Player", $"\"{exe}\" \"dvd://?device=%1\"", exe);
+            RegisterVerb("BluRay", "PlayWithRise", "Play with Rise Media Player", $"\"{exe}\" \"bd://?device=%1\"", exe);
         }
         catch (Exception ex)
         {

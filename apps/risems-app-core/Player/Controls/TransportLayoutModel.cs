@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Rise.App.Player;
 
-internal enum TransportSection { Left, Center, Right }
+internal enum TransportSection { Left, Center, Right, Overflow }
 
 internal enum TransportLayoutPreset { Default, Custom }
 
@@ -16,14 +16,17 @@ internal sealed class TransportLayoutModel
         TransportControl.Play, TransportControl.SkipBack, TransportControl.Previous, TransportControl.Next,
         TransportControl.SkipForward, TransportControl.Chapters, TransportControl.Time,
         TransportControl.Volume, TransportControl.Tracks, TransportControl.Lyrics, TransportControl.Queue,
-        TransportControl.Fit, TransportControl.FullScreen, TransportControl.Settings
+        TransportControl.Fit, TransportControl.FullScreen, TransportControl.Settings,
+        TransportControl.Speed, TransportControl.Share, TransportControl.Cast, TransportControl.Open, TransportControl.OpenFileLocation,
+        TransportControl.Shuffle, TransportControl.Repeat
     };
 
     private readonly Dictionary<TransportSection, List<TransportControl>> sections = new()
     {
         [TransportSection.Left] = new(),
         [TransportSection.Center] = new(),
-        [TransportSection.Right] = new()
+        [TransportSection.Right] = new(),
+        [TransportSection.Overflow] = new()
     };
 
     internal static IReadOnlyList<TransportControl> MovableControls => Movable;
@@ -73,7 +76,10 @@ internal sealed class TransportLayoutModel
     private static TransportSection DefaultSection(TransportControl control) => control switch
     {
         TransportControl.Volume or TransportControl.Tracks or TransportControl.Lyrics or TransportControl.Queue
-            or TransportControl.Fit or TransportControl.FullScreen or TransportControl.Settings => TransportSection.Right,
+            or TransportControl.Fit or TransportControl.FullScreen or TransportControl.Settings
+            or TransportControl.Shuffle or TransportControl.Repeat => TransportSection.Right,
+        TransportControl.Speed or TransportControl.Share or TransportControl.Cast or TransportControl.Open
+            or TransportControl.OpenFileLocation => TransportSection.Overflow,
         _ => TransportSection.Left
     };
 }

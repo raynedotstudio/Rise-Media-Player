@@ -25,6 +25,15 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private bool embedExternalSubtitles;
 
     [ObservableProperty]
+    private string audioDevice = string.Empty;
+
+    [ObservableProperty]
+    private string streamQuality = "auto";
+
+    [ObservableProperty]
+    private bool browserCookies;
+
+    [ObservableProperty]
     private PlayerSettings.SubtitleStyle subtitleStyle = PlayerSettings.SubtitleStyle.Default;
 
     [ObservableProperty]
@@ -35,9 +44,6 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string visualiserColourSource = "AlbumArt";
-
-    [ObservableProperty]
-    private bool advancedMode;
 
     [ObservableProperty]
     private bool ammShowMenu;
@@ -61,7 +67,6 @@ internal sealed partial class SettingsViewModel : ObservableObject
         theme = PlayerSettings.LoadTheme();
         backdrop = PlayerSettings.LoadNowPlayingBackdrop();
         visualiserColourSource = PlayerSettings.LoadVisualiserColourSource();
-        advancedMode = PlayerSettings.LoadAdvancedMode();
         (ammShowMenu, ammShowProperties, ammShowConvert) = PlayerSettings.LoadAmmContextMenu();
         customVisualiserColours = PlayerSettings.LoadCustomVisualiserColours();
     }
@@ -88,6 +93,16 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnEmbedExternalSubtitlesChanged(bool value) => PlayerSettings.SaveEmbedExternalSubtitles(value);
 
+    partial void OnAudioDeviceChanged(string value)
+    {
+        PlayerSettings.SaveAudioDevice(value);
+        player.SetAudioDevice(value);
+    }
+
+    partial void OnStreamQualityChanged(string value) => PlayerSettings.SaveStreamQuality(value);
+
+    partial void OnBrowserCookiesChanged(bool value) => PlayerSettings.SaveBrowserCookies(value);
+
     partial void OnSubtitleStyleChanged(PlayerSettings.SubtitleStyle value)
     {
         PlayerSettings.SaveSubtitleStyle(value);
@@ -112,8 +127,6 @@ internal sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsCustomColourSource));
         player.RefreshVisualiserPalette();
     }
-
-    partial void OnAdvancedModeChanged(bool value) => PlayerSettings.SaveAdvancedMode(value);
 
     partial void OnAmmShowMenuChanged(bool value) => SaveAmmMenu();
 

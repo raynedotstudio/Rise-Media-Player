@@ -7,9 +7,14 @@ internal static class MediaSource
     internal static bool IsStream(string source) => Uri.TryCreate(source, UriKind.Absolute, out var uri)
         && uri.Scheme is "http" or "https" or "rtsp" or "rtmp" or "rtmps" && !string.IsNullOrEmpty(uri.Host);
 
+    internal static bool IsYouTube(string source) => Uri.TryCreate(source, UriKind.Absolute, out var uri)
+        && (uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.EndsWith("youtube.com", StringComparison.OrdinalIgnoreCase));
+
     internal static bool IsDisc(string source) =>
         source.StartsWith("cdda://", StringComparison.OrdinalIgnoreCase) ||
         source.StartsWith("dvd://", StringComparison.OrdinalIgnoreCase) ||
+        source.StartsWith("bd://", StringComparison.OrdinalIgnoreCase) ||
         source.StartsWith("dvdnav://", StringComparison.OrdinalIgnoreCase);
 
     internal static string ValidateStream(string source)
@@ -30,7 +35,8 @@ internal static class MediaSource
         if (IsDisc(source))
         {
             var (_, device) = DiscHelper.ParseDiscUri(source);
-            var label = source.StartsWith("cdda://", StringComparison.OrdinalIgnoreCase) ? "Audio CD" : "DVD Video";
+            var label = source.StartsWith("cdda://", StringComparison.OrdinalIgnoreCase) ? "Audio CD"
+                : source.StartsWith("bd://", StringComparison.OrdinalIgnoreCase) ? "Blu-ray" : "DVD Video";
             return string.IsNullOrEmpty(device) ? label : $"{label} ({device})";
         }
         return IsStream(source) ? new Uri(source).GetLeftPart(UriPartial.Path) : System.IO.Path.GetFileName(source);

@@ -16,12 +16,15 @@ internal static class PlayerSettings
     private const string KeyVisualiserMode = "Player.VisualiserMode";
     private const string KeyAppTheme = "App.Theme";
     private const string KeyLanguage = "App.Language";
-    private const string KeyAdvancedMode = "Player.AdvancedMode";
     private const string KeyVolume = "Player.Volume";
     private const string KeyNowPlayingBackdrop = "Player.NowPlayingBackdrop";
     private const string KeyVisualiserColourSource = "Player.VisualiserColourSource";
     private const string KeyCustomVisualiserColours = "Player.CustomVisualiserColours";
     private const string KeySidebarWidth = "Player.SidebarWidth";
+    private const string KeySidebarLayout = "Player.SidebarLayout";
+    private const string KeyMusicLibraryFolders = "Player.Library.MusicFolders";
+    private const string KeyVideoLibraryFolders = "Player.Library.VideoFolders";
+    private const string KeyContentHubSidebarWidth = "Player.ContentHubSidebarWidth";
     private const string KeyEmbedExternalSubtitles = "Player.Subtitles.EmbedExternal";
     private const string KeyCrossfadeEnabled = "Player.Crossfade.Enabled";
     private const string KeyCrossfadeSeconds = "Player.Crossfade.Seconds";
@@ -36,8 +39,21 @@ internal static class PlayerSettings
     private const string KeyAmmShowProperties = "Amm.ShowProperties";
     private const string KeyAmmShowConvert = "Amm.ShowConvert";
     private const string KeyTransportLayout = "Player.TransportLayout";
+    private const string KeyNoticeAtBottom = "Player.NoticeAtBottom";
+    private const string KeyNoticeTimeout = "Player.NoticeTimeoutSeconds";
+    internal const int DefaultNoticeTimeoutSeconds = 8;
+    internal const int MaxNoticeTimeoutSeconds = 60;
     private const string KeyTransportPreset = "Player.TransportPreset";
     private const string KeyTimeOnSeekBar = "Player.TimeOnSeekBar";
+    private const string KeyShuffleRepeatInQueue = "Player.ShuffleRepeatInQueue";
+    private const string KeyAudioDevice = "Player.AudioDevice";
+    private const string KeyStreamQuality = "Player.Stream.Quality";
+    private const string KeyBrowserCookies = "Player.Stream.BrowserCookies";
+    private const string KeyAutoResume = "Player.Resume.Auto";
+    private const string KeyPreferredAudioLanguages = "Player.Tracks.PreferredAudio";
+    private const string KeyPreferredSubtitleLanguages = "Player.Tracks.PreferredSubtitles";
+    private const string KeyResumePositions = "Player.Resume.Positions";
+    private const int MaxResumePositions = 200;
 
     private const string DefaultLanguage = "en-GB";
     private const string DefaultBackdrop = "Mica";
@@ -95,6 +111,23 @@ internal static class PlayerSettings
         Write(KeyVisualiserMode, visualiserMode);
     }
 
+    internal static bool LoadNoticeAtBottom() => Read(KeyNoticeAtBottom, false);
+
+    // Seconds before a notice auto-dismisses; 0 keeps notices until they are closed.
+    internal static int LoadNoticeTimeoutSeconds() =>
+        Read(KeyNoticeTimeout, DefaultNoticeTimeoutSeconds, s => Math.Clamp(s, 0, MaxNoticeTimeoutSeconds));
+
+    internal static void SaveNoticeTimeoutSeconds(int seconds) =>
+        Write(KeyNoticeTimeout, Math.Clamp(seconds, 0, MaxNoticeTimeoutSeconds));
+
+    internal static event Action<bool>? NoticePositionChanged;
+
+    internal static void SaveNoticeAtBottom(bool atBottom)
+    {
+        Write(KeyNoticeAtBottom, atBottom);
+        NoticePositionChanged?.Invoke(atBottom);
+    }
+
     internal static string? LoadTransportLayout() => Read<string?>(KeyTransportLayout, null);
 
     internal static void SaveTransportLayout(string layout) => Write(KeyTransportLayout, layout);
@@ -111,7 +144,27 @@ internal static class PlayerSettings
 
     internal static bool LoadTimeOnSeekBar() => Read(KeyTimeOnSeekBar, false);
 
+    // mpv device name, such as "wasapi/{guid}". Empty means mpv's default output device.
+    internal static string LoadAudioDevice() => Read(KeyAudioDevice, "");
+
+    internal static void SaveAudioDevice(string device) => Write(KeyAudioDevice, device);
+
+    // Preset id: "auto", "1080", "720" or "audio". Mapped to a yt-dlp format string by the playback service.
+    internal static string LoadStreamQuality() => Read(KeyStreamQuality, "auto");
+
+    internal static void SaveStreamQuality(string quality) => Write(KeyStreamQuality, quality);
+
+    // When on, yt-dlp reads cookies from the installed Edge browser so signed-in streams work.
+    internal static bool LoadBrowserCookies() => Read(KeyBrowserCookies, false);
+
+    internal static void SaveBrowserCookies(bool enabled) => Write(KeyBrowserCookies, enabled);
+
     internal static void SaveTimeOnSeekBar(bool enabled) => Write(KeyTimeOnSeekBar, enabled);
+
+    // On by default. When off, shuffle and repeat move to the now-playing bar as ordinary controls.
+    internal static bool LoadShuffleRepeatInQueue() => Read(KeyShuffleRepeatInQueue, true);
+
+    internal static void SaveShuffleRepeatInQueue(bool enabled) => Write(KeyShuffleRepeatInQueue, enabled);
 
     internal static ElementTheme LoadTheme()
     {
@@ -227,9 +280,61 @@ internal static class PlayerSettings
     private static string ReadColour(IPropertySet v, string key, string fallback) =>
         v.TryGetValue(key, out var o) && o is string s && s.Length == 7 && s[0] == '#' ? s : fallback;
 
-    internal static bool LoadAdvancedMode() => Read(KeyAdvancedMode, false);
+    // Comma-separated language codes in preference order, for mpv's alang and slang. Empty means no preference.
+    internal static (string AudioLanguages, string SubtitleLanguages) LoadPreferredTrackLanguages()
+    {
+        var audio = Read<string?>(KeyPreferredAudioLanguages, null, s => s) ?? "";
+        var subs = Read<string?>(KeyPreferredSubtitleLanguages, null, s => s) ?? "";
+        return (NormaliseLanguageList(audio), NormaliseLanguageList(subs));
+    }
 
-    internal static void SaveAdvancedMode(bool enabled) => Write(KeyAdvancedMode, enabled);
+    internal static void SavePreferredTrackLanguages(string audioLanguages, string subtitleLanguages)
+    {
+        Write(KeyPreferredAudioLanguages, NormaliseLanguageList(audioLanguages));
+        Write(KeyPreferredSubtitleLanguages, NormaliseLanguageList(subtitleLanguages));
+    }
+
+    // Keeps only letters, digits, and hyphens in each code, so a bad entry cannot inject extra mpv syntax.
+    private static string NormaliseLanguageList(string raw)
+    {
+        var codes = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(c => c.All(ch => char.IsLetterOrDigit(ch) || ch == '-'))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        return string.Join(",", codes);
+    }
+
+    internal static bool LoadAutoResume() => Read(KeyAutoResume, false);
+
+    internal static void SaveAutoResume(bool enabled) => Write(KeyAutoResume, enabled);
+
+    // Last known playback position per file, stored as "path\tmilliseconds" lines. Capped so the setting stays small.
+    internal static Dictionary<string, long> LoadResumePositions()
+    {
+        var result = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var raw = Read<string?>(KeyResumePositions, null, s => s);
+            if (string.IsNullOrEmpty(raw)) return result;
+            foreach (var line in raw.Split('\n'))
+            {
+                var tab = line.LastIndexOf('\t');
+                if (tab <= 0) continue;
+                if (long.TryParse(line.AsSpan(tab + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var ms))
+                    result[line[..tab]] = ms;
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    internal static void SaveResumePositions(IEnumerable<KeyValuePair<string, long>> positions)
+    {
+        var lines = positions
+            .Where(p => !p.Key.Contains('\t') && !p.Key.Contains('\n'))
+            .TakeLast(MaxResumePositions)
+            .Select(p => $"{p.Key}\t{p.Value.ToString(CultureInfo.InvariantCulture)}");
+        Write(KeyResumePositions, string.Join("\n", lines));
+    }
 
     internal static int LoadVolume() => Read(KeyVolume, 100, v => Math.Clamp(v, 0, 100));
 
@@ -296,6 +401,39 @@ internal static class PlayerSettings
     internal static double LoadSidebarWidth(double fallback) => Read(KeySidebarWidth, fallback);
 
     internal static void SaveSidebarWidth(double width) => Write(KeySidebarWidth, width);
+
+    internal static double LoadContentHubSidebarWidth(double fallback) => Read(KeyContentHubSidebarWidth, fallback);
+
+    internal static void SaveContentHubSidebarWidth(double width) => Write(KeyContentHubSidebarWidth, width);
+
+    internal static List<SidebarSection> LoadSidebarLayout() =>
+        SidebarLayout.Normalise(SidebarLayout.Deserialise(Read<string?>(KeySidebarLayout, null)));
+
+    internal static void SaveSidebarLayout(List<SidebarSection> sections) =>
+        Write(KeySidebarLayout, SidebarLayout.Serialise(sections));
+
+    internal static List<string> LoadMusicLibraryFolders() => ReadFolderList(KeyMusicLibraryFolders, Environment.SpecialFolder.MyMusic);
+
+    internal static void SaveMusicLibraryFolders(List<string> folders) => Write(KeyMusicLibraryFolders, string.Join('\n', folders));
+
+    internal static List<string> LoadVideoLibraryFolders() => ReadFolderList(KeyVideoLibraryFolders, Environment.SpecialFolder.MyVideos);
+
+    internal static void SaveVideoLibraryFolders(List<string> folders) => Write(KeyVideoLibraryFolders, string.Join('\n', folders));
+
+    // A never-saved key seeds the Windows library folder, as Screenbox does. An explicitly saved empty list is kept.
+    private static List<string> ReadFolderList(string key, Environment.SpecialFolder defaultFolder)
+    {
+        if (!Values.ContainsKey(key))
+        {
+            var seeded = Environment.GetFolderPath(defaultFolder);
+            return string.IsNullOrWhiteSpace(seeded) ? new List<string>() : new List<string> { seeded };
+        }
+
+        return (Read<string?>(key, null) ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     internal static bool LoadLyricsInternetFallback() => ReadFlagDefaultOn(KeyLyricsInternetFallback);
 

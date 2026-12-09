@@ -310,13 +310,14 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             mpvAlbum = MpvNative.GetProperty(player, "metadata/album");
             tracks = ReadTracks();
         }
+        var stream = MediaSource.IsStream(path) || MediaSource.IsDisc(path);
         var file = new FileInfo(path);
         var title = FirstNonEmpty(mpvTitle, MediaSource.DisplayName(path));
-        var artwork = EmbeddedArtwork.Read(path);
-        return new MediaProperties(path, title, mpvArtist, mpvAlbum, file.Exists ? file.Length : 0, tracks)
+        var artwork = stream ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(path);
+        return new MediaProperties(path, title, mpvArtist, mpvAlbum, !stream && file.Exists ? file.Length : 0, tracks)
         {
             IsVideo = false,
-            IsStream = false,
+            IsStream = stream,
             AlbumArt = artwork.Data,
             ArtworkError = artwork.Error
         };
@@ -522,6 +523,13 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 fadeOutStarted = false;
                 ApplyEffectiveVolume();
                 ClearGapless();
+                if (!stream && !disc)
+                {
+                    // Preferred languages let mpv pick matching tracks on load. Empty leaves mpv's own choice in place.
+                    var (audioLangs, subLangs) = PlayerSettings.LoadPreferredTrackLanguages();
+                    MpvNative.mpv_set_property_string(player, "alang", audioLangs);
+                    MpvNative.mpv_set_property_string(player, "slang", subLangs);
+                }
                 Check(MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
                 RenderDiagnostics.Write("loadfile sent");
                 if (crossfadeSeconds > 0 && !stream && !disc) StartFade(0, 1, crossfadeSeconds * 1000);
@@ -602,6 +610,9 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             SetOption("demuxer-max-bytes", "67108864");
             SetOption("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiseMediaPlayer/1.0");
             SetOption("ytdl", "yes");
+            ApplyStreamOptions();
+            var device = PlayerSettings.LoadAudioDevice();
+            if (device.Length > 0) SetOption("audio-device", device);
             // Keep the audio device open between files and pre-open the next playlist entry,
             // so a same-format track change does not drop the output. Unsupported options are ignored.
             MpvNative.mpv_set_option_string(player, "gapless-audio", "yes");
@@ -693,6 +704,22 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         }
     }
 
+    // audio-device-list is a node list; string reads return it as JSON.
+    public IReadOnlyList<AudioDeviceInfo> GetAudioDevices()
+    {
+        var json = ReadProperty("audio-device-list");
+        var devices = new List<AudioDeviceInfo>();
+        if (json.Length == 0) return devices;
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            var name = item.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            var description = item.TryGetProperty("description", out var d) ? d.GetString() ?? name : name;
+            if (name.Length > 0) devices.Add(new AudioDeviceInfo(name, description));
+        }
+        return devices;
+    }
+
     public PlaybackRequirement GetAvailableFeatures()
     {
         lock (gate)
@@ -747,9 +774,13 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 var w = (int)GetDouble(prefix + "demux-w");
                 var h = (int)GetDouble(prefix + "demux-h");
                 var bitrate = (long)GetDouble(prefix + "demux-bitrate");
+                var selected = IsTrue(MpvNative.GetProperty(player, prefix + "selected"));
+                // mpv marks both subtitle tracks as selected; main-selection 1 is the secondary one.
+                var secondary = type == PlaybackTrackType.Subtitle && selected
+                    && GetDouble(prefix + "main-selection") == 1;
                 tracks.Add(new PlaybackTrack(type.Value, id, MpvNative.GetProperty(player, prefix + "title"),
                     MpvNative.GetProperty(player, prefix + "lang"), MpvNative.GetProperty(player, prefix + "codec"),
-                    IsTrue(MpvNative.GetProperty(player, prefix + "selected")), w, h, bitrate));
+                    selected && !secondary, w, h, bitrate, secondary));
             }
             return tracks;
         }
@@ -764,6 +795,22 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
 
     private void SetOption(string name, string value) =>
         Check(MpvNative.mpv_set_option_string(player, name, value), $"set mpv option '{name}'");
+
+    // Maps the quality preset to a yt-dlp format selector. Auto keeps yt-dlp's default selection.
+    internal static string YtdlFormatForQuality(string quality) => quality switch
+    {
+        "1080" => "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
+        "720" => "bestvideo[height<=720]+bestaudio/best[height<=720]",
+        "audio" => "bestaudio/best",
+        _ => "",
+    };
+
+    private void ApplyStreamOptions()
+    {
+        var format = YtdlFormatForQuality(PlayerSettings.LoadStreamQuality());
+        if (format.Length > 0) SetOption("ytdl-format", format);
+        if (PlayerSettings.LoadBrowserCookies()) SetOption("ytdl-raw-options", "cookies-from-browser=edge");
+    }
 
     private void SetLavfiGraph(AudioVisualisation visualisation)
     {

@@ -62,6 +62,13 @@ internal sealed class WindowsFolderPicker(IntPtr owner) : IFolderPicker
         if (folder == null) return Array.Empty<string>();
         return await MediaFormats.ReadFolderAsync(folder.Path);
     }
+
+    public async Task<string?> PickFolderPathAsync()
+    {
+        var picker = WindowPickers.Folder(owner, PickerLocationId.MusicLibrary);
+        var folder = await picker.PickSingleFolderAsync();
+        return folder?.Path;
+    }
 }
 
 internal sealed class UiDispatcher(DispatcherQueue queue) : IUiDispatcher

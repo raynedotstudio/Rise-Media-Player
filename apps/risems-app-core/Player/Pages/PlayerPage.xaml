@@ -228,7 +228,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE958;" FontSize="18" VerticalAlignment="Center" />
+                            <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xF414;" FontSize="18" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Spacing="2">
                                 <TextBlock x:Uid="Flyout_AudioCd" FontSize="14" />
                                 <TextBlock x:Uid="Flyout_AudioCdDesc" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -264,31 +264,6 @@
                 <ScaleTransform x:Name="VideoAreaScale" ScaleX="1" ScaleY="1" />
             </Grid.RenderTransform>
             <player:MpvVideoView x:Name="VideoView" FillWindow="{x:Bind ViewModel.IsVisualisationActive, Mode=OneWay}" FitMode="{x:Bind ViewModel.FitMode, Mode=OneWay}" />
-            <Border x:Name="PlayPauseOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
-                <FontIcon x:Name="PlayPauseOverlayGlyph" FontFamily="{StaticResource MediaPlayerIcons}" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border x:Name="SeekBackOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,0" Visibility="Collapsed" IsHitTestVisible="False">
-                <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3C;" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border x:Name="SeekForwardOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,48,0" Visibility="Collapsed" IsHitTestVisible="False">
-                <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3D;" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border x:Name="SubtitleOverlay" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,22" Visibility="{x:Bind ViewModel.SubtitleVisibility, Mode=OneWay}" IsHitTestVisible="False" MaxWidth="1200" RenderTransformOrigin="0.5,0.5">
-                <Grid>
-                    <TextBlock x:Name="SubtitleShadowText" Text="{x:Bind ViewModel.SubtitleText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="SubtitleShadowOffset" X="0" Y="2" />
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="SubtitleOverlayText" Text="{x:Bind ViewModel.SubtitleText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" />
-                </Grid>
-            </Border>
-            <Button x:Name="SkipIntroButton" Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,22" Padding="20,12" FontSize="16" CornerRadius="8" Visibility="{x:Bind ViewModel.SkipIntroVisibility, Mode=OneWay}" Click="OnSkipIntroClick">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE893;" FontSize="18" />
-                    <TextBlock x:Name="SkipIntroText" x:Uid="Player_Skip_Intro" />
-                </StackPanel>
-            </Button>
         </Grid>
         <Border x:Name="VisualiserAcrylicBackdrop" Grid.RowSpan="2" Grid.ColumnSpan="2" IsHitTestVisible="False" Visibility="{x:Bind ViewModel.VisualiserBackdropVisibility, Mode=OneWay}">
             <Border.Background>
@@ -332,6 +307,36 @@
                 </StackPanel>
             </Grid>
         </Border>
+        <Grid x:Name="PlayerOverlays" Grid.Row="1" Grid.Column="0" Margin="16,0,16,0" IsHitTestVisible="False">
+            <Border x:Name="PlayPauseOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
+                <FontIcon x:Name="PlayPauseOverlayGlyph" FontFamily="{StaticResource MediaPlayerIcons}" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="SeekBackOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,0" Visibility="Collapsed" IsHitTestVisible="False">
+                <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3C;" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="SeekForwardOverlay" Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,48,0" Visibility="Collapsed" IsHitTestVisible="False">
+                <FontIcon FontFamily="{StaticResource MediaPlayerIcons}" Glyph="&#xED3D;" FontSize="28" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="SubtitleOverlay" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,22" Visibility="{x:Bind ViewModel.SubtitleVisibility, Mode=OneWay}" IsHitTestVisible="False" MaxWidth="1200" RenderTransformOrigin="0.5,0.5">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="SecondarySubtitleOverlayText" Text="{x:Bind ViewModel.SecondarySubtitleText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" Visibility="{x:Bind ViewModel.SecondarySubtitleVisibility, Mode=OneWay}" />
+                    <Grid>
+                        <TextBlock x:Name="SubtitleShadowText" Text="{x:Bind ViewModel.SubtitleText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform>
+                                <TranslateTransform x:Name="SubtitleShadowOffset" X="0" Y="2" />
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                        <TextBlock x:Name="SubtitleOverlayText" Text="{x:Bind ViewModel.SubtitleText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Button x:Name="SkipIntroButton" Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,22" Padding="20,12" FontSize="16" CornerRadius="8" Visibility="{x:Bind ViewModel.SkipIntroVisibility, Mode=OneWay}" Click="OnSkipIntroClick" IsHitTestVisible="True">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <FontIcon Glyph="&#xE893;" FontSize="18" />
+                    <TextBlock x:Name="SkipIntroText" x:Uid="Player_Skip_Intro" />
+                </StackPanel>
+            </Button>
+        </Grid>
         <Grid x:Name="VideoHoverOverlay" Grid.RowSpan="2" Grid.ColumnSpan="2" Visibility="Collapsed" IsHitTestVisible="False">
             <Border VerticalAlignment="Top" Height="120">
                 <Border.Background>
@@ -491,7 +496,22 @@
                             <AppBarButton x:Name="TracksButton" Style="{StaticResource SecondaryControlButtonStyle}" IsEnabled="{x:Bind ViewModel.CanShowTracks, Mode=OneWay}" x:Uid="Transport_Tracks">
                                 <FontIcon Glyph="&#xED1E;" />
                             </AppBarButton>
-                            <AppBarToggleButton x:Name="VideoFitButton" Style="{StaticResource SecondaryControlToggleButtonStyle}" Click="OnVideoFitClick" IsChecked="{x:Bind ViewModel.IsZoomedToFill, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSetVideoFit, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.VideoFitText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.VideoFitText, Mode=OneWay}">
+                            <AppBarButton x:Name="SpeedButton" Style="{StaticResource SecondaryControlButtonStyle}" IsEnabled="{x:Bind ViewModel.CanUseAdvanced, Mode=OneWay}" x:Uid="Transport_Speed">
+                                <FontIcon Glyph="&#xEC57;" />
+                            </AppBarButton>
+                            <AppBarButton x:Name="ShareButton" Style="{StaticResource SecondaryControlButtonStyle}" Click="OnShareButtonClick" IsEnabled="{x:Bind ViewModel.CanOpenFileLocation, Mode=OneWay}" x:Uid="Transport_Share">
+                                <FontIcon Glyph="&#xE72D;" />
+                            </AppBarButton>
+                            <AppBarButton x:Name="CastButton" Style="{StaticResource SecondaryControlButtonStyle}" Click="OnCastButtonClick" IsEnabled="{x:Bind ViewModel.HasMedia, Mode=OneWay}" x:Uid="Transport_Cast">
+                                <FontIcon Glyph="&#xEC15;" />
+                            </AppBarButton>
+                            <AppBarButton x:Name="OpenButton" Style="{StaticResource SecondaryControlButtonStyle}" Click="OnOpenButtonClick" IsEnabled="{x:Bind ViewModel.CanOpenSource, Mode=OneWay}" x:Uid="Transport_Open">
+                                <FontIcon Glyph="&#xE8E5;" />
+                            </AppBarButton>
+                            <AppBarButton x:Name="OpenFileLocationButton" Style="{StaticResource SecondaryControlButtonStyle}" Command="{x:Bind ViewModel.OpenFileLocationCommand}" IsEnabled="{x:Bind ViewModel.CanOpenFileLocation, Mode=OneWay}" x:Uid="Transport_OpenFileLocation">
+                                <FontIcon Glyph="&#xEC50;" />
+                            </AppBarButton>
+                            <AppBarToggleButton x:Name="VideoFitButton" Style="{StaticResource SecondaryControlToggleButtonStyle}" Click="OnVideoFitClick" RightTapped="OnVideoFitRightTapped" Holding="OnVideoFitHolding" IsChecked="{x:Bind ViewModel.IsZoomedToFill, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanSetVideoFit, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.VideoFitText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.VideoFitText, Mode=OneWay}">
                                 <FontIcon Glyph="{x:Bind ViewModel.VideoFitGlyph, Mode=OneWay}" />
                             </AppBarToggleButton>
                             <AppBarToggleButton x:Name="FullScreenButton" Style="{StaticResource SecondaryControlToggleButtonStyle}" Command="{x:Bind ViewModel.ToggleFullScreenCommand}" IsChecked="{x:Bind ViewModel.IsFullScreen, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.FullScreenText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.FullScreenText, Mode=OneWay}">
@@ -571,11 +591,13 @@
         <!-- Lyrics content is provided by the lyrics extension and added in code-behind. -->
         <Grid x:Name="LyricsPanel" HorizontalAlignment="Stretch" Padding="4,8,4,0" Visibility="Collapsed" />
 
-            <Grid x:Name="SettingsPanel" HorizontalAlignment="Stretch" MinWidth="280" Padding="0" Visibility="Collapsed">
+            <Grid x:Name="SettingsPanel" HorizontalAlignment="Stretch" MinWidth="280" Padding="24" Visibility="Collapsed">
                 <Grid.Background>
                     <SolidColorBrush Color="{ThemeResource LayerFillColorDefault}" />
                 </Grid.Background>
             </Grid>
+
+            <Grid x:Name="VideoPanel" HorizontalAlignment="Stretch" MinWidth="280" Padding="16,16,16,0" Visibility="Collapsed" />
 
             <Grid x:Name="QueuePanel" HorizontalAlignment="Stretch" Padding="16,16,16,0" Visibility="Collapsed">
                     <Grid x:Name="LegacyQueueGrid" RowSpacing="8">

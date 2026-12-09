@@ -1,0 +1,122 @@
+<UserControl x:Class="Rise.App.Player.SettingsLibraryPage"
+    x:Name="Page"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:local="using:Rise.App.Player"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls">
+
+    <UserControl.Resources>
+        <Style x:Key="SettingsSectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,24,0,8" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+        </Style>
+
+        <DataTemplate x:Key="MusicFolderTemplate" x:DataType="x:String">
+            <controls:SettingsCard
+                Description="{x:Bind}"
+                Header="{x:Bind local:LibraryFolderHelper.GetFolderName((x:String))}">
+                <Button
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    Command="{Binding ViewModel.RemoveMusicFolderCommand, ElementName=Page}"
+                    CommandParameter="{x:Bind}"
+                    ToolTipService.ToolTip="Remove folder"
+                    Content="&#xE711;"
+                    FontFamily="Segoe Fluent Icons" />
+            </controls:SettingsCard>
+        </DataTemplate>
+
+        <DataTemplate x:Key="VideoFolderTemplate" x:DataType="x:String">
+            <controls:SettingsCard
+                Description="{x:Bind}"
+                Header="{x:Bind local:LibraryFolderHelper.GetFolderName((x:String))}">
+                <Button
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    Command="{Binding ViewModel.RemoveVideoFolderCommand, ElementName=Page}"
+                    CommandParameter="{x:Bind}"
+                    ToolTipService.ToolTip="Remove folder"
+                    Content="&#xE711;"
+                    FontFamily="Segoe Fluent Icons" />
+            </controls:SettingsCard>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="2">
+        <StackPanel.ChildrenTransitions>
+            <TransitionCollection>
+                <RepositionThemeTransition />
+            </TransitionCollection>
+        </StackPanel.ChildrenTransitions>
+        <!-- Libraries -->
+        <StackPanel x:Name="LibrariesSection" Spacing="2">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionLibraries" />
+
+            <controls:SettingsExpander
+                x:Name="MusicLibraryExpander"
+                x:Uid="Settings_MusicLibraryLocations"
+                ItemTemplate="{StaticResource MusicFolderTemplate}"
+                ItemsSource="{x:Bind ViewModel.MusicLibraryFolders, Mode=OneWay}"
+                Description="{x:Bind local:LibraryFolderHelper.GetLocationCount(ViewModel.MusicLibraryFolders.Count), Mode=OneWay}">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE8D6;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <Button x:Name="AddMusicFolderButton" x:Uid="Settings_AddMusicFolder" Command="{x:Bind ViewModel.AddMusicFolderCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
+                        <TextBlock x:Uid="Settings_AddFolderText" />
+                    </StackPanel>
+                </Button>
+            </controls:SettingsExpander>
+
+            <controls:SettingsExpander
+                x:Name="VideoLibraryExpander"
+                x:Uid="Settings_VideoLibraryLocations"
+                ItemTemplate="{StaticResource VideoFolderTemplate}"
+                ItemsSource="{x:Bind ViewModel.VideoLibraryFolders, Mode=OneWay}"
+                Description="{x:Bind local:LibraryFolderHelper.GetLocationCount(ViewModel.VideoLibraryFolders.Count), Mode=OneWay}">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE8B2;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <Button x:Name="AddVideoFolderButton" x:Uid="Settings_AddVideoFolder" Command="{x:Bind ViewModel.AddVideoFolderCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
+                        <TextBlock x:Uid="Settings_AddFolderText" />
+                    </StackPanel>
+                </Button>
+            </controls:SettingsExpander>
+        </StackPanel>
+        <!-- AMM -->
+        <StackPanel x:Name="AmmSection" Spacing="2">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAmm" />
+
+            <controls:SettingsExpander
+                x:Name="AmmContextMenuExpander"
+                x:Uid="Settings_AmmMenu">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE8A5;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <ToggleSwitch x:Name="AmmShowMenuToggle" x:FieldModifier="internal" Toggled="OnAmmContextMenuToggled" />
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard
+                        x:Uid="Settings_AmmProperties">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xF0E3;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="AmmShowPropertiesToggle" x:FieldModifier="internal" Toggled="OnAmmContextMenuToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard
+                        x:Uid="Settings_AmmConvert">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8AB;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="AmmShowConvertToggle" x:FieldModifier="internal" Toggled="OnAmmContextMenuToggled" />
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

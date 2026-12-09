@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+
+namespace Rise.App.Player;
+
+internal sealed class SidebarItem
+{
+    public string Id { get; set; } = string.Empty;
+    public bool Visible { get; set; } = true;
+}
+
+internal sealed class SidebarSection
+{
+    public string Id { get; set; } = string.Empty;
+    public bool Visible { get; set; } = true;
+    public bool ShowHeader { get; set; } = true;
+    public List<SidebarItem> Items { get; set; } = new();
+}
+
+internal static class SidebarLayout
+{
+    // Item and section identifiers are the same tags used by ContentHubWindow.xaml.
+    public const string SectionGeneral = "general";
+    public const string SectionMusic = "music";
+    public const string SectionVideos = "videos";
+
+    public static readonly string[] DefaultSectionOrder = { SectionGeneral, SectionMusic, SectionVideos };
+
+    private static readonly Dictionary<string, string[]> DefaultItems = new()
+    {
+        [SectionGeneral] = new[] { "home", "playlists", "devices" },
+        [SectionMusic] = new[] { "songs", "albums", "artists", "genres" },
+        [SectionVideos] = new[] { "videos" },
+    };
+
+    public static List<SidebarSection> Default()
+    {
+        var sections = new List<SidebarSection>();
+        foreach (var id in DefaultSectionOrder)
+        {
+            sections.Add(new SidebarSection
+            {
+                Id = id,
+                Items = DefaultItems[id].Select(i => new SidebarItem { Id = i }).ToList(),
+            });
+        }
+        return sections;
+    }
+
+    // Reconciles a stored layout with the known items: drops unknown entries, appends missing ones.
+    public static List<SidebarSection> Normalise(List<SidebarSection>? stored)
+    {
+        var result = Default();
+        if (stored is null) return result;
+
+        var ordered = new List<SidebarSection>();
+        foreach (var s in stored)
+        {
+            var match = result.FirstOrDefault(r => r.Id == s.Id);
+            if (match is null || ordered.Any(o => o.Id == s.Id)) continue;
+            match.Visible = s.Visible;
+            match.ShowHeader = s.ShowHeader;
+            var known = DefaultItems[match.Id];
+            var items = new List<SidebarItem>();
+            foreach (var it in s.Items ?? new List<SidebarItem>())
+            {
+                if (!known.Contains(it.Id) || items.Any(x => x.Id == it.Id)) continue;
+                items.Add(new SidebarItem { Id = it.Id, Visible = it.Visible });
+            }
+            foreach (var id in known)
+                if (!items.Any(x => x.Id == id)) items.Add(new SidebarItem { Id = id });
+            match.Items = items;
+            ordered.Add(match);
+        }
+        foreach (var r in result)
+            if (!ordered.Any(o => o.Id == r.Id)) ordered.Add(r);
+        return ordered;
+    }
+
+    public static string Serialise(List<SidebarSection> sections) => JsonSerializer.Serialize(sections);
+
+    public static List<SidebarSection>? Deserialise(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<List<SidebarSection>>(json); }
+        catch (JsonException) { return null; }
+    }
+}

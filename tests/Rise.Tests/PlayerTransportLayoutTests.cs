@@ -15,8 +15,8 @@ public sealed class PlayerTransportLayoutTests
         [TransportControl.Time] = 72,
     };
 
-    private static TransportControl Calculate(double width, bool video = true, bool timeOnSeekBar = false) =>
-        PlayerTransportLayout.Calculate(width, Widths, 44, video, TransportLayoutModel.Default(), timeOnSeekBar);
+    private static TransportControl Calculate(double width, bool video = true, bool timeOnSeekBar = false, bool shuffleRepeatInQueue = true) =>
+        PlayerTransportLayout.Calculate(width, Widths, 44, video, TransportLayoutModel.Default(), timeOnSeekBar, shuffleRepeatInQueue);
 
     [TestMethod]
     public void PreviousAndNextAreKeptAtAnyWidth()
@@ -44,9 +44,35 @@ public sealed class PlayerTransportLayoutTests
     }
 
     [TestMethod]
+    public void OverflowSectionControlsNeverShowOnTheBar()
+    {
+        var layout = TransportLayoutModel.Default();
+        layout.Move(TransportControl.Volume, TransportSection.Overflow, 0);
+        var controls = PlayerTransportLayout.Calculate(2000, Widths, 44, true, layout, false, true);
+        Assert.IsFalse(controls.HasFlag(TransportControl.Volume));
+        Assert.IsTrue(PlayerTransportLayout.OverflowOnly(layout).HasFlag(TransportControl.Volume));
+    }
+
+    [TestMethod]
     public void TimeLeavesTheBarWhenItIsOnTheSeekBar()
     {
         Assert.IsFalse(Calculate(2000, timeOnSeekBar: true).HasFlag(TransportControl.Time));
         Assert.IsTrue(Calculate(2000, timeOnSeekBar: false).HasFlag(TransportControl.Time));
+    }
+
+    [TestMethod]
+    public void ShuffleAndRepeatStayOffTheBarWhenShownInQueue()
+    {
+        var controls = Calculate(2000, shuffleRepeatInQueue: true);
+        Assert.IsFalse(controls.HasFlag(TransportControl.Shuffle));
+        Assert.IsFalse(controls.HasFlag(TransportControl.Repeat));
+    }
+
+    [TestMethod]
+    public void ShuffleAndRepeatMoveToTheBarWhenNotShownInQueue()
+    {
+        var controls = Calculate(2000, shuffleRepeatInQueue: false);
+        Assert.IsTrue(controls.HasFlag(TransportControl.Shuffle));
+        Assert.IsTrue(controls.HasFlag(TransportControl.Repeat));
     }
 }

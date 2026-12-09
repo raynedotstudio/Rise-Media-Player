@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Rise.App.Player.Services;
 using Rise.App.Player.ViewModels;
 
@@ -20,6 +21,7 @@ internal static class ExtensionDialogs
             PrimaryButtonText = Strings.Get("Settings_InstallExtensionConfirm.PrimaryButtonText"),
             CloseButtonText = Strings.Get("Settings_InstallExtensionConfirm.CloseButtonText"),
             DefaultButton = ContentDialogButton.Primary,
+            Background = (Brush)Application.Current.Resources["AcrylicBackgroundFillColorDefaultBrush"],
             XamlRoot = xamlRoot
         };
         return await confirm.ShowAsync() == ContentDialogResult.Primary;
@@ -60,6 +62,7 @@ internal static class ExtensionDialogs
             PrimaryButtonText = Strings.Get("Settings_RemoveExtensionConfirm.PrimaryButtonText"),
             CloseButtonText = Strings.Get("Settings_RemoveExtensionConfirm.CloseButtonText"),
             DefaultButton = ContentDialogButton.Close,
+            Background = (Brush)Application.Current.Resources["AcrylicBackgroundFillColorDefaultBrush"],
             XamlRoot = xamlRoot
         };
         if (await confirm.ShowAsync() != ContentDialogResult.Primary) return false;

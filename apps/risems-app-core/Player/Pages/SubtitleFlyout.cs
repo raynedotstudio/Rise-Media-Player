@@ -87,6 +87,9 @@ internal sealed class SubtitleFlyout
         if (moreShown.Count > 0)
             subtitlePage.Children.Add(SubMenuRow(Strings.Get("Menu_Other_Languages.Text"),
                 () => ShowMoreLanguagesPage(tracks, moreShown)));
+        if (tracks.Count > 1)
+            subtitlePage.Children.Add(SubMenuRow(Strings.Get("Menu_Secondary_Subtitles.Text"),
+                () => ShowSecondarySubtitlesPage(tracks)));
         subtitlePage.Children.Add(SubMenuRow(Strings.Get("Menu_Subtitle_Options.Text"),
             () => ShowTimingPage(Strings.Get("Menu_Subtitle_Options.Text"), "sub-delay")));
         subtitlePage.Children.Add(SubMenuRow(Strings.Get("Menu_Load_Subtitle.Text"), () =>
@@ -196,6 +199,30 @@ internal sealed class SubtitleFlyout
         Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
         Margin = new Thickness(12, 4, 12, 4)
     };
+
+    // Second subtitle track shown alongside the primary one; Off clears it.
+    private void ShowSecondarySubtitlesPage(IReadOnlyList<PlaybackTrack> tracks)
+    {
+        var secondary = tracks.FirstOrDefault(t => t.IsSecondary);
+        var items = new List<ListViewItem> { Item(Strings.Get("Menu_Off.Text"), NoTrack) };
+        items.AddRange(tracks.Where(t => !t.IsSelected).Select(t => Item(t.Label, TrackId(t))));
+        var list = TrackList(items, secondary == null ? NoTrack : TrackId(secondary), parameter =>
+        {
+            model.SelectSecondarySubtitleTrackCommand.Execute(parameter);
+            flyout.Hide();
+        });
+        var page = new StackPanel
+        {
+            Spacing = 8,
+            Margin = new Thickness(4, 0, 4, 8),
+            Children =
+            {
+                SecondaryPageHeader(Strings.Get("Menu_Secondary_Subtitles.Text"), ShowMainPage),
+                list
+            }
+        };
+        Navigate(page);
+    }
 
     // Shows the non-system languages in a sub-page.
     private void ShowMoreLanguagesPage(IReadOnlyList<PlaybackTrack> tracks, IReadOnlyList<PlaybackTrack> others)

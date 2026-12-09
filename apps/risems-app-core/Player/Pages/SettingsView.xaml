@@ -4,73 +4,75 @@
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
     <Grid x:Name="RootGrid">
-        <ScrollViewer Padding="16,0,16,0" VerticalScrollBarVisibility="Auto">
-            <Grid HorizontalAlignment="Center" VerticalAlignment="Top" MaxWidth="920">
-            <StackPanel Spacing="2" HorizontalAlignment="Stretch" Padding="0,0,0,28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-                <Grid Margin="0,24,0,4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="SettingsTitle" x:Uid="Settings_Title" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" VerticalAlignment="Center" />
-                    <!-- The command bar collapses extra buttons into its overflow menu when the sidebar is narrow. -->
-                    <CommandBar x:Name="SettingsCommandBar" Grid.Column="1" DefaultLabelPosition="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0" Padding="0" Background="Transparent" IsOpen="False">
-                        <AppBarButton x:Name="ManageExtensionsButton" x:Uid="Settings_ManageExtensionsCommand" Click="OnManageExtensionsClick">
-                            <AppBarButton.Icon>
-                                <FontIcon Glyph="&#xE90F;" />
-                            </AppBarButton.Icon>
-                        </AppBarButton>
-                        <AppBarButton x:Name="FeedbackButton" x:Uid="Settings_FeedbackCommand" Visibility="Collapsed" Click="OnFeedbackClick">
-                            <AppBarButton.Icon>
-                                <FontIcon Glyph="&#xED15;" FontSize="14" />
-                            </AppBarButton.Icon>
-                        </AppBarButton>
-                        <CommandBar.SecondaryCommands>
-                            <AppBarButton x:Name="ResetSettingsButton" x:Uid="Settings_ResetButton" Click="OnResetSettingsClick">
-                                <AppBarButton.Icon>
-                                    <FontIcon Glyph="&#xE7A7;" />
-                                </AppBarButton.Icon>
-                            </AppBarButton>
-                            <AppBarButton x:Name="LanguageMenuButton" x:Uid="Settings_LanguageCommand" Click="OnLanguageMenuClick">
-                                <AppBarButton.Icon>
-                                    <FontIcon Glyph="&#xE774;" />
-                                </AppBarButton.Icon>
-                            </AppBarButton>
-                        </CommandBar.SecondaryCommands>
-                    </CommandBar>
+        <NavigationView
+            x:Name="SettingsNavView"
+            Grid.Row="0"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            PaneDisplayMode="Top"
+            SelectionChanged="OnSettingsNavSelectionChanged">
+            <NavigationView.Resources>
+                <!-- Override NavigationView content background to enable Mica -->
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                <!-- Remove NavigationView content border -->
+                <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0,0,0,0</Thickness>
+                <!-- Remove TopNavGrid side margins -->
+                <Thickness x:Key="TopNavigationViewTopNavGridMargin">0,0</Thickness>
+            </NavigationView.Resources>
+            <NavigationView.PaneHeader>
+                <TextBlock x:Name="SettingsTitle" Margin="0,0,0,0" FontSize="32" FontWeight="SemiBold" OpticalMarginAlignment="TrimSideBearings" x:Uid="Settings_Title" />
+            </NavigationView.PaneHeader>
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="LibrarySegment" Tag="0">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEA69;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="PlaybackSegment" Tag="1">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE768;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="PersonaliseSegment" Tag="2">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE771;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="AboutSegment" Tag="3">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE946;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+        </NavigationView>
+
+        <ScrollViewer Grid.Row="1" Padding="0" Margin="0,12,-56,0" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+            <Grid HorizontalAlignment="Stretch" VerticalAlignment="Top">
+            <StackPanel Spacing="2" HorizontalAlignment="Stretch">
+                <StackPanel.ChildrenTransitions>
+                    <TransitionCollection>
+                        <RepositionThemeTransition IsStaggeringEnabled="False" />
+                    </TransitionCollection>
+                </StackPanel.ChildrenTransitions>
+
+
+
+
+
+                <Grid Margin="0,4,0,0">
+                    <!-- Settings search is disabled for now.
+                    <AutoSuggestBox x:Name="SettingsSearchBox" x:Uid="Settings_SearchBox" DisplayMemberPath="Label" QueryIcon="Find" VerticalAlignment="Center" TextChanged="OnSettingsSearchTextChanged" SuggestionChosen="OnSettingsSearchSuggestionChosen" QuerySubmitted="OnSettingsSearchQuerySubmitted" />
+                    -->
                 </Grid>
 
-                <StackPanel Spacing="8" Margin="0,8,0,0">
-                    <!-- The segmented bar gets its own row so it is never squeezed to a negative width in the narrow sidebar. -->
-                    <controls:Segmented x:Name="segmentedControl"
-                        HorizontalAlignment="Stretch"
-                        SelectionChanged="OnSegmentChanged"
-                        SelectedIndex="1">
-                        <controls:SegmentedItem x:Name="LibrarySegment" MinWidth="64" IsEnabled="False">
-                            <controls:SegmentedItem.Icon>
-                                <FontIcon Glyph="&#xEA69;" />
-                            </controls:SegmentedItem.Icon>
-                        </controls:SegmentedItem>
-                        <controls:SegmentedItem x:Name="PlaybackSegment" MinWidth="64">
-                            <controls:SegmentedItem.Icon>
-                                <FontIcon Glyph="&#xE768;" />
-                            </controls:SegmentedItem.Icon>
-                        </controls:SegmentedItem>
-                        <controls:SegmentedItem x:Name="PersonaliseSegment" MinWidth="64">
-                            <controls:SegmentedItem.Icon>
-                                <FontIcon Glyph="&#xE771;" />
-                            </controls:SegmentedItem.Icon>
-                        </controls:SegmentedItem>
-                        <controls:SegmentedItem x:Name="AboutSegment" MinWidth="64">
-                            <controls:SegmentedItem.Icon>
-                                <FontIcon Glyph="&#xE946;" />
-                            </controls:SegmentedItem.Icon>
-                        </controls:SegmentedItem>
-                    </controls:Segmented>
-                </StackPanel>
-
-                <Frame x:Name="SettingsFrame" Margin="0,8,0,0" />
+                <Frame x:Name="SettingsFrame" Margin="0,-16,56,56" />
             </StackPanel>
             </Grid>
         </ScrollViewer>

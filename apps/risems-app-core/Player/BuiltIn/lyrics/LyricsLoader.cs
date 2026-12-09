@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+namespace Rise.Lyrics;
+
+// Owns the whole lyric load for one track: local file, online fallback, embed, credits and display rows.
+internal sealed class LyricsLoader
+{
+    internal const string UnisonSource = "Unison";
+    internal const string LrclibSource = "LRCLIB";
+
+    private int version;
+    private IReadOnlyList<LyricLine> lines = Array.Empty<LyricLine>();
+    private IReadOnlyList<LyricLineDto> displayLines = Array.Empty<LyricLineDto>();
+    private string source = "";
+    private string submitter = "";
+    private string submitterKeyId = "";
+    private string videoId = "";
+
+    internal string PlainText => string.Join(Environment.NewLine, lines.Select(l => l.Text));
+
+    // Index of the last timed display row that has started at this position, or -1 before the first one.
+    internal int ActiveIndex(long positionMs)
+    {
+        var active = -1;
+        for (var i = 0; i < displayLines.Count; i++)
+        {
+            var row = displayLines[i];
+            if (!row.HasTimestamp) continue;
+            if (row.TimeMs > positionMs) break;
+            active = i;
+        }
+        return active;
+    }
+
+    internal async Task<LyricsStateDto> LoadAsync(LoadRequest request)
+    {
+        var token = ++version;
+        lines = Array.Empty<LyricLine>();
+        source = submitter = submitterKeyId = videoId = "";
+
+        var local = await Task.Run(() => LyricFileReader.Load(request.Path));
+        if (token != version) return Snapshot();
+        lines = local;
+
+        if (lines.Count == 0 && request.InternetFallback && !string.IsNullOrWhiteSpace(request.Title))
+        {
+            try
+            {
+                await FetchOnlineAsync(request);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Online lyrics failed: {ex}");
+            }
+            if (token != version) return Snapshot();
+        }
+
+        displayLines = BuildDisplayLines(request);
+        return Snapshot();
+    }
+
+    // Tries Unison, then LRCLIB. Sets the source and submitter fields for whichever one returns lyrics.
+    private async Task FetchOnlineAsync(LoadRequest request)
+    {
+        var duration = await Task.Run(() => LyricFileReader.GetDurationSeconds(request.Path));
+
+        if (request.Unison)
+        {
+            var plain = await OnlineLyrics.TryFetchPlainAsync(request.Title, request.Artist, request.Album, duration);
+            var referenceLines = plain?.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
+            var unison = await UnisonLyrics.TryFetchAsync(request.Title, request.Artist, request.Album, referenceLines);
+            if (unison != null)
+            {
+                lines = unison.Lines;
+                source = UnisonSource;
+                submitter = unison.Submitter;
+                submitterKeyId = unison.SubmitterKeyId;
+                videoId = unison.VideoId;
+                return;
+            }
+        }
+
+        if (request.Lrclib)
+        {
+            var online = await OnlineLyrics.TryFetchAsync(request.Title, request.Artist, request.Album, duration);
+            if (online != null)
+            {
+                lines = online.Lines;
+                source = LrclibSource;
+                if (request.Embed)
+                {
+                    var syncedText = online.SyncedText;
+                    _ = Task.Run(() => LyricFileReader.TryEmbed(request.Path, syncedText));
+                }
+            }
+        }
+    }
+
+    // Leading "..." when the first lyric starts after 0, and a credits block after the last lyric. Display only, never saved.
+    private IReadOnlyList<LyricLineDto> BuildDisplayLines(LoadRequest request)
+    {
+        var rows = new List<LyricLineDto>();
+        if (lines.Count == 0) return rows;
+
+        var first = lines.FirstOrDefault(l => l.HasTimestamp);
+        if (first != null && first.TimeMs > 0) rows.Add(new LyricLineDto(0, "...", true, null));
+
+        rows.AddRange(LyricsWire.ToDto(lines));
+
+        var credits = BuildCredits(request);
+        if (!string.IsNullOrEmpty(credits))
+        {
+            var last = lines.LastOrDefault(l => l.HasTimestamp);
+            rows.Add(new LyricLineDto((last?.TimeMs ?? 0) + 1, credits, last != null, null));
+        }
+        return rows;
+    }
+
+    private static string BuildCredits(LoadRequest request)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(request.Title)) parts.Add(request.Title);
+        if (!string.IsNullOrWhiteSpace(request.Album)) parts.Add(request.Album);
+        if (!string.IsNullOrWhiteSpace(request.Artist)) parts.Add(request.Artist);
+        var writers = LyricFileReader.ReadComposers(request.Path);
+        if (writers.Count > 0) parts.Add(ResourceStrings.Format("Lyrics_Written_By", string.Join(", ", writers)));
+        return string.Join(Environment.NewLine, parts);
+    }
+
+    private LyricsStateDto Snapshot() => new(
+        displayLines,
+        IsLoading: false,
+        HasMedia: true,
+        Source: source,
+        VideoId: videoId,
+        Submitter: submitter,
+        SubmitterKeyId: submitterKeyId);
+}
+
+// What the player asks for when a track starts. Settings are passed in so the extension does not read the player's settings file.
+internal sealed record LoadRequest(
+    string Path,
+    string Title,
+    string Artist,
+    string Album,
+    bool InternetFallback,
+    bool Unison,
+    bool Lrclib,
+    bool Embed);

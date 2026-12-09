@@ -8,7 +8,8 @@ internal enum TransportControl
 {
     None = 0, Play = 1, Previous = 2, Next = 4, Time = 8, Mute = 16,
     Volume = 32, Repeat = 64, Tracks = 128, Fit = 256, FullScreen = 512,
-    SkipBack = 1024, SkipForward = 2048, Shuffle = 4096, Queue = 8192, Lyrics = 16384, Chapters = 32768, Settings = 65536
+    SkipBack = 1024, SkipForward = 2048, Shuffle = 4096, Queue = 8192, Lyrics = 16384, Chapters = 32768, Settings = 65536,
+    Speed = 131072, Share = 262144, Cast = 524288, Open = 1048576, OpenFileLocation = 2097152
 }
 
 // Decides which now-playing bar controls are shown, from their measured widths. Previous and next are never dropped;
@@ -27,21 +28,43 @@ internal static class PlayerTransportLayout
         TransportControl.Volume, TransportControl.Time, TransportControl.FullScreen, TransportControl.Settings
     };
 
-    // Queue-header controls: they are not part of the bar, so they never take bar width.
-    private static readonly TransportControl Always = TransportControl.Play | TransportControl.Previous | TransportControl.Next
-        | TransportControl.Repeat | TransportControl.Shuffle;
+    // Always on the bar. Shuffle and repeat are added here only when they are not shown in the queue header.
+    private static readonly TransportControl Always = TransportControl.Play | TransportControl.Previous | TransportControl.Next;
+
+    private static readonly TransportControl ShuffleAndRepeat = TransportControl.Repeat | TransportControl.Shuffle;
 
     // widths: the measured outer width of each bar control. fixedRightWidth: controls that always sit at the right end.
     internal static TransportControl Calculate(double availableWidth, IReadOnlyDictionary<TransportControl, double> widths,
-        double fixedRightWidth, bool video, TransportLayoutModel layout, bool timeOnSeekBar)
+        double fixedRightWidth, bool video, TransportLayoutModel layout, bool timeOnSeekBar, bool shuffleRepeatInQueue)
     {
         var controls = Always | TransportControl.Volume | TransportControl.Queue | TransportControl.FullScreen | TransportControl.Settings;
+        if (shuffleRepeatInQueue) controls |= ShuffleAndRepeat;
         if (!timeOnSeekBar) controls |= TransportControl.Time;
         controls |= video
             ? TransportControl.Tracks | TransportControl.Chapters | TransportControl.SkipBack | TransportControl.SkipForward | TransportControl.Fit
             : TransportControl.Lyrics;
+        controls |= BarControls(layout, shuffleRepeatInQueue);
+        controls &= ~OverflowOnly(layout);
         while (!Fits(controls, availableWidth, widths, fixedRightWidth, layout) && TryDropNext(ref controls)) { }
         return controls;
+    }
+
+    // Controls the user placed in a bar section. They are candidates for the bar, subject to the width fit.
+    internal static TransportControl BarControls(TransportLayoutModel layout, bool shuffleRepeatInQueue)
+    {
+        var result = TransportControl.None;
+        foreach (var section in new[] { TransportSection.Left, TransportSection.Center, TransportSection.Right })
+            foreach (var control in layout.Items(section)) result |= control;
+        if (!shuffleRepeatInQueue) return result;
+        return result & ~ShuffleAndRepeat;
+    }
+
+    // Controls the user placed in the overflow row. They never appear on the bar, only in the ... menu.
+    internal static TransportControl OverflowOnly(TransportLayoutModel layout)
+    {
+        var result = TransportControl.None;
+        foreach (var control in layout.Items(TransportSection.Overflow)) result |= control;
+        return result;
     }
 
     private static bool Fits(TransportControl controls, double availableWidth, IReadOnlyDictionary<TransportControl, double> widths,
