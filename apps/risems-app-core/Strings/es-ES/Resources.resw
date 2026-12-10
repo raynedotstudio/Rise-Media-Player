@@ -928,6 +928,55 @@
   <data name="Settings_SectionLibraries.Text" xml:space="preserve">
     <value>Bibliotecas</value>
   </data>
+  <data name="Settings_SectionPrivacy.Text" xml:space="preserve">
+    <value>Privacidad</value>
+  </data>
+  <data name="Settings_ShowRecentMedia.Header" xml:space="preserve">
+    <value>Mostrar medios recientes</value>
+  </data>
+  <data name="Settings_ShowRecentMedia.Description" xml:space="preserve">
+    <value>Ver los medios reproducidos recientemente en la p
+á
+gina de inicio</value>
+  </data>
+  <data name="Settings_ClearRecentMedia.Header" xml:space="preserve">
+    <value>Borrar el historial de medios recientes</value>
+  </data>
+  <data name="Settings_ClearRecentMediaButton.Content" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
+  <data name="Settings_PlaybackPositionHistory.Header" xml:space="preserve">
+    <value>Historial de posici
+ó
+n de reproducci
+ó
+n</value>
+  </data>
+  <data name="Settings_PlaybackPositionHistory.Description" xml:space="preserve">
+    <value>Guardar mi historial de posici
+ó
+n de reproducci
+ó
+n en este dispositivo para continuar donde lo dej
+é
+</value>
+  </data>
+  <data name="Settings_ClearPlaybackPositionHistory.Header" xml:space="preserve">
+    <value>Borrar el historial de posici
+ó
+n de reproducci
+ó
+n del dispositivo</value>
+  </data>
+  <data name="Settings_ClearPlaybackPositionHistoryButton.Content" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
+  <data name="Settings_AlwaysResume.Header" xml:space="preserve">
+    <value>Reanudar siempre la sesión anterior</value>
+  </data>
+  <data name="Settings_AlwaysResume.Description" xml:space="preserve">
+    <value>Reanudar automáticamente la reproducción del medio desde la última posición detenida al abrirlo</value>
+  </data>
   <data name="Settings_MusicLibraryLocations.Header" xml:space="preserve">
     <value>Ubicaciones de la biblioteca de m&#250;sica</value>
   </data>
@@ -1774,4 +1823,112 @@
     <value>Desconocido</value>
   </data>
   <data name="Settings_SearchBox.PlaceholderText" xml:space="preserve"><value>Buscar ajustes</value></data>
+  <data name="Settings_OnScreenControlsHeader.Text" xml:space="preserve">
+    <value>Controles en pantalla</value>
+  </data>
+  <data name="Settings_OnScreenControls.Header" xml:space="preserve">
+    <value>Controles en pantalla</value>
+  </data>
+  <data name="Settings_OnScreenControls.Description" xml:space="preserve">
+    <value>Mostrar u ocultar la barra de reproducción y personalizar su diseño.</value>
+  </data>
+  <data name="Settings_ShowControlsWhenPaused.Header" xml:space="preserve">
+    <value>Mostrar controles en pausa</value>
+  </data>
+  <data name="Settings_ShowControlsWhenPaused.Description" xml:space="preserve">
+    <value>Mantener los controles en pantalla visibles mientras la reproducción está en pausa.</value>
+  </data>
+  <data name="Settings_DismissControlsAfter.Header" xml:space="preserve">
+    <value>Ocultar controles después de</value>
+  </data>
+  <data name="Settings_DismissControlsAfter.Description" xml:space="preserve">
+    <value>Tiempo que los controles en pantalla permanecen visibles tras tu última interacción.</value>
+  </data>
+  <data name="Settings_DismissNever.Content" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="Settings_Dismiss3s.Content" xml:space="preserve">
+    <value>3 segundos</value>
+  </data>
+  <data name="Settings_Dismiss5s.Content" xml:space="preserve">
+    <value>5 segundos</value>
+  </data>
+  <data name="Settings_Dismiss10s.Content" xml:space="preserve">
+    <value>10 segundos</value>
+  </data>
+  <data name="Settings_Dismiss30s.Content" xml:space="preserve">
+    <value>30 segundos</value>
+  </data>
+  <data name="Settings_CustomiseControls.Header" xml:space="preserve">
+    <value>Personalizar controles</value>
+  </data>
+  <data name="Settings_CustomiseControls.Description" xml:space="preserve">
+    <value>Organiza los botones de la barra de reproducción y elige qué muestra.</value>
+  </data>
+  <data name="Settings_CustomiseControlsButton.Content" xml:space="preserve">
+    <value>Personalizar controles</value>
+  </data>
+  <data name="Settings_CustomiseControlsDialog.Title" xml:space="preserve">
+    <value>Personalizar controles</value>
+  </data>
+  <data name="Settings_CustomiseControlsDialog.CloseButtonText" xml:space="preserve">
+    <value>Listo</value>
+  </data>
+  <data name="Settings_CustomiseControlsDialogHint.Text" xml:space="preserve">
+    <value>Arrastra los controles para reorganizarlos. Guarda un diseño como preajuste para restaurarlo después.</value>
+  </data>
+  <data name="Settings_ControlsLeft.Text" xml:space="preserve">
+    <value>Izquierda</value>
+  </data>
+  <data name="Settings_ControlsCentre.Text" xml:space="preserve">
+    <value>Centro</value>
+  </data>
+  <data name="Settings_ControlsRight.Text" xml:space="preserve">
+    <value>Derecha</value>
+  </data>
+  <data name="Settings_ControlsOverflow.Text" xml:space="preserve">
+    <value>Desbordamiento (solo en el menú ...)</value>
+  </data>
+  <data name="Settings_TimeOnSeekBar.Header" xml:space="preserve">
+    <value>Tiempo en la barra de progreso</value>
+  </data>
+  <data name="Settings_TimeOnSeekBar.Description" xml:space="preserve">
+    <value>Muestra el tiempo transcurrido o restante a la izquierda de la barra y el total a la derecha.</value>
+  </data>
+  <data name="Settings_ShuffleRepeatInQueue.Header" xml:space="preserve">
+    <value>Mostrar aleatorio y repetir en la cola</value>
+  </data>
+  <data name="Settings_ShuffleRepeatInQueue.Description" xml:space="preserve">
+    <value>Si está desactivado, aleatorio y repetir se mueven a la barra de reproducción, donde puedes colocarlos con los demás controles.</value>
+  </data>
+  <data name="Settings_ControlsPreset.Header" xml:space="preserve">
+    <value>Preajuste</value>
+  </data>
+  <data name="Settings_ControlsPreset.Description" xml:space="preserve">
+    <value>El predeterminado es el diseño integrado. Personalizado conserva tus cambios a medida que los haces.</value>
+  </data>
+    <data name="Settings_VolumeBoost.Header" xml:space="preserve">
+    <value>Amplificación del volumen</value>
+  </data>
+  <data name="Settings_VolumeBoost.Description" xml:space="preserve">
+    <value>Permite que el volumen máximo supere el 100%</value>
+  </data>
+  <data name="Settings_VolumeBoost_None.Text" xml:space="preserve">
+    <value>Ninguna</value>
+  </data>
+  <data name="Settings_AutoResize.Header" xml:space="preserve">
+    <value>Ajuste automático de tamaño</value>
+  </data>
+  <data name="Settings_AutoResize.Description" xml:space="preserve">
+    <value>Ajusta el tamaño de la ventana para que coincida mejor con la resolución nativa del vídeo o con la reproducción</value>
+  </data>
+  <data name="Settings_AutoResize_Never.Content" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="Settings_AutoResize_Always.Content" xml:space="preserve">
+    <value>Siempre</value>
+  </data>
+  <data name="Settings_AutoResize_OnLaunch.Content" xml:space="preserve">
+    <value>Al iniciar</value>
+  </data>
 </root>

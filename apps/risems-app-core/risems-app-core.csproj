@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets\App\App.ico</ApplicationIcon>
@@ -24,7 +24,7 @@
   <ItemGroup>
     <Compile Include="App.xaml.cs;ShellWindow.xaml.cs;NoticeItem.cs;Player\**\*.cs" />
     <Page Remove="**\*.xaml" />
-    <Page Include="ShellWindow.xaml;Player\Controls\ChapterProgressBar.xaml;Player\Pages\AlbumsHubPage.xaml;Player\Pages\HomePage.xaml;Player\Pages\PlayerPage.xaml;Player\Pages\SettingsView.xaml;Player\Pages\SettingsPlaybackPage.xaml;Player\Pages\SettingsPersonalisePage.xaml;Player\Pages\SettingsLibraryPage.xaml;Player\Pages\SettingsAboutPage.xaml;Player\Pages\WelcomePage.xaml;Player\Windows\SettingsWindow.xaml;Player\Windows\ContentHubWindow.xaml" />
+    <Page Include="ShellWindow.xaml;Player\Controls\ChapterProgressBar.xaml;Player\Pages\HomePage.xaml;Player\Pages\PlayerPage.xaml;Player\Pages\SettingsView.xaml;Player\Pages\SettingsPlaybackPage.xaml;Player\Pages\SettingsPersonalisePage.xaml;Player\Pages\SettingsLibraryPage.xaml;Player\Pages\SettingsAboutPage.xaml;Player\Pages\WelcomePage.xaml;Player\Pages\LibraryDebugPage.xaml;Player\Windows\SettingsWindow.xaml;Player\Windows\ContentHubWindow.xaml" />
     <Content Remove="Assets\**;Strings\**" />
     <Content Include="Assets\App\**" />
     <Content Include="Assets\Fonts\**" />
@@ -44,7 +44,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\extensibility\Rise.Extensibility\Rise.Extensibility.csproj" />
     <ProjectReference Include="..\..\libraries\Rise.Library\Rise.Library.csproj" />
-    <ProjectReference Include="..\..\libraries\Rise.Core\Rise.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
@@ -60,7 +59,7 @@
     <None Update="Player\Controls\ChapterProgressBar.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>
-    <None Update="Player\Pages\AlbumsHubPage.xaml">
+    <None Update="Player\Pages\LibraryDebugPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>
     <None Update="Player\Pages\SettingsLibraryPage.xaml">

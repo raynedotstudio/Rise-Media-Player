@@ -22,6 +22,7 @@
         <TitleBar
             x:Name="HubTitleBar"
             Title="Rise Media Player"
+            Visibility="Collapsed"
             Height="48"
             VerticalAlignment="Top"
             FontFamily="{ThemeResource ContentControlThemeFontFamily}">
@@ -63,6 +64,11 @@
                 <NavigationViewItem x:Uid="ContentHub_AddFolders" Tag="addFolders" SelectsOnInvoked="False">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8B7;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Library debug" Tag="libraryDebug">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem x:Uid="ContentHub_Settings" Tag="settings">

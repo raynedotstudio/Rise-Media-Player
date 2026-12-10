@@ -27,6 +27,7 @@ public sealed partial class ContentHubWindow : Window
     private readonly PlayerViewModel viewModel;
     private readonly Action<ElementTheme> onThemeChanged;
     private SettingsView? settingsView;
+    private LibraryDebugPage? libraryDebugPage;
     private List<SidebarSection> layout = new();
     private double paneWidth = DefaultPaneWidth;
     private double dragStartWidth = DefaultPaneWidth;
@@ -66,6 +67,8 @@ public sealed partial class ContentHubWindow : Window
         HubNav.DisplayModeChanged += (_, args) => ApplyDisplayMode(args.DisplayMode);
         PositionPaneSplitter();
         Closed += (_, _) => SavePaneWidth();
+        PlayerSettings.SidebarLayoutChanged += OnSidebarLayoutChanged;
+        Closed += (_, _) => PlayerSettings.SidebarLayoutChanged -= OnSidebarLayoutChanged;
         RebuildSidebar();
         HubTitle.Text = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault()?.Content?.ToString() ?? string.Empty;
         ShowHome();
@@ -100,11 +103,43 @@ public sealed partial class ContentHubWindow : Window
         _ => "ContentHub_" + char.ToUpperInvariant(id[0]) + id[1..],
     };
 
+    private void OnSidebarLayoutChanged() => RebuildSidebar();
+
+    // Set while the menu is rebuilt so the selection change it causes does not reload the current page.
+    private bool rebuildingSidebar;
+
     // Rebuilds the nav menu from the layout, in section order, skipping hidden sections and items.
     private void RebuildSidebar()
     {
         layout = PlayerSettings.LoadSidebarLayout();
-        var selectedTag = (HubNav.SelectedItem as NavigationViewItem)?.Tag as string;
+        var selected = HubNav.SelectedItem as NavigationViewItem;
+        var selectedTag = selected?.Tag as string;
+        var onFooter = selected != null && HubNav.FooterMenuItems.Contains(selected);
+
+        rebuildingSidebar = true;
+        try
+        {
+            BuildSidebarItems();
+            if (onFooter) return;
+            var kept = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == selectedTag);
+            if (kept != null)
+            {
+                HubNav.SelectedItem = kept;
+                return;
+            }
+        }
+        finally
+        {
+            rebuildingSidebar = false;
+        }
+
+        // The selected item was hidden, so move to the first visible item and show its page.
+        var fallback = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault();
+        if (fallback != null) HubNav.SelectedItem = fallback;
+    }
+
+    private void BuildSidebarItems()
+    {
         HubNav.MenuItems.Clear();
 
         var first = true;
@@ -129,10 +164,6 @@ public sealed partial class ContentHubWindow : Window
             foreach (var item in visibleItems)
                 HubNav.MenuItems.Add(CreateItem(section.Id, item.Id));
         }
-
-        var target = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == selectedTag)
-            ?? HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault();
-        if (target != null) HubNav.SelectedItem = target;
     }
 
     private NavigationViewItem CreateItem(string sectionId, string itemId)
@@ -274,11 +305,8 @@ public sealed partial class ContentHubWindow : Window
         CommitLayout();
     }
 
-    private void CommitLayout()
-    {
-        PlayerSettings.SaveSidebarLayout(layout);
-        RebuildSidebar();
-    }
+    // Saving raises SidebarLayoutChanged, which rebuilds the menu.
+    private void CommitLayout() => PlayerSettings.SaveSidebarLayout(layout);
 
 
     private void OnPaneSplitterManipulationStarted(object sender, Microsoft.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e)
@@ -310,6 +338,7 @@ public sealed partial class ContentHubWindow : Window
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (rebuildingSidebar) return;
         if (args.SelectedItemContainer is not NavigationViewItem { Tag: string tag } item) return;
 
         HubTitle.Text = item.Content?.ToString() ?? string.Empty;
@@ -322,12 +351,13 @@ public sealed partial class ContentHubWindow : Window
             case "settings":
                 ShowSettings();
                 break;
+            case "libraryDebug":
+                ShowLibraryDebug();
+                break;
             case "playlists":
             case "devices":
             case "songs":
             case "albums":
-                ShowAlbums();
-                break;
             case "artists":
             case "genres":
             case "videos":
@@ -376,9 +406,10 @@ public sealed partial class ContentHubWindow : Window
         HubTitle.Visibility = Visibility.Collapsed;
     }
 
-    private void ShowAlbums()
+    private void ShowLibraryDebug()
     {
-        HubFrame.Content = new AlbumsHubPage(viewModel);
+        libraryDebugPage ??= new LibraryDebugPage(viewModel);
+        HubFrame.Content = libraryDebugPage;
         HomeContent.Visibility = Visibility.Collapsed;
         HubFrame.Visibility = Visibility.Visible;
         HubTitle.Visibility = Visibility.Collapsed;

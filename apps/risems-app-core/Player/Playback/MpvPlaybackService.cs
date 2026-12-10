@@ -43,6 +43,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     private bool midiCompletionRaised;
     private bool midiWasPlaying;
     private int volume = 100;
+    private int volumeBoostPercent;
     private long parsedDuration;
     private int crossfadeSeconds;
     private double fadeGain = 1;
@@ -72,6 +73,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     public event EventHandler<string>? Failed;
     public event EventHandler? Completed;
     public event EventHandler<string>? TrackAdvanced;
+    public event EventHandler<(int Width, int Height)>? VideoSizeChanged;
 
     internal bool IsDisposed => disposed;
 
@@ -94,7 +96,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             lock (gate)
             {
                 ThrowIfDisposed();
-                volume = Math.Clamp(value, 0, 100);
+                volume = Math.Clamp(value, 0, MaxVolume);
                 ApplyEffectiveVolume();
             }
         }
@@ -106,14 +108,34 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         set { lock (gate) crossfadeSeconds = Math.Clamp(value, 0, PlayerSettings.MaxCrossfadeSeconds); }
     }
 
+    // mpv's volume-max is raised to this ceiling at startup, so values above 100 are honoured.
+    private const int MaxVolumeCeiling = 200;
+
+    private int MaxVolume => 100 + volumeBoostPercent;
+
+    // Sets the extra gain above 100% (0-100, step 25). Takes effect on the next volume update.
+    public int VolumeBoostPercent
+    {
+        get { lock (gate) return volumeBoostPercent; }
+        set
+        {
+            lock (gate)
+            {
+                volumeBoostPercent = Math.Clamp(value, 0, MaxVolumeCeiling - 100);
+                volume = Math.Clamp(volume, 0, MaxVolume);
+                ApplyEffectiveVolume();
+            }
+        }
+    }
+
     private void ApplyEffectiveVolume()
     {
         if (player == IntPtr.Zero || midi != null) return;
-        var effective = Math.Clamp(Math.Round(volume * fadeGain), 0, 100);
+        var effective = Math.Clamp(Math.Round(volume * fadeGain), 0, MaxVolume);
         Check(MpvNative.mpv_set_property_string(player, "volume", effective.ToString(CultureInfo.InvariantCulture)), "set volume");
         if (overlapActive && overlapPlayer != IntPtr.Zero)
         {
-            var incoming = Math.Clamp(Math.Round(volume * (1 - fadeGain)), 0, 100);
+            var incoming = Math.Clamp(Math.Round(volume * (1 - fadeGain)), 0, MaxVolume);
             Check(MpvNative.mpv_set_property_string(overlapPlayer, "volume", incoming.ToString(CultureInfo.InvariantCulture)), "set overlap volume");
         }
     }
@@ -211,6 +233,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             SetOverlapOption("input-default-bindings", "no");
             SetOverlapOption("osc", "no");
             SetOverlapOption("ytdl", "no");
+            SetOverlapOption("volume-max", MaxVolumeCeiling.ToString(CultureInfo.InvariantCulture));
             if (MpvNative.mpv_initialize(handle) < 0) throw new InvalidOperationException("overlap init");
             Check(MpvNative.mpv_set_property_string(handle, "volume", "0"), "set overlap volume");
             Check(MpvNative.mpv_set_property_string(handle, "pause", "yes"), "pause overlap");
@@ -323,6 +346,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         };
     }
 
+    private void RaiseVideoSizeChanged((int Width, int Height) size)
+    {
+        try { VideoSizeChanged?.Invoke(this, size); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+    }
+
     private void RaiseTrackAdvanced(string path)
     {
         try { TrackAdvanced?.Invoke(this, path); }
@@ -409,6 +438,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             || sourceWidth <= 0 || sourceHeight <= 0) return;
         var rotation = GetDouble("video-out-params/rotate");
         if (rotation is 90 or 270) (sourceWidth, sourceHeight) = (sourceHeight, sourceWidth);
+        RaiseVideoSizeChanged((sourceWidth, sourceHeight));
         var scale = Math.Min(1d, Math.Min(1920d / sourceWidth, 1080d / sourceHeight));
         renderWidth = Math.Max(1, (int)Math.Round(sourceWidth * scale));
         renderHeight = Math.Max(1, (int)Math.Round(sourceHeight * scale));
@@ -610,6 +640,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             SetOption("demuxer-max-bytes", "67108864");
             SetOption("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiseMediaPlayer/1.0");
             SetOption("ytdl", "yes");
+            SetOption("volume-max", MaxVolumeCeiling.ToString(CultureInfo.InvariantCulture));
             ApplyStreamOptions();
             var device = PlayerSettings.LoadAudioDevice();
             if (device.Length > 0) SetOption("audio-device", device);
@@ -648,7 +679,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 }
                 RenderDiagnostics.Write($"render context created gpu={rendersOnGpu}");
             }
-            Check(MpvNative.mpv_set_property_string(player, "volume", volume.ToString(CultureInfo.InvariantCulture)), "set volume");
+            ApplyEffectiveVolume();
             eventThread = new Thread(EventLoop) { IsBackground = true, Name = "Rise libmpv events" };
             eventThread.Start();
         }

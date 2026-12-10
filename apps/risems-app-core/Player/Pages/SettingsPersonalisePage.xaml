@@ -283,36 +283,55 @@
 
         <!-- Now-playing bar -->
         <StackPanel x:Name="NowPlayingSection" Spacing="2">
-            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Now-playing bar" />
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_OnScreenControlsHeader" />
 
-            <controls:SettingsExpander Header="Now-playing bar" Description="Drag controls to rearrange them. Save a layout as a preset to restore it later.">
+            <controls:SettingsExpander x:Uid="Settings_OnScreenControls">
                 <controls:SettingsExpander.HeaderIcon>
                     <FontIcon Glyph="&#xE90B;" />
                 </controls:SettingsExpander.HeaderIcon>
                 <controls:SettingsExpander.Items>
-                    <controls:SettingsCard ContentAlignment="Vertical">
-                        <StackPanel Spacing="10" HorizontalAlignment="Stretch">
-                            <TextBlock Text="Left" FontWeight="SemiBold" />
-                            <GridView x:Name="LeftLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
-                            <TextBlock Text="Centre" FontWeight="SemiBold" />
-                            <GridView x:Name="CentreLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
-                            <TextBlock Text="Right" FontWeight="SemiBold" />
-                            <GridView x:Name="RightLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
-                            <TextBlock Text="Overflow (only in the ... menu)" FontWeight="SemiBold" />
-                            <GridView x:Name="OverflowLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
-                        </StackPanel>
+                    <controls:SettingsCard x:Uid="Settings_ShowControlsWhenPaused">
+                        <ToggleSwitch x:Name="ShowControlsWhenPausedToggle" x:FieldModifier="internal" Toggled="OnShowControlsWhenPausedToggled" />
                     </controls:SettingsCard>
-                    <controls:SettingsCard Header="Time on the seek bar" Description="Shows elapsed or remaining time on the left of the seek bar and the total on the right.">
-                        <CheckBox x:Name="TimeOnSeekBarCheck" Click="OnTimeOnSeekBarClick" />
+                    <controls:SettingsCard x:Uid="Settings_DismissControlsAfter">
+                        <ComboBox x:Name="DismissControlsCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnDismissControlsSelectionChanged">
+                            <ComboBoxItem Tag="0" x:Uid="Settings_DismissNever" />
+                            <ComboBoxItem Tag="3" x:Uid="Settings_Dismiss3s" />
+                            <ComboBoxItem Tag="5" x:Uid="Settings_Dismiss5s" />
+                            <ComboBoxItem Tag="10" x:Uid="Settings_Dismiss10s" />
+                            <ComboBoxItem Tag="30" x:Uid="Settings_Dismiss30s" />
+                        </ComboBox>
                     </controls:SettingsCard>
-                    <controls:SettingsCard Header="Show shuffle and repeat in queue" Description="When off, shuffle and repeat move to the now-playing bar, where you can place them with the other controls.">
-                        <CheckBox x:Name="ShuffleRepeatInQueueCheck" Click="OnShuffleRepeatInQueueClick" />
-                    </controls:SettingsCard>
-                    <controls:SettingsCard Header="Preset" Description="Default is the built-in layout. Custom keeps your changes, saved as you make them.">
-                        <ComboBox x:Name="PresetPicker" MinWidth="180" SelectionChanged="OnPresetPickerChanged" />
+                    <controls:SettingsCard x:Uid="Settings_CustomiseControls">
+                        <Button x:Name="CustomiseControlsButton" x:Uid="Settings_CustomiseControlsButton" Click="OnCustomiseControlsClick" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
         </StackPanel>
+
+        <ContentDialog x:Name="CustomiseControlsDialog" x:FieldModifier="internal" x:Uid="Settings_CustomiseControlsDialog" CloseButtonText="">
+            <ScrollViewer MaxHeight="520">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Uid="Settings_CustomiseControlsDialogHint" TextWrapping="Wrap" />
+                    <TextBlock x:Uid="Settings_ControlsLeft" FontWeight="SemiBold" />
+                    <GridView x:Name="LeftLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
+                    <TextBlock x:Uid="Settings_ControlsCentre" FontWeight="SemiBold" />
+                    <GridView x:Name="CentreLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
+                    <TextBlock x:Uid="Settings_ControlsRight" FontWeight="SemiBold" />
+                    <GridView x:Name="RightLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
+                    <TextBlock x:Uid="Settings_ControlsOverflow" FontWeight="SemiBold" />
+                    <GridView x:Name="OverflowLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
+                    <controls:SettingsCard x:Uid="Settings_TimeOnSeekBar">
+                        <CheckBox x:Name="TimeOnSeekBarCheck" Click="OnTimeOnSeekBarClick" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_ShuffleRepeatInQueue">
+                        <CheckBox x:Name="ShuffleRepeatInQueueCheck" Click="OnShuffleRepeatInQueueClick" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_ControlsPreset">
+                        <ComboBox x:Name="PresetPicker" MinWidth="180" SelectionChanged="OnPresetPickerChanged" />
+                    </controls:SettingsCard>
+                </StackPanel>
+            </ScrollViewer>
+        </ContentDialog>
     </StackPanel>
 </UserControl>

@@ -106,6 +106,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ViewModel.PropertyChanged += OnViewModelChanged;
         ApplySubtitleOverlayStyle(ViewModel.CurrentSubtitleStyle);
         ViewModel.QueueChanged += (_, _) => RefreshQueueList();
+        ViewModel.ControlsVisibilityChanged += (_, _) => UpdateControls();
         ViewModel.QueueShuffleChanging += (_, _) => AnimateQueueShuffle();
         RefreshQueueList();
         WindowLayout.SizeChanged += (_, _) => { UpdateTransportLayout(); UpdateVideoBounds(); UpdatePopupSizes(); UpdateMusicNowPlayingShift(); };
@@ -478,11 +479,13 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void UpdateControls()
     {
-        var active = System.Diagnostics.Stopwatch.GetElapsedTime(lastInteraction) < TimeSpan.FromSeconds(3);
+        var dismissSeconds = PlayerSettings.LoadControlsDismissSeconds();
+        var active = dismissSeconds == 0 || System.Diagnostics.Stopwatch.GetElapsedTime(lastInteraction) < TimeSpan.FromSeconds(dismissSeconds);
         var leaving = !pointerInside && leftTimestamp != 0
             && System.Diagnostics.Stopwatch.GetElapsedTime(leftTimestamp) < TimeSpan.FromSeconds(2);
         var keyboardFocus = keyboardControls && FocusedElement() is Control { FocusState: FocusState.Keyboard };
-        var reveal = !ViewModel.HasMedia || !ViewModel.IsPlaying || (active && pointerInside) || leaving
+        var showWhenPaused = PlayerSettings.LoadControlsShowWhenPaused();
+        var reveal = !ViewModel.HasMedia || (showWhenPaused && !ViewModel.IsPlaying) || (active && pointerInside) || leaving
             || (active && (keyboardControls || touchControls))
             || keyboardFocus || openFlyouts > 0 || seeking || ViewModel.ShowProperties || ViewModel.IsBusy || ViewModel.Error.Length > 0;
         var visible = ViewModel.HasMedia && reveal;

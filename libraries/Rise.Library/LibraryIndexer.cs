@@ -114,8 +114,9 @@ public sealed class LibraryIndexer
                 Year: tag.Year,
                 Duration: file.Properties?.Duration ?? TimeSpan.Zero);
         }
-        catch (Exception ex) when (ex is TagLib.UnsupportedFormatException or TagLib.CorruptFileException or IOException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // One unreadable file (permissions, network share, bad metadata) must not abort the whole scan.
             return null;
         }
     }

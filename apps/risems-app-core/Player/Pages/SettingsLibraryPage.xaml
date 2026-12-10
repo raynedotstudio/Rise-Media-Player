@@ -89,6 +89,46 @@
                 </Button>
             </controls:SettingsExpander>
         </StackPanel>
+        <!-- Privacy -->
+        <StackPanel x:Name="PrivacySection" Spacing="2">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionPrivacy" />
+
+            <controls:SettingsExpander x:Name="RecentMediaExpander" x:Uid="Settings_ShowRecentMedia">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <ToggleSwitch x:Name="ShowRecentToggle" x:FieldModifier="internal" Toggled="OnShowRecentToggled" />
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Uid="Settings_ClearRecentMedia">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE74D;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <Button x:Name="ClearRecentMediaButton" x:Uid="Settings_ClearRecentMediaButton" Click="OnClearRecentMediaClick" />
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+
+            <controls:SettingsExpander x:Name="PositionHistoryExpander" x:Uid="Settings_PlaybackPositionHistory">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE916;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <ToggleSwitch x:Name="PositionHistoryToggle" x:FieldModifier="internal" Toggled="OnPositionHistoryToggled" />
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Uid="Settings_AlwaysResume">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE81C;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="AutoResumeToggle" x:FieldModifier="internal" Toggled="OnAutoResumeToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_ClearPlaybackPositionHistory">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE74D;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <Button x:Name="ClearPositionHistoryButton" x:Uid="Settings_ClearPlaybackPositionHistoryButton" Click="OnClearPositionHistoryClick" />
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+        </StackPanel>
         <!-- AMM -->
         <StackPanel x:Name="AmmSection" Spacing="2">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAmm" />

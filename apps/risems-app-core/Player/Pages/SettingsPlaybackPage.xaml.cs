@@ -44,16 +44,37 @@ public sealed partial class SettingsPlaybackPage : UserControl
             InitializeCrossfadeLengthCombo(Settings.CrossfadeSeconds);
             ComboBoxTagHelper.SelectByTag(SoundProfileCombo, ViewModel.SoundProfile.ToString(), selectFirstWhenMissing: true);
             EmbedExternalSubtitlesToggle.IsOn = Settings.EmbedExternalSubtitles;
-            AutoResumeToggle.IsOn = ResumeStore.AutoResume;
             var (audioLangs, subLangs) = PlayerSettings.LoadPreferredTrackLanguages();
             PreferredAudioLanguagesBox.Text = audioLangs;
             PreferredSubtitleLanguagesBox.Text = subLangs;
+            VolumeBoostSlider.Value = PlayerSettings.LoadVolumeBoostPercent();
+            UpdateVolumeBoostLabel((int)VolumeBoostSlider.Value);
+            ComboBoxTagHelper.SelectByTag(AutoResizeCombo, PlayerSettings.LoadAutoResize(), selectFirstWhenMissing: true);
         }
         finally
         {
             initializing = false;
         }
         LoadLyricsSettings();
+    }
+
+    private void OnVolumeBoostChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        var percent = (int)Math.Round(e.NewValue / 25.0) * 25;
+        UpdateVolumeBoostLabel(percent);
+        if (initializing) return;
+        PlayerSettings.SaveVolumeBoostPercent(percent);
+        ViewModel.ApplyVolumeBoost();
+    }
+
+    private void UpdateVolumeBoostLabel(int percent) =>
+        VolumeBoostLabel.Text = percent == 0 ? Strings.Get("Settings_VolumeBoost_None.Text") : $"+{percent}%";
+
+    private void OnAutoResizeSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || AutoResizeCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (!string.IsNullOrEmpty(tag)) PlayerSettings.SaveAutoResize(tag);
     }
 
     // Re-reads the lyrics extension state so the section greys out or enables after an install or removal.
@@ -167,12 +188,6 @@ public sealed partial class SettingsPlaybackPage : UserControl
     {
         if (initializing) return;
         Settings.EmbedExternalSubtitles = EmbedExternalSubtitlesToggle.IsOn;
-    }
-
-    private void OnAutoResumeToggled(object sender, RoutedEventArgs e)
-    {
-        if (initializing) return;
-        ResumeStore.SetAutoResume(AutoResumeToggle.IsOn);
     }
 
     private void OnPreferredLanguagesChanged(object sender, TextChangedEventArgs e)

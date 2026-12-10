@@ -29,15 +29,15 @@ public sealed class LibraryIndexerTests
     public async Task RefreshAsync_FindsSupportedFilesRecursively()
     {
         var mediaFolder = Path.Combine(_root, "media");
-        File.WriteAllText(Path.Combine(mediaFolder, "song.mp3"), "");
-        File.WriteAllText(Path.Combine(mediaFolder, "nested", "clip.MKV"), "");
+        WriteMp3(Path.Combine(mediaFolder, "song.mp3"));
+        WriteMp3(Path.Combine(mediaFolder, "nested", "clip.MP3"));
         File.WriteAllText(Path.Combine(mediaFolder, "notes.txt"), "");
 
         var indexer = CreateIndexer();
         await indexer.RefreshAsync([mediaFolder]);
 
         CollectionAssert.AreEquivalent(
-            new[] { "clip.MKV", "song.mp3" },
+            new[] { "clip.MP3", "song.mp3" },
             indexer.Items.Select(item => item.Name).ToArray());
         Assert.IsNotNull(indexer.LastIndexed);
     }
@@ -55,7 +55,7 @@ public sealed class LibraryIndexerTests
     public async Task LoadAsync_RestoresCachedIndex()
     {
         var mediaFolder = Path.Combine(_root, "media");
-        File.WriteAllText(Path.Combine(mediaFolder, "song.mp3"), "");
+        WriteMp3(Path.Combine(mediaFolder, "song.mp3"));
 
         await CreateIndexer().RefreshAsync([mediaFolder]);
 
@@ -81,15 +81,74 @@ public sealed class LibraryIndexerTests
     }
 
     [TestMethod]
+    public async Task RefreshAsync_KeepsIndexingWhenAFileCannotBeOpened()
+    {
+        var mediaFolder = Path.Combine(_root, "media");
+        var lockedPath = Path.Combine(mediaFolder, "locked.mp3");
+        WriteMp3(lockedPath);
+        WriteMp3(Path.Combine(mediaFolder, "song.mp3"));
+
+        DenyReadAccess(lockedPath);
+        try
+        {
+            var indexer = CreateIndexer();
+            await indexer.RefreshAsync([mediaFolder]);
+
+            CollectionAssert.AreEqual(new[] { "song.mp3" }, indexer.Items.Select(item => item.Name).ToArray());
+        }
+        finally
+        {
+            RestoreAccess(lockedPath);
+        }
+    }
+
+    [TestMethod]
     public async Task RefreshAsync_DeduplicatesOverlappingFolders()
     {
         var mediaFolder = Path.Combine(_root, "media");
-        File.WriteAllText(Path.Combine(mediaFolder, "nested", "song.mp3"), "");
+        WriteMp3(Path.Combine(mediaFolder, "nested", "song.mp3"));
 
         var indexer = CreateIndexer();
         await indexer.RefreshAsync([mediaFolder, Path.Combine(mediaFolder, "nested")]);
 
         Assert.AreEqual(1, indexer.Items.Count);
+    }
+
+    // Writes a small MPEG-1 Layer III file (repeated silent frames) that TagLib can parse.
+    private static void WriteMp3(string path)
+    {
+        const int frameLength = 417; // 144 * 128000 / 44100
+        var frame = new byte[frameLength];
+        frame[0] = 0xFF;
+        frame[1] = 0xFB;
+        frame[2] = 0x90;
+        frame[3] = 0x00;
+
+        using var stream = File.Create(path);
+        for (var i = 0; i < 20; i++) stream.Write(frame);
+    }
+
+    private static void DenyReadAccess(string path)
+    {
+        var user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+        RunIcacls($"\"{path}\" /deny \"{user}\":(R)");
+    }
+
+    private static void RestoreAccess(string path)
+    {
+        var user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+        RunIcacls($"\"{path}\" /remove:d \"{user}\"");
+    }
+
+    private static void RunIcacls(string arguments)
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("icacls", arguments)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true
+        }) ?? throw new InvalidOperationException("Could not start icacls.");
+        process.WaitForExit();
+        if (process.ExitCode != 0) throw new InvalidOperationException($"icacls failed with exit code {process.ExitCode}.");
     }
 
     private LibraryIndexer CreateIndexer() => new(

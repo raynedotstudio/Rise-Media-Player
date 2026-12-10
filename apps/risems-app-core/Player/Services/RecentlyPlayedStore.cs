@@ -27,6 +27,7 @@ internal static class RecentlyPlayedStore
     {
         try
         {
+            if (!PlayerSettings.LoadShowRecentMedia()) return Array.Empty<RecentlyPlayedItem>();
             if (ApplicationData.Current.LocalSettings.Values[Key] is not string raw || raw.Length == 0)
                 return Array.Empty<RecentlyPlayedItem>();
 
@@ -45,6 +46,7 @@ internal static class RecentlyPlayedStore
 
     internal static void Record(MediaProperties properties)
     {
+        if (!PlayerSettings.LoadShowRecentMedia()) return;
         if (properties.IsStream || string.IsNullOrWhiteSpace(properties.Path)) return;
         if (MediaSource.IsDisc(properties.Path)) return;
 

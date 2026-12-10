@@ -54,6 +54,14 @@ internal static class PlayerSettings
     private const string KeyPreferredSubtitleLanguages = "Player.Tracks.PreferredSubtitles";
     private const string KeyResumePositions = "Player.Resume.Positions";
     private const int MaxResumePositions = 200;
+    private const string KeyShowRecentMedia = "Privacy.ShowRecentMedia";
+    private const string KeyPlaybackPositionHistory = "Privacy.PlaybackPositionHistory";
+    private const string KeyControlsShowWhenPaused = "Player.Controls.ShowWhenPaused";
+    private const string KeyControlsDismissSeconds = "Player.Controls.DismissSeconds";
+    internal const int DefaultControlsDismissSeconds = 3;
+    private const string KeyVolumeBoostPercent = "Player.Volume.BoostPercent";
+    internal const int MaxVolumeBoostPercent = 100;
+    private const string KeyAutoResize = "Player.Video.AutoResize";
 
     private const string DefaultLanguage = "en-GB";
     private const string DefaultBackdrop = "Mica";
@@ -119,6 +127,17 @@ internal static class PlayerSettings
 
     internal static void SaveNoticeTimeoutSeconds(int seconds) =>
         Write(KeyNoticeTimeout, Math.Clamp(seconds, 0, MaxNoticeTimeoutSeconds));
+
+    internal static bool LoadControlsShowWhenPaused() => ReadFlagDefaultOn(KeyControlsShowWhenPaused);
+
+    internal static void SaveControlsShowWhenPaused(bool enabled) => Write(KeyControlsShowWhenPaused, enabled);
+
+    // Seconds the on-screen controls stay up after the last interaction; 0 keeps them until the pointer leaves.
+    internal static int LoadControlsDismissSeconds() =>
+        Read(KeyControlsDismissSeconds, DefaultControlsDismissSeconds, s => Math.Clamp(s, 0, 60));
+
+    internal static void SaveControlsDismissSeconds(int seconds) =>
+        Write(KeyControlsDismissSeconds, Math.Clamp(seconds, 0, 60));
 
     internal static event Action<bool>? NoticePositionChanged;
 
@@ -307,6 +326,16 @@ internal static class PlayerSettings
 
     internal static void SaveAutoResume(bool enabled) => Write(KeyAutoResume, enabled);
 
+    internal static bool LoadShowRecentMedia() => ReadFlagDefaultOn(KeyShowRecentMedia);
+
+    internal static void SaveShowRecentMedia(bool enabled) => Write(KeyShowRecentMedia, enabled);
+
+    internal static bool LoadPlaybackPositionHistory() => ReadFlagDefaultOn(KeyPlaybackPositionHistory);
+
+    internal static void SavePlaybackPositionHistory(bool enabled) => Write(KeyPlaybackPositionHistory, enabled);
+
+    internal static void ClearResumePositions() => Values.Remove(KeyResumePositions);
+
     // Last known playback position per file, stored as "path\tmilliseconds" lines. Capped so the setting stays small.
     internal static Dictionary<string, long> LoadResumePositions()
     {
@@ -339,6 +368,19 @@ internal static class PlayerSettings
     internal static int LoadVolume() => Read(KeyVolume, 100, v => Math.Clamp(v, 0, 100));
 
     internal static void SaveVolume(int volume) => Write(KeyVolume, Math.Clamp(volume, 0, 100));
+
+    // Extra gain above 100%, in steps of 25 (0 = off, 100 = up to 200% of the original volume).
+    internal static int LoadVolumeBoostPercent() =>
+        Read(KeyVolumeBoostPercent, 0, v => Math.Clamp((int)Math.Round(v / 25.0) * 25, 0, MaxVolumeBoostPercent));
+
+    internal static void SaveVolumeBoostPercent(int percent) =>
+        Write(KeyVolumeBoostPercent, Math.Clamp((int)Math.Round(percent / 25.0) * 25, 0, MaxVolumeBoostPercent));
+
+    // Values: "never", "always", "launch".
+    internal static string LoadAutoResize() =>
+        Read<string?>(KeyAutoResize, null, s => s is "never" or "always" or "launch" ? s : null) ?? "never";
+
+    internal static void SaveAutoResize(string mode) => Write(KeyAutoResize, mode);
 
     internal static string LoadNowPlayingBackdrop() =>
         Read<string?>(KeyNowPlayingBackdrop, null, s => s is "Acrylic" or "Mica" or "Tabbed" ? s : null) ?? DefaultBackdrop;
@@ -409,8 +451,14 @@ internal static class PlayerSettings
     internal static List<SidebarSection> LoadSidebarLayout() =>
         SidebarLayout.Normalise(SidebarLayout.Deserialise(Read<string?>(KeySidebarLayout, null)));
 
-    internal static void SaveSidebarLayout(List<SidebarSection> sections) =>
+    // Raised after every save so open views (the content hub, settings pages) can refresh.
+    internal static event Action? SidebarLayoutChanged;
+
+    internal static void SaveSidebarLayout(List<SidebarSection> sections)
+    {
         Write(KeySidebarLayout, SidebarLayout.Serialise(sections));
+        SidebarLayoutChanged?.Invoke();
+    }
 
     internal static List<string> LoadMusicLibraryFolders() => ReadFolderList(KeyMusicLibraryFolders, Environment.SpecialFolder.MyMusic);
 
@@ -420,7 +468,7 @@ internal static class PlayerSettings
 
     internal static void SaveVideoLibraryFolders(List<string> folders) => Write(KeyVideoLibraryFolders, string.Join('\n', folders));
 
-    // A never-saved key seeds the Windows library folder, as Screenbox does. An explicitly saved empty list is kept.
+    // A never-saved key seeds the Windows library folder. An explicitly saved empty list is kept.
     private static List<string> ReadFolderList(string key, Environment.SpecialFolder defaultFolder)
     {
         if (!Values.ContainsKey(key))

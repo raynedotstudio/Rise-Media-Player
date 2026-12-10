@@ -42,6 +42,8 @@ public sealed partial class SettingsPersonalisePage : UserControl
             SelectByTag(BackdropCombo, PlayerSettings.LoadNowPlayingBackdrop());
             SelectByTag(NoticePositionCombo, PlayerSettings.LoadNoticeAtBottom() ? "Bottom" : "Top");
             NoticeTimeoutBox.Value = PlayerSettings.LoadNoticeTimeoutSeconds();
+            ShowControlsWhenPausedToggle.IsOn = PlayerSettings.LoadControlsShowWhenPaused();
+            SelectByTag(DismissControlsCombo, PlayerSettings.LoadControlsDismissSeconds().ToString());
             SelectByTag(VisualisationCombo, ViewModel.Visualisation.ToString());
             VisualiserModeToggle.IsOn = ViewModel.VisualiserMode;
             SelectByTag(VisualiserColourSourceCombo, PlayerSettings.LoadVisualiserColourSource());
@@ -282,6 +284,29 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         if (initializing || double.IsNaN(args.NewValue)) return;
         PlayerSettings.SaveNoticeTimeoutSeconds((int)Math.Round(args.NewValue));
+    }
+
+    private void OnShowControlsWhenPausedToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveControlsShowWhenPaused(ShowControlsWhenPausedToggle.IsOn);
+        ViewModel.NotifyControlsVisibilityChanged();
+    }
+
+    private void OnDismissControlsSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || DismissControlsCombo.SelectedItem is not ComboBoxItem item) return;
+        if (int.TryParse(item.Tag?.ToString(), out var seconds))
+        {
+            PlayerSettings.SaveControlsDismissSeconds(seconds);
+            ViewModel.NotifyControlsVisibilityChanged();
+        }
+    }
+
+    private async void OnCustomiseControlsClick(object sender, RoutedEventArgs e)
+    {
+        CustomiseControlsDialog.XamlRoot = XamlRoot;
+        await CustomiseControlsDialog.ShowAsync();
     }
 
     private async void OnVisualisationSelectionChanged(object sender, SelectionChangedEventArgs e)

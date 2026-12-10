@@ -37,13 +37,6 @@
             </controls:SettingsExpander>
         </StackPanel>
 
-        <controls:SettingsCard x:Uid="Settings_AutoResume">
-            <controls:SettingsCard.HeaderIcon>
-                <FontIcon Glyph="&#xE81C;" />
-            </controls:SettingsCard.HeaderIcon>
-            <ToggleSwitch x:Name="AutoResumeToggle" x:FieldModifier="internal" Toggled="OnAutoResumeToggled" />
-        </controls:SettingsCard>
-
         <!-- Audio output device (always available, does not need the equaliser) -->
         <StackPanel Spacing="4">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAudio" />
@@ -53,6 +46,27 @@
                     <FontIcon Glyph="&#xE7F5;" />
                 </controls:SettingsCard.HeaderIcon>
                 <ComboBox x:Name="AudioDeviceCombo" x:FieldModifier="internal" MinWidth="180" DisplayMemberPath="Description" SelectionChanged="OnAudioDeviceSelectionChanged" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Uid="Settings_VolumeBoost">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE995;" />
+                </controls:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Slider x:Name="VolumeBoostSlider" x:FieldModifier="internal" Width="200" Minimum="0" Maximum="100" StepFrequency="25" TickFrequency="25" TickPlacement="Outside" SnapsTo="Ticks" ValueChanged="OnVolumeBoostChanged" />
+                    <TextBlock x:Name="VolumeBoostLabel" x:FieldModifier="internal" MinWidth="70" VerticalAlignment="Center" TextAlignment="Right" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Uid="Settings_AutoResize">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE740;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="AutoResizeCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnAutoResizeSelectionChanged">
+                    <ComboBoxItem x:Uid="Settings_AutoResize_Never" Tag="never" />
+                    <ComboBoxItem x:Uid="Settings_AutoResize_Always" Tag="always" />
+                    <ComboBoxItem x:Uid="Settings_AutoResize_OnLaunch" Tag="launch" />
+                </ComboBox>
             </controls:SettingsCard>
         </StackPanel>
 

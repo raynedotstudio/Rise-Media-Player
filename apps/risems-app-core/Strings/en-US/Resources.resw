@@ -960,6 +960,39 @@
   <data name="Settings_SectionLibraries.Text" xml:space="preserve">
     <value>Libraries</value>
   </data>
+  <data name="Settings_SectionPrivacy.Text" xml:space="preserve">
+    <value>Privacy</value>
+  </data>
+  <data name="Settings_ShowRecentMedia.Header" xml:space="preserve">
+    <value>Show recent media</value>
+  </data>
+  <data name="Settings_ShowRecentMedia.Description" xml:space="preserve">
+    <value>See recently played media on the home page</value>
+  </data>
+  <data name="Settings_ClearRecentMedia.Header" xml:space="preserve">
+    <value>Clear recent media history</value>
+  </data>
+  <data name="Settings_ClearRecentMediaButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Settings_PlaybackPositionHistory.Header" xml:space="preserve">
+    <value>Playback position history</value>
+  </data>
+  <data name="Settings_PlaybackPositionHistory.Description" xml:space="preserve">
+    <value>Store my playback position history on this device for continue where you left off</value>
+  </data>
+  <data name="Settings_ClearPlaybackPositionHistory.Header" xml:space="preserve">
+    <value>Clear device playback position history</value>
+  </data>
+  <data name="Settings_AlwaysResume.Header" xml:space="preserve">
+    <value>Always resume previous session</value>
+  </data>
+  <data name="Settings_AlwaysResume.Description" xml:space="preserve">
+    <value>Automatically resume media playback from last stopped position when opening media</value>
+  </data>
+  <data name="Settings_ClearPlaybackPositionHistoryButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
   <data name="Settings_MusicLibraryLocations.Header" xml:space="preserve">
     <value>Music library locations</value>
   </data>
@@ -1845,4 +1878,112 @@
     <value>Unknown</value>
   </data>
   <data name="Settings_SearchBox.PlaceholderText" xml:space="preserve"><value>Search settings</value></data>
+  <data name="Settings_OnScreenControlsHeader.Text" xml:space="preserve">
+    <value>On-screen controls</value>
+  </data>
+  <data name="Settings_OnScreenControls.Header" xml:space="preserve">
+    <value>On-screen controls</value>
+  </data>
+  <data name="Settings_OnScreenControls.Description" xml:space="preserve">
+    <value>Show and hide the now-playing bar, and customise its layout.</value>
+  </data>
+  <data name="Settings_ShowControlsWhenPaused.Header" xml:space="preserve">
+    <value>Show controls when paused</value>
+  </data>
+  <data name="Settings_ShowControlsWhenPaused.Description" xml:space="preserve">
+    <value>Keep the on-screen controls visible while playback is paused.</value>
+  </data>
+  <data name="Settings_DismissControlsAfter.Header" xml:space="preserve">
+    <value>Dismiss controls after</value>
+  </data>
+  <data name="Settings_DismissControlsAfter.Description" xml:space="preserve">
+    <value>How long the on-screen controls stay up after your last interaction.</value>
+  </data>
+  <data name="Settings_DismissNever.Content" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="Settings_Dismiss3s.Content" xml:space="preserve">
+    <value>3 seconds</value>
+  </data>
+  <data name="Settings_Dismiss5s.Content" xml:space="preserve">
+    <value>5 seconds</value>
+  </data>
+  <data name="Settings_Dismiss10s.Content" xml:space="preserve">
+    <value>10 seconds</value>
+  </data>
+  <data name="Settings_Dismiss30s.Content" xml:space="preserve">
+    <value>30 seconds</value>
+  </data>
+  <data name="Settings_CustomiseControls.Header" xml:space="preserve">
+    <value>Customise controls</value>
+  </data>
+  <data name="Settings_CustomiseControls.Description" xml:space="preserve">
+    <value>Arrange the buttons on the now-playing bar and choose what it shows.</value>
+  </data>
+  <data name="Settings_CustomiseControlsButton.Content" xml:space="preserve">
+    <value>Customise controls</value>
+  </data>
+  <data name="Settings_CustomiseControlsDialog.Title" xml:space="preserve">
+    <value>Customise controls</value>
+  </data>
+  <data name="Settings_CustomiseControlsDialog.CloseButtonText" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Settings_CustomiseControlsDialogHint.Text" xml:space="preserve">
+    <value>Drag controls to rearrange them. Save a layout as a preset to restore it later.</value>
+  </data>
+  <data name="Settings_ControlsLeft.Text" xml:space="preserve">
+    <value>Left</value>
+  </data>
+  <data name="Settings_ControlsCentre.Text" xml:space="preserve">
+    <value>Centre</value>
+  </data>
+  <data name="Settings_ControlsRight.Text" xml:space="preserve">
+    <value>Right</value>
+  </data>
+  <data name="Settings_ControlsOverflow.Text" xml:space="preserve">
+    <value>Overflow (only in the ... menu)</value>
+  </data>
+  <data name="Settings_TimeOnSeekBar.Header" xml:space="preserve">
+    <value>Time on the seek bar</value>
+  </data>
+  <data name="Settings_TimeOnSeekBar.Description" xml:space="preserve">
+    <value>Shows elapsed or remaining time on the left of the seek bar and the total on the right.</value>
+  </data>
+  <data name="Settings_ShuffleRepeatInQueue.Header" xml:space="preserve">
+    <value>Show shuffle and repeat in queue</value>
+  </data>
+  <data name="Settings_ShuffleRepeatInQueue.Description" xml:space="preserve">
+    <value>When off, shuffle and repeat move to the now-playing bar, where you can place them with the other controls.</value>
+  </data>
+  <data name="Settings_ControlsPreset.Header" xml:space="preserve">
+    <value>Preset</value>
+  </data>
+  <data name="Settings_ControlsPreset.Description" xml:space="preserve">
+    <value>Default is the built-in layout. Custom keeps your changes, saved as you make them.</value>
+  </data>
+  <data name="Settings_VolumeBoost.Header" xml:space="preserve">
+    <value>Volume boost</value>
+  </data>
+  <data name="Settings_VolumeBoost.Description" xml:space="preserve">
+    <value>Allow the maximum volume to go above 100%</value>
+  </data>
+  <data name="Settings_VolumeBoost_None.Text" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Settings_AutoResize.Header" xml:space="preserve">
+    <value>Auto resize</value>
+  </data>
+  <data name="Settings_AutoResize.Description" xml:space="preserve">
+    <value>Resize the app window to best match a video's native resolution or playback</value>
+  </data>
+  <data name="Settings_AutoResize_Never.Content" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="Settings_AutoResize_Always.Content" xml:space="preserve">
+    <value>Always</value>
+  </data>
+  <data name="Settings_AutoResize_OnLaunch.Content" xml:space="preserve">
+    <value>On launch</value>
+  </data>
 </root>

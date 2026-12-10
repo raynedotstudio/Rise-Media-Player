@@ -19,6 +19,8 @@ using System.Threading.Tasks;
 
 namespace Rise.App.Player;
 
+public sealed record VideoSize(int Width, int Height);
+
 public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 {
     private const int SeekBackSeconds = 10;
@@ -51,6 +53,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public event EventHandler? SettingsRequested;
     public event EventHandler? BackdropChanged;
     public void NotifyBackdropChanged() => BackdropChanged?.Invoke(this, EventArgs.Empty);
+    public event EventHandler? ControlsVisibilityChanged;
+    public void NotifyControlsVisibilityChanged() => ControlsVisibilityChanged?.Invoke(this, EventArgs.Empty);
+
+    // Raised once per opened video with its native (rotation-corrected) pixel size, for auto resize.
+    public event EventHandler<VideoSize>? VideoSizeReady;
     public event EventHandler? FullScreenRequested;
     public event EventHandler? AdvancedConsoleRequested;
     public event EventHandler? VisualisationChanging;
@@ -146,7 +153,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         snapshots = new SnapshotService(() => playback as IAdvancedPlaybackService, clipboardImage);
         playback.Failed += OnPlaybackFailed;
         if (playback is IPlaybackCompletionSource completion) completion.Completed += OnPlaybackCompleted;
-        if (playback is MpvPlaybackService mpvOverlap) mpvOverlap.TrackAdvanced += OnOverlapTrackAdvanced;
+        if (playback is MpvPlaybackService mpvOverlap)
+        {
+            mpvOverlap.TrackAdvanced += OnOverlapTrackAdvanced;
+            mpvOverlap.VideoSizeChanged += OnVideoSizeChanged;
+        }
         ExtensionHost.Services["player.writeWithPlaybackPaused"] = payload =>
             WriteWithPlaybackPausedAsync(PathOf(payload), () => ExtensionRegistry.InvokeFirst(ExtensionRegistry.SaveRequest, payload));
         ExtensionHost.Services[PlayerEvents.OpenMediaService] = _ => InvokeOnUiAsync(() => OpenFilesCommand.Execute(null));
@@ -379,15 +390,22 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         ? Properties.Title
         : $"{Properties.Title} — {TrackArtistAlbum}";
     private int volume = PlayerSettings.LoadVolume();
+    // Upper slider bound: 100 plus the user's volume boost setting.
+    public int MaxVolume => 100 + PlayerSettings.LoadVolumeBoostPercent();
+    public void ApplyVolumeBoost()
+    {
+        if (playback is MpvPlaybackService mpv) mpv.VolumeBoostPercent = PlayerSettings.LoadVolumeBoostPercent();
+        OnPropertyChanged(nameof(MaxVolume));
+    }
     public int Volume
     {
         get => volume;
         set
         {
             if (!SetProperty(ref volume, value)) return;
-            PlayerSettings.SaveVolume(value);
+            PlayerSettings.SaveVolume(Math.Min(value, 100));
             OnPropertyChanged(nameof(MuteGlyph));
-            Guard(() => { if (CanSetVolume) playback.Volume = Math.Clamp(value, 0, 100); });
+            Guard(() => { if (CanSetVolume) playback.Volume = Math.Clamp(value, 0, MaxVolume); });
             // Moving above zero while muted unmutes; dropping to zero mutes.
             if (value > 0 && IsMuted) SetMuted(false);
             else if (value <= 0 && !IsMuted) SetMuted(true);
@@ -1434,6 +1452,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             if (!string.IsNullOrEmpty(Properties.ArtworkError)) Error = Properties.ArtworkError;
             OfferOrResume(queue.Current);
             CanSetVolume = playback.CanSetVolume;
+            if (CanSetVolume) ApplyVolumeBoost();
             if (CanSetVolume) playback.Volume = Volume;
             ApplySubtitleStyle();
             if (CanUseAdvanced)
@@ -2309,6 +2328,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (w > 0 && h > 0) return w / h;
         return ReadPositive(service, "video-params/aspect");
     }
+
+    private void OnVideoSizeChanged(object? sender, (int Width, int Height) size) =>
+        dispatcher.Enqueue(() =>
+        {
+            if (Properties?.IsVideo == true) VideoSizeReady?.Invoke(this, new VideoSize(size.Width, size.Height));
+        });
 
     private static double ReadPositive(IAdvancedPlaybackService service, string property) =>
         double.TryParse(service.ReadProperty(property), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)

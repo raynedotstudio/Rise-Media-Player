@@ -66,6 +66,7 @@ public sealed partial class ShellWindow : Window
         ViewModel.StreamRequested += OnStreamRequested;
         ViewModel.WaitForDiscRequested += async (_, dvd) => await playerPage.ShowWaitForDiscDialogAsync(dvd, WindowLayout.XamlRoot);
         ViewModel.SettingsRequested += OnSettingsRequested;
+        ViewModel.VideoSizeReady += OnVideoSizeReady;
         ViewModel.BackdropChanged += (_, _) => DispatcherQueue.TryEnqueue(ShowPage);
         mediaControls = TryCreateMediaControls(handle);
         if (mediaControls != null)
@@ -806,6 +807,38 @@ public sealed partial class ShellWindow : Window
     private void OnBackPointerPressed(object sender, PointerRoutedEventArgs args) { if (BackAnimatedIcon.Visibility == Visibility.Visible) AnimatedIcon.SetState(BackAnimatedIcon, "Pressed"); }
     private void OnBackPointerReleased(object sender, PointerRoutedEventArgs args) { if (BackAnimatedIcon.Visibility == Visibility.Visible) AnimatedIcon.SetState(BackAnimatedIcon, "PointerOver"); }
 
+    private bool launchResizeAvailable = true;
+
+    private void OnVideoSizeReady(object? sender, VideoSize size)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            var mode = PlayerSettings.LoadAutoResize();
+            if (mode == "never")
+                return;
+            if (mode == "launch")
+            {
+                if (!launchResizeAvailable)
+                    return;
+                launchResizeAvailable = false;
+            }
+            if (ViewModel.IsFullScreen || AppWindow.Presenter.Kind != AppWindowPresenterKind.Overlapped)
+                return;
+
+            var chromeHeight = AppWindow.Size.Height - AppWindow.ClientSize.Height;
+            var chromeWidth = AppWindow.Size.Width - AppWindow.ClientSize.Width;
+            var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            var maxWidth = work.Width - chromeWidth;
+            var maxHeight = work.Height - chromeHeight;
+
+            double scale = Math.Min(1.0, Math.Min((double)maxWidth / size.Width, (double)maxHeight / size.Height));
+            int targetWidth = Math.Max(360, (int)Math.Round(size.Width * scale));
+            int targetHeight = Math.Max(300, (int)Math.Round(size.Height * scale));
+
+            AppWindow.Resize(new Windows.Graphics.SizeInt32(targetWidth + chromeWidth, targetHeight + chromeHeight));
+        });
+    }
+
     private void OnClosed(object sender, WindowEventArgs args)
     {
         if (AppWindow.Presenter.Kind == AppWindowPresenterKind.Overlapped)
@@ -816,6 +849,7 @@ public sealed partial class ShellWindow : Window
         ViewModel.FullScreenRequested -= OnFullScreenRequested;
         ViewModel.StreamRequested -= OnStreamRequested;
         ViewModel.SettingsRequested -= OnSettingsRequested;
+        ViewModel.VideoSizeReady -= OnVideoSizeReady;
         StreamDialog.Hide();
         AppWindow.Changed -= OnAppWindowChanged;
         captionTimer.Stop();

@@ -23,14 +23,14 @@ internal static class ResumeStore
     // Returns the saved position for a file, or null when there is nothing worth resuming.
     internal static long? Get(string path)
     {
-        if (string.IsNullOrEmpty(path)) return null;
+        if (string.IsNullOrEmpty(path) || !PlayerSettings.LoadPlaybackPositionHistory()) return null;
         return Positions.TryGetValue(path, out var ms) && ms >= MinStoredMs ? ms : null;
     }
 
     // Records the position for a file. Clears the entry when playback reached the end region or never got far enough to matter.
     internal static void Update(string path, long positionMs, long durationMs)
     {
-        if (string.IsNullOrEmpty(path) || durationMs <= 0) return;
+        if (string.IsNullOrEmpty(path) || durationMs <= 0 || !PlayerSettings.LoadPlaybackPositionHistory()) return;
         var map = Positions;
         if (positionMs < MinStoredMs || positionMs > durationMs - EndMarginMs)
         {
@@ -47,6 +47,13 @@ internal static class ResumeStore
     internal static void Clear(string path)
     {
         if (Positions.Remove(path)) Persist();
+    }
+
+    // Forgets every stored position, both in memory and in settings.
+    internal static void ClearAll()
+    {
+        positions = null;
+        PlayerSettings.ClearResumePositions();
     }
 
     private static void Persist() => PlayerSettings.SaveResumePositions(Positions);

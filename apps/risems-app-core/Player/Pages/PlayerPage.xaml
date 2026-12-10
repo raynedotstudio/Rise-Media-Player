@@ -471,7 +471,7 @@
                                             <Button Grid.Column="0" Padding="0" Width="36" Height="36" Command="{x:Bind ViewModel.ToggleMuteCommand}" Background="Transparent" BorderThickness="0" IsEnabled="{x:Bind ViewModel.CanMute, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.MuteText, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.MuteText, Mode=OneWay}">
                                                 <FontIcon Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" />
                                             </Button>
-                                            <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" AutomationProperties.Name="Volume" VerticalAlignment="Center" />
+                                            <Slider Grid.Column="1" Minimum="0" Maximum="{x:Bind ViewModel.MaxVolume, Mode=OneWay}" Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" AutomationProperties.Name="Volume" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Volume, Mode=OneWay}" MinWidth="28" TextAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
                                     </Flyout>
