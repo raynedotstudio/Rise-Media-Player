@@ -1,9 +1,9 @@
 <div align="center">
-    <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icon_player.png"
+    <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icon_player_windows_dev.png"
         title="Rise Media Player" alt="Rise Media Player logo" width="128" />
     <h1>Rise Media Player</h1>
     <p>
-        <b>Bring your media to a whole new level.</b>
+        <b>Bring your media to a whole new level. Beta 2 out now.</b>
         <br/>
         <div align="center">
     <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/screenshot_banner.png"
