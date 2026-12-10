@@ -33,16 +33,45 @@ public sealed partial class LibraryDebugPage : UserControl
     private void Refresh()
     {
         var category = (CategoryNav.SelectedItem as NavigationViewItem)?.Tag as string ?? "songs";
-        var items = Filter(viewModel.LibraryIndexer.Items, category)
+        var filtered = Filter(viewModel.LibraryIndexer.Items, category).ToList();
+        var indexed = viewModel.LibraryIndexer.LastIndexed?.ToLocalTime().ToString("g") ?? "never";
+
+        if (GroupBy(category) is { } groupKey)
+        {
+            var groups = filtered
+                .GroupBy(i => groupKey(i), StringComparer.OrdinalIgnoreCase)
+                .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new LibraryDebugGroupRow(g.Key, g.Count()))
+                .ToList();
+
+            ItemList.HeaderTemplate = null;
+            ItemList.ItemTemplate = (DataTemplate)Resources["GroupTemplate"];
+            ItemList.ItemsSource = groups;
+            CountText.Text = $"{groups.Count} {category} from {filtered.Count} file(s). Indexed {indexed}.";
+            return;
+        }
+
+        var rows = filtered
             .OrderBy(i => i.Artist ?? string.Empty, StringComparer.OrdinalIgnoreCase)
             .ThenBy(i => i.Album ?? string.Empty, StringComparer.OrdinalIgnoreCase)
             .ThenBy(i => i.Title ?? i.Name, StringComparer.OrdinalIgnoreCase)
             .Select(i => new LibraryDebugRow(i))
             .ToList();
 
-        ItemList.ItemsSource = items;
-        CountText.Text = $"{items.Count} item(s) in {category}. Indexed {viewModel.LibraryIndexer.LastIndexed?.ToLocalTime().ToString("g") ?? "never"}.";
+        ItemList.HeaderTemplate = (DataTemplate)Resources["FileHeaderTemplate"];
+        ItemList.ItemTemplate = (DataTemplate)Resources["RowTemplate"];
+        ItemList.ItemsSource = rows;
+        CountText.Text = $"{rows.Count} item(s) in {category}. Indexed {indexed}.";
     }
+
+    // Returns the field to group by for categories that show one entry per name, or null for file-level views.
+    private static Func<IndexedMediaItem, string>? GroupBy(string category) => category switch
+    {
+        "albums" => i => i.Album!,
+        "artists" => i => i.Artist!,
+        "genres" => i => i.Genre!,
+        _ => null,
+    };
 
     private static IEnumerable<IndexedMediaItem> Filter(IReadOnlyList<IndexedMediaItem> items, string category) => category switch
     {
