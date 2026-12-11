@@ -104,12 +104,20 @@ public sealed partial class HubArtistDetailsPage : UserControl
         await LoadAlbumCoversAsync();
         _ = LoadRelatedArtistsAsync();
         _ = LoadArtistInfoAsync();
+        _ = LoadMusicVideosAsync();
         if (scrollToInfoOnLoad) ScrollToArtistInfo();
     }
 
-    // Loads the Apple biography into the inline info section below Discography.
+    // Loads the Apple biography into the Info flyout. Skipped, and the button hidden, when artist info is off.
     private async Task LoadArtistInfoAsync()
     {
+        if (!PlayerSettings.LoadArtistInfo())
+        {
+            HeroInfoButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        HeroInfoButton.Visibility = Visibility.Visible;
         var bio = await ArtistCardArtwork.LoadBioAsync(artistName);
         ArtistInfoText.Blocks.Clear();
         ArtistInfoText.Blocks.Add(BioParser.ToParagraph(bio ?? "No biography is available for this artist on Apple Music."));
@@ -146,7 +154,10 @@ public sealed partial class HubArtistDetailsPage : UserControl
                 .Distinct(StringComparer.OrdinalIgnoreCase));
         }
 
-        names.AddRange(await ArtistCardArtwork.LoadSimilarArtistsAsync(artistName));
+        // With similar artists off, only artists already in the library are shown and the switch is hidden.
+        var similarEnabled = PlayerSettings.LoadSimilarArtists();
+        RelatedSwitch.Visibility = similarEnabled ? Visibility.Visible : Visibility.Collapsed;
+        if (similarEnabled) names.AddRange(await ArtistCardArtwork.LoadSimilarArtistsAsync(artistName));
 
         var related = names
             .Where(n => !string.Equals(n, artistName, StringComparison.OrdinalIgnoreCase))
@@ -167,12 +178,66 @@ public sealed partial class HubArtistDetailsPage : UserControl
         var libraryArtists = new HashSet<string>(
             libraryMusic.Where(i => !string.IsNullOrWhiteSpace(i.Artist)).Select(i => i.Artist!),
             StringComparer.OrdinalIgnoreCase);
-        var wantInLibrary = RelatedSwitch.SelectedIndex == 0;
+        var wantInLibrary = !PlayerSettings.LoadSimilarArtists() || RelatedSwitch.SelectedIndex == 0;
         var shown = relatedArtists
             .Where(a => libraryArtists.Contains(a.Title) == wantInLibrary)
             .ToList();
         RelatedArtistsList.ItemsSource = shown;
         RelatedArtistsList.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // Music videos come from Apple Music in album track order. The section stays hidden when the option is off or none exist.
+    private async Task LoadMusicVideosAsync()
+    {
+        var videos = await ArtistCardArtwork.LoadMusicVideosAsync(artistName);
+        if (videos.Count == 0) return;
+
+        var entries = videos.Select(v => new LibraryHubEntry
+        {
+            Title = v.Title,
+            Album = v.Album,
+            Artist = artistName,
+            TrackNumber = v.TrackNumber,
+            Duration = v.Duration,
+            Paths = new[] { v.Stream },
+        }).ToList();
+
+        foreach (var entry in entries)
+        {
+            entry.Card.ArtVisibility = Visibility.Visible;
+            entry.Card.PlaceholderVisibility = Visibility.Collapsed;
+            entry.PlayCommand = new RelayCommand(() => _ = PlayMusicVideoAsync(entry));
+        }
+
+        // Thumbnails are Apple's artwork for each video.
+        for (var i = 0; i < entries.Count; i++)
+        {
+            // Apple's artwork URLs end in a size like /100x100bb.jpg; ask for a larger render for the card.
+            var art = videos[i].ArtworkUrl?.Replace("100x100bb", "464x464bb", StringComparison.Ordinal);
+            if (!Uri.TryCreate(art, UriKind.Absolute, out var uri)) continue;
+            entries[i].Card.Cover = new BitmapImage(uri);
+            entries[i].Card.PlaceholderVisibility = Visibility.Collapsed;
+        }
+
+        MusicVideosList.ItemsSource = entries;
+        MusicVideosSection.Visibility = Visibility.Visible;
+    }
+
+    private void OnMusicVideoClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is LibraryHubEntry entry) _ = PlayMusicVideoAsync(entry);
+    }
+
+    // Resolve the search to a regular YouTube watch URL, then play it through the normal stream path.
+    private async Task PlayMusicVideoAsync(LibraryHubEntry entry)
+    {
+        var watchUrl = await YtDlp.ResolveSearchAsync(MediaSource.YtdlSearchQuery(entry.Paths[0]));
+        if (watchUrl is null)
+        {
+            viewModel.Error = "Could not find this music video on YouTube. Check that yt-dlp is installed.";
+            return;
+        }
+        await viewModel.OpenAsync(new[] { watchUrl }, scanFolder: false);
     }
 
     // The segmented control raises SelectionChanged while InitializeComponent runs, before the library data is set, so ignore it until the page is ready.

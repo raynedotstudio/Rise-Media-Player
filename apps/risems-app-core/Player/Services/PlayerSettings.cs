@@ -62,6 +62,9 @@ internal static class PlayerSettings
     private const string KeyCacheAlbumArt = "Library.Cache.AlbumArt";
     private const string KeyCacheVideoThumbnails = "Library.Cache.VideoThumbnails";
     private const string KeyAnimatedArt = "Library.AnimatedArt";
+    private const string KeyArtistInfo = "Internet.ArtistInfo";
+    private const string KeySimilarArtists = "Internet.SimilarArtists";
+    private const string KeyArtistMusicVideos = "Internet.ArtistMusicVideos";
     private const string KeyControlsShowWhenPaused = "Player.Controls.ShowWhenPaused";
     private const string KeyControlsDismissSeconds = "Player.Controls.DismissSeconds";
     internal const int DefaultControlsDismissSeconds = 3;
@@ -417,6 +420,19 @@ internal static class PlayerSettings
     internal static bool LoadCacheVideoThumbnails() => ReadFlagDefaultOn(KeyCacheVideoThumbnails);
 
     internal static void SaveCacheVideoThumbnails(bool enabled) => Write(KeyCacheVideoThumbnails, enabled);
+
+    // Each of these needs the master internet switch on as well. They are checked by the artist page.
+    internal static bool LoadArtistInfo() => LoadInternetArtistArt() && Read(KeyArtistInfo, false);
+
+    internal static void SaveArtistInfo(bool enabled) => Write(KeyArtistInfo, enabled);
+
+    internal static bool LoadSimilarArtists() => LoadInternetArtistArt() && Read(KeySimilarArtists, false);
+
+    internal static void SaveSimilarArtists(bool enabled) => Write(KeySimilarArtists, enabled);
+
+    internal static bool LoadArtistMusicVideos() => LoadInternetArtistArt() && Read(KeyArtistMusicVideos, false);
+
+    internal static void SaveArtistMusicVideos(bool enabled) => Write(KeyArtistMusicVideos, enabled);
 
     // Animated album and artist art from Apple Music. Only applies when internet artist art is on.
     internal static bool LoadAnimatedArt() => ReadFlagDefaultOn(KeyAnimatedArt);

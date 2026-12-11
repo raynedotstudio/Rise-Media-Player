@@ -329,6 +329,33 @@
         </Grid>
     </DataTemplate>
 
+    <!-- Wide video card for the Videos hub and the artist's music videos. Thumbnails are set through Card.Cover. -->
+    <DataTemplate x:Key="SharedWideVideoCardTemplate">
+        <Grid Width="232" Padding="4" RowSpacing="4" Background="Transparent">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Height="128" BorderThickness="1" CornerRadius="4" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
+                <FontIcon Glyph="&#xE8B2;" FontSize="44" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
+                <Button x:Name="PlayButton" Width="40" Height="40" Margin="8" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}">
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="16" />
+                </Button>
+            </Grid>
+            <Grid Grid.Row="1">
+                <StackPanel Padding="4,0" IsHitTestVisible="False" Opacity="0">
+                    <TextBlock FontSize="{ThemeResource BodyTextBlockFontSize}" LineHeight="20" Text="&#x0A;" />
+                    <TextBlock FontSize="{ThemeResource CaptionTextBlockFontSize}" />
+                </StackPanel>
+                <StackPanel Padding="4,0" Spacing="0">
+                    <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" LineHeight="20" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding LengthText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="NoWrap" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
     <DataTemplate x:Key="SharedHorizontalAlbumCardTemplate">
         <Grid Width="278" Padding="4" ColumnSpacing="12" Background="Transparent">
             <Grid.ColumnDefinitions>

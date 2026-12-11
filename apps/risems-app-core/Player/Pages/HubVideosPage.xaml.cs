@@ -1,9 +1,10 @@
 using System;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Rise.App.Player;
 
@@ -35,17 +36,28 @@ public sealed partial class HubVideosPage : UserControl
             ("Date modified", LibrarySortField.Modified),
             ("Length", LibrarySortField.Length));
         ZoomedInList.ContainerContentChanging += OnVideoContainerContentChanging;
+        hub.EntriesRefreshed += OnEntriesRefreshed;
+    }
+
+    private void OnEntriesRefreshed(object? sender, EventArgs e)
+    {
+        foreach (var entry in hub.Entries) entry.PlayCommand ??= new RelayCommand(() => _ = hub.PlayEntry(entry));
     }
 
     // Thumbnails load as each card is realised, so only visible videos request one.
     private async void OnVideoContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.Phase != 0 || args.Item is not LibraryHubEntry entry) return;
+        if (args.ItemContainer is { Tag: null } container)
+        {
+            container.Tag = true;
+            LibraryHubController.AttachCardHover(container);
+        }
 
         try
         {
             var uri = await VideoThumbnailArtwork.LoadAsync(entry);
-            if (uri is null) return;
+                if (uri is null) return;
 
             entry.Card.Cover = new BitmapImage(uri);
             entry.Card.ArtVisibility = Visibility.Visible;
@@ -69,28 +81,4 @@ public sealed partial class HubVideosPage : UserControl
         if (e.ClickedItem is LibraryHubEntry entry) _ = hub.PlayEntry(entry);
     }
 
-    private void OnPlayVideoClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: LibraryHubEntry entry }) _ = hub.PlayEntry(entry);
     }
-
-    private void OnCardPointerEntered(object sender, PointerRoutedEventArgs e) => SetPlayButtonOpacity(sender, 1);
-
-    private void OnCardPointerExited(object sender, PointerRoutedEventArgs e) => SetPlayButtonOpacity(sender, 0);
-
-    private static void SetPlayButtonOpacity(object sender, double opacity)
-    {
-        if (sender is Grid card && FindPlayButton(card) is { } play) play.Opacity = opacity;
-    }
-
-    private static Button? FindPlayButton(DependencyObject root)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is Button { Name: "PlayButton" } button) return button;
-            if (FindPlayButton(child) is { } nested) return nested;
-        }
-        return null;
-    }
-}

@@ -1023,7 +1023,70 @@
     <value>Add folder</value>
   </data>
   <data name="Settings_SectionInternet.Text" xml:space="preserve">
-    <value>Internet features</value>
+    <value>Internet enabled features</value>
+  </data>
+  <data name="Settings_SectionIndexing.Text" xml:space="preserve">
+    <value>Indexing</value>
+  </data>
+  <data name="Settings_IndexingSettings.Header" xml:space="preserve">
+    <value>Indexing settings</value>
+  </data>
+  <data name="Settings_IndexingSettings.Description" xml:space="preserve">
+    <value>Control the caches created while indexing the library.</value>
+  </data>
+  <data name="Settings_InternetInfo.Header" xml:space="preserve">
+    <value>Show extra library information from the internet</value>
+  </data>
+  <data name="Settings_InternetInfo.Description" xml:space="preserve">
+    <value>Choose which extra details are fetched for artists in your library.</value>
+  </data>
+  <data name="Settings_ArtistInfo.Header" xml:space="preserve">
+    <value>Show artist info</value>
+  </data>
+  <data name="Settings_ArtistInfo.Description" xml:space="preserve">
+    <value>Fetch artist biographies from the online service.</value>
+  </data>
+  <data name="Settings_SimilarArtists.Header" xml:space="preserve">
+    <value>Show similar artists not in my library</value>
+  </data>
+  <data name="Settings_SimilarArtists.Description" xml:space="preserve">
+    <value>Fetch names of related artists you don't have yet. When off, only artists in your library are shown.</value>
+  </data>
+  <data name="Settings_ArtistMusicVideos.Header" xml:space="preserve">
+    <value>Show music videos for artists</value>
+  </data>
+  <data name="Settings_ArtistMusicVideos.Description" xml:space="preserve">
+    <value>Find full music videos on YouTube for artist tracks. Requires yt-dlp.</value>
+  </data>
+  <data name="Settings_IndexingSettings.Header" xml:space="preserve">
+    <value>Indexing settings</value>
+  </data>
+  <data name="Settings_IndexingSettings.Description" xml:space="preserve">
+    <value>Control the caches created while indexing the library.</value>
+  </data>
+  <data name="Settings_InternetInfo.Header" xml:space="preserve">
+    <value>Show extra library information from the internet</value>
+  </data>
+  <data name="Settings_InternetInfo.Description" xml:space="preserve">
+    <value>Choose which extra details are fetched for artists in your library.</value>
+  </data>
+  <data name="Settings_ArtistInfo.Header" xml:space="preserve">
+    <value>Show artist info</value>
+  </data>
+  <data name="Settings_ArtistInfo.Description" xml:space="preserve">
+    <value>Fetch artist biographies from the online service.</value>
+  </data>
+  <data name="Settings_SimilarArtists.Header" xml:space="preserve">
+    <value>Show similar artists not in my library</value>
+  </data>
+  <data name="Settings_SimilarArtists.Description" xml:space="preserve">
+    <value>Fetch names of related artists you don't have yet. When off, only artists in your library are shown.</value>
+  </data>
+  <data name="Settings_ArtistMusicVideos.Header" xml:space="preserve">
+    <value>Show music videos for artists</value>
+  </data>
+  <data name="Settings_ArtistMusicVideos.Description" xml:space="preserve">
+    <value>Find full music videos on YouTube for artist tracks. Requires yt-dlp.</value>
   </data>
   <data name="Settings_InternetArtistArt.Header" xml:space="preserve">
     <value>Get artist art from the internet</value>

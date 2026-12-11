@@ -57,9 +57,7 @@ public sealed partial class SettingsLibraryPage : UserControl
         items.Clear();
         foreach (var folder in viewModel.MusicLibraryFolders) items.Add(CreateLocationRow(folder, viewModel.RemoveMusicFolderCommand));
         foreach (var folder in viewModel.VideoLibraryFolders) items.Add(CreateLocationRow(folder, viewModel.RemoveVideoFolderCommand));
-        items.Add(AddMusicFolderCard);
-        items.Add(AddVideoFolderCard);
-    }
+        }
 
     private static SettingsCard CreateLocationRow(string folder, ICommand command)
     {
@@ -103,6 +101,9 @@ public sealed partial class SettingsLibraryPage : UserControl
             AnimatedArtToggle.IsOn = PlayerSettings.LoadAnimatedArt();
             CacheAlbumArtToggle.IsOn = PlayerSettings.LoadCacheAlbumArt();
             CacheVideoThumbnailsToggle.IsOn = PlayerSettings.LoadCacheVideoThumbnails();
+            ArtistInfoToggle.IsOn = PlayerSettings.LoadArtistInfo();
+            SimilarArtistsToggle.IsOn = PlayerSettings.LoadSimilarArtists();
+            ArtistMusicVideosToggle.IsOn = PlayerSettings.LoadArtistMusicVideos();
         }
         finally
         {
@@ -144,6 +145,24 @@ public sealed partial class SettingsLibraryPage : UserControl
     {
         if (initializing) return;
         PlayerSettings.SaveInternetArtistArt(InternetArtistArtToggle.IsOn);
+    }
+
+    private void OnArtistInfoToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveArtistInfo(ArtistInfoToggle.IsOn);
+    }
+
+    private void OnSimilarArtistsToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveSimilarArtists(SimilarArtistsToggle.IsOn);
+    }
+
+    private void OnArtistMusicVideosToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveArtistMusicVideos(ArtistMusicVideosToggle.IsOn);
     }
 
     private void OnCacheArtistArtToggled(object sender, RoutedEventArgs e)

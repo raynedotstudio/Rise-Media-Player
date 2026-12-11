@@ -56,7 +56,7 @@
                                 <TextBlock Text="Shuffle" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="HeroInfoButton" Click="OnInfoClick" ToolTipService.ToolTip="Artist info">
+                        <Button x:Name="HeroInfoButton" Click="OnInfoClick" ToolTipService.ToolTip="Artist info" Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE946;" />
                                 <TextBlock Text="Info" />
@@ -141,6 +141,21 @@
                         </GridView>
                     </SemanticZoom.ZoomedOutView>
                 </SemanticZoom>
+            </StackPanel>
+
+            <!-- Music videos for this artist from Apple Music, in album track order. Uses the Videos hub card. -->
+            <StackPanel x:Name="MusicVideosSection" Margin="56,0,56,0" Spacing="12" Visibility="Collapsed">
+                <TextBlock Text="Music videos" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+                <GridView
+                    x:Name="MusicVideosList"
+                    Margin="-52,0,-52,0"
+                    Padding="52,0"
+                    SelectionMode="None"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnMusicVideoClick"
+                    ContainerContentChanging="OnCardContainerContentChanging"
+                    ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                    ItemTemplate="{StaticResource SharedWideVideoCardTemplate}" />
             </StackPanel>
 
             <!-- Artists sharing the main genre, plus artists Apple lists as similar, split by whether they are in the library. -->

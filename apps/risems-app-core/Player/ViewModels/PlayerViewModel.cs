@@ -1352,13 +1352,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task AddVideoFolderAsync() => await AddLibraryFolderAsync(VideoLibraryFolders, PlayerSettings.SaveVideoLibraryFolders);
 
+    // One add button for all media. The indexer treats each file by extension, so a single list is enough.
+    [RelayCommand]
+    private async Task AddFolderAsync() => await AddLibraryFolderAsync(MusicLibraryFolders, PlayerSettings.SaveMusicLibraryFolders, VideoLibraryFolders);
+
     [RelayCommand]
     private async Task RemoveMusicFolder(string? path) => await RemoveLibraryFolderAsync(MusicLibraryFolders, path, PlayerSettings.SaveMusicLibraryFolders);
 
     [RelayCommand]
     private async Task RemoveVideoFolder(string? path) => await RemoveLibraryFolderAsync(VideoLibraryFolders, path, PlayerSettings.SaveVideoLibraryFolders);
 
-    private async Task AddLibraryFolderAsync(ObservableCollection<string> folders, Action<List<string>> save)
+    private async Task AddLibraryFolderAsync(ObservableCollection<string> folders, Action<List<string>> save, ObservableCollection<string>? otherFolders = null)
     {
         if (disposed || isPickingFolder) return;
         isPickingFolder = true;
@@ -1367,7 +1371,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         {
             var selected = await folderPicker.PickFolderPathAsync();
             if (disposed) return;
-            if (selected is not null && !folders.Contains(selected, StringComparer.OrdinalIgnoreCase))
+            if (selected is not null
+                && !folders.Contains(selected, StringComparer.OrdinalIgnoreCase)
+                && (otherFolders is null || !otherFolders.Contains(selected, StringComparer.OrdinalIgnoreCase)))
             {
                 folders.Add(selected);
                 save(folders.ToList());

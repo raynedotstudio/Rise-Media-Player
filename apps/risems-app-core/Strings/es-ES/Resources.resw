@@ -970,7 +970,40 @@
     <value>Agregar carpeta</value>
   </data>
   <data name="Settings_SectionInternet.Text" xml:space="preserve">
-    <value>Funciones de Internet</value>
+    <value>Funciones de Internet habilitadas</value>
+  </data>
+  <data name="Settings_SectionIndexing.Text" xml:space="preserve">
+    <value>Indexaci&#243;n</value>
+  </data>
+  <data name="Settings_IndexingSettings.Header" xml:space="preserve">
+    <value>Configuración de indexación</value>
+  </data>
+  <data name="Settings_IndexingSettings.Description" xml:space="preserve">
+    <value>Controla las cachés que se crean al indexar la biblioteca.</value>
+  </data>
+  <data name="Settings_InternetInfo.Header" xml:space="preserve">
+    <value>Mostrar información adicional de la biblioteca desde Internet</value>
+  </data>
+  <data name="Settings_InternetInfo.Description" xml:space="preserve">
+    <value>Elige qué datos adicionales se obtienen de los artistas de tu biblioteca.</value>
+  </data>
+  <data name="Settings_ArtistInfo.Header" xml:space="preserve">
+    <value>Mostrar información del artista</value>
+  </data>
+  <data name="Settings_ArtistInfo.Description" xml:space="preserve">
+    <value>Obtiene las biografías de los artistas del servicio en línea.</value>
+  </data>
+  <data name="Settings_SimilarArtists.Header" xml:space="preserve">
+    <value>Mostrar artistas similares que no están en mi biblioteca</value>
+  </data>
+  <data name="Settings_SimilarArtists.Description" xml:space="preserve">
+    <value>Obtiene los nombres de artistas relacionados que aún no tienes. Si está desactivado, solo se muestran los artistas de tu biblioteca.</value>
+  </data>
+  <data name="Settings_ArtistMusicVideos.Header" xml:space="preserve">
+    <value>Mostrar videos musicales de artistas</value>
+  </data>
+  <data name="Settings_ArtistMusicVideos.Description" xml:space="preserve">
+    <value>Busca videos musicales completos en YouTube para las canciones del artista. Requiere yt-dlp.</value>
   </data>
   <data name="Settings_InternetArtistArt.Header" xml:space="preserve">
     <value>Obtener im&#225;genes de artistas desde Internet</value>

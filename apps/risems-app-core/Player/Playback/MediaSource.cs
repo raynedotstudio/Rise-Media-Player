@@ -7,9 +7,19 @@ internal static class MediaSource
     internal static bool IsStream(string source) => Uri.TryCreate(source, UriKind.Absolute, out var uri)
         && uri.Scheme is "http" or "https" or "rtsp" or "rtmp" or "rtmps" && !string.IsNullOrEmpty(uri.Host);
 
-    internal static bool IsYouTube(string source) => Uri.TryCreate(source, UriKind.Absolute, out var uri)
+    internal static bool IsYouTube(string source) => IsYtdlSearch(source) || (Uri.TryCreate(source, UriKind.Absolute, out var uri)
         && (uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
-            || uri.Host.EndsWith("youtube.com", StringComparison.OrdinalIgnoreCase));
+            || uri.Host.EndsWith("youtube.com", StringComparison.OrdinalIgnoreCase)));
+
+    // A music video is stored as a search query and resolved to a watch URL by YtDlp.ResolveSearchAsync when played.
+    internal const string YtdlSearchPrefix = "ytdl://ytsearch1:";
+
+    internal static bool IsYtdlSearch(string source) =>
+        source.StartsWith(YtdlSearchPrefix, StringComparison.OrdinalIgnoreCase);
+
+    internal static string YtdlSearch(string query) => YtdlSearchPrefix + query;
+
+    internal static string YtdlSearchQuery(string source) => IsYtdlSearch(source) ? source[YtdlSearchPrefix.Length..] : source;
 
     internal static bool IsDisc(string source) =>
         source.StartsWith("cdda://", StringComparison.OrdinalIgnoreCase) ||
@@ -28,7 +38,7 @@ internal static class MediaSource
         return uri.AbsoluteUri;
     }
 
-    internal static bool IsSupported(string source) => IsStream(source) || IsDisc(source) || MediaFormats.IsSupported(source);
+    internal static bool IsSupported(string source) => IsStream(source) || IsDisc(source) || IsYtdlSearch(source) || MediaFormats.IsSupported(source);
     internal static bool IsMidi(string source) => !IsStream(source) && !IsDisc(source) && MediaFormats.IsMidi(source);
     internal static string DisplayName(string source)
     {
@@ -39,6 +49,7 @@ internal static class MediaSource
                 : source.StartsWith("bd://", StringComparison.OrdinalIgnoreCase) ? "Blu-ray" : "DVD Video";
             return string.IsNullOrEmpty(device) ? label : $"{label} ({device})";
         }
+        if (IsYtdlSearch(source)) return source[YtdlSearchPrefix.Length..];
         return IsStream(source) ? new Uri(source).GetLeftPart(UriPartial.Path) : System.IO.Path.GetFileName(source);
     }
 }

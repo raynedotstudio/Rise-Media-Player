@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -21,6 +22,8 @@ internal enum ArtistArtKind
 
 // Hero media for an artist page: a streamed header video and/or Apple's background colour.
 internal sealed record ArtistHeroMedia(Uri? Video, Color? BackgroundColor, Color? TextColor);
+
+internal sealed record MusicVideoItem(string Title, string Album, uint TrackNumber, TimeSpan Duration, string Stream, string? ArtworkUrl);
 
 // Apple's palette for one artwork: the background colour and the matching primary text colour.
 internal sealed record ArtistPalette(Color Background, Color? Text);
@@ -261,6 +264,42 @@ internal static class ArtistCardArtwork
         }
 
         return null;
+    }
+
+    // Apple's music videos for an artist, ordered by album then track number so they follow the album order.
+    // Apple only supplies 30-second previews, so each track becomes a YouTube search that yt-dlp resolves to the full video when played.
+    internal static async Task<IReadOnlyList<MusicVideoItem>> LoadMusicVideosAsync(string artistName)
+    {
+        if (!PlayerSettings.LoadInternetArtistArt() || !PlayerSettings.LoadArtistMusicVideos() || string.IsNullOrWhiteSpace(artistName)) return Array.Empty<MusicVideoItem>();
+
+        var term = Uri.EscapeDataString(artistName.Trim());
+        var search = await GetJsonAsync($"https://itunes.apple.com/search?term={term}&entity=musicVideo&attribute=artistTerm&limit=50").ConfigureAwait(false);
+        if (search is null || !search.Value.TryGetProperty("results", out var results)) return Array.Empty<MusicVideoItem>();
+
+        var videos = new List<MusicVideoItem>();
+        foreach (var video in results.EnumerateArray())
+        {
+            if (!video.TryGetProperty("artistName", out var artist) ||
+                !string.Equals(artist.GetString(), artistName.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            if (!video.TryGetProperty("trackName", out var title) || title.GetString() is not { Length: > 0 } trackName) continue;
+            var album = video.TryGetProperty("collectionName", out var collection) ? collection.GetString() ?? string.Empty : string.Empty;
+            var trackNumber = video.TryGetProperty("trackNumber", out var number) && number.TryGetUInt32(out var parsed) ? parsed : 0u;
+            var artwork = video.TryGetProperty("artworkUrl100", out var art) ? art.GetString() : null;
+            var duration = video.TryGetProperty("trackTimeMillis", out var millis) && millis.TryGetInt64(out var ms)
+                ? TimeSpan.FromMilliseconds(ms)
+                : TimeSpan.Zero;
+
+            var query = $"{artistName.Trim()} {trackName} official video";
+            videos.Add(new MusicVideoItem(trackName, album, trackNumber, duration, MediaSource.YtdlSearch(query), artwork));
+        }
+
+        // Videos with no album sort after albums; within an album, track number decides the order.
+        return videos
+            .OrderBy(v => string.IsNullOrEmpty(v.Album) ? 1 : 0)
+            .ThenBy(v => v.Album, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(v => v.TrackNumber)
+            .ThenBy(v => v.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     // Streams Apple's animated album art for an album. The album page is found through the iTunes search,

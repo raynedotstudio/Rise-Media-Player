@@ -7,32 +7,6 @@
     VerticalAlignment="Stretch">
 
     <UserControl.Resources>
-        <DataTemplate x:Key="WideVideoCardTemplate" x:DataType="local:LibraryHubEntry">
-            <Grid Width="232" Padding="4" RowSpacing="4" Background="Transparent" PointerEntered="OnCardPointerEntered" PointerExited="OnCardPointerExited" PointerCanceled="OnCardPointerExited">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid Height="128" BorderThickness="1" CornerRadius="4" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
-                    <Image Source="{x:Bind Card.Cover, Mode=OneWay}" Stretch="UniformToFill" Visibility="{x:Bind Card.ArtVisibility, Mode=OneWay}" />
-                    <FontIcon Glyph="&#xE8B2;" FontSize="44" Opacity="0.6" Visibility="{x:Bind Card.PlaceholderVisibility, Mode=OneWay}" />
-                    <Button x:Name="PlayButton" Width="40" Height="40" Margin="8" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Click="OnPlayVideoClick">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="16" />
-                    </Button>
-                </Grid>
-                <Grid Grid.Row="1">
-                    <StackPanel Padding="4,0" IsHitTestVisible="False" Opacity="0">
-                        <TextBlock FontSize="{ThemeResource BodyTextBlockFontSize}" LineHeight="20" Text="&#x0A;" />
-                        <TextBlock FontSize="{ThemeResource CaptionTextBlockFontSize}" />
-                    </StackPanel>
-                    <StackPanel Padding="4,0" Spacing="0">
-                        <TextBlock Text="{x:Bind Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" LineHeight="20" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
-                        <TextBlock Text="{x:Bind LengthText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="NoWrap" />
-                    </StackPanel>
-                </Grid>
-            </Grid>
-        </DataTemplate>
-
     </UserControl.Resources>
 
     <Grid RowSpacing="8">
@@ -93,7 +67,7 @@
                     ItemClick="OnItemClick"
                     RightTapped="OnItemRightTapped"
                     ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
-                    ItemTemplate="{StaticResource WideVideoCardTemplate}"
+                    ItemTemplate="{StaticResource SharedWideVideoCardTemplate}"
                     SelectionMode="None">
                     <GridView.GroupStyle>
                         <GroupStyle HeaderContainerStyle="{StaticResource LibraryHubGridViewHeaderItemStyle}" HeaderTemplate="{StaticResource LibraryHubGroupHeaderTemplate}" HidesIfEmpty="True" />

@@ -333,11 +333,11 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             mpvAlbum = MpvNative.GetProperty(player, "metadata/album");
             tracks = ReadTracks();
         }
-        var stream = MediaSource.IsStream(path) || MediaSource.IsDisc(path);
-        var file = new FileInfo(path);
+        var stream = MediaSource.IsStream(path) || MediaSource.IsDisc(path) || MediaSource.IsYtdlSearch(path);
+        var file = stream ? null : new FileInfo(path);
         var title = FirstNonEmpty(mpvTitle, MediaSource.DisplayName(path));
         var artwork = stream ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(path);
-        return new MediaProperties(path, title, mpvArtist, mpvAlbum, !stream && file.Exists ? file.Length : 0, tracks)
+        return new MediaProperties(path, title, mpvArtist, mpvAlbum, file is { Exists: true } ? file.Length : 0, tracks)
         {
             IsVideo = false,
             IsStream = stream,
@@ -483,8 +483,9 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         {
             var stream = MediaSource.IsStream(path);
             var disc = MediaSource.IsDisc(path);
+            var ytdlSearch = MediaSource.IsYtdlSearch(path);
             FileInfo? file = null;
-            if (!stream && !disc)
+            if (!stream && !disc && !ytdlSearch)
             {
                 file = new FileInfo(path);
                 if (!file.Exists) throw new FileNotFoundException("The media file no longer exists.", path);
@@ -512,10 +513,11 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 fullPath = "dvd://";
             }
             RenderDiagnostics.Write($"open begin {displayName}");
-            var artwork = stream || disc ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(fullPath);
+            var remote = stream || ytdlSearch;
+            var artwork = remote || disc ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(fullPath);
             var isVideo = disc
                 ? fullPath.StartsWith("dvd", StringComparison.OrdinalIgnoreCase)
-                : !stream && (artwork.IsVideo ?? IsVideoPath(fullPath));
+                : !remote && (artwork.IsVideo ?? IsVideoPath(fullPath));
             TaskCompletionSource<bool> completion;
 
             lock (gate)
@@ -553,7 +555,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 fadeOutStarted = false;
                 ApplyEffectiveVolume();
                 ClearGapless();
-                if (!stream && !disc)
+                if (!remote && !disc)
                 {
                     // Preferred languages let mpv pick matching tracks on load. Empty leaves mpv's own choice in place.
                     var (audioLangs, subLangs) = PlayerSettings.LoadPreferredTrackLanguages();
@@ -562,7 +564,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 }
                 Check(MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
                 RenderDiagnostics.Write("loadfile sent");
-                if (crossfadeSeconds > 0 && !stream && !disc) StartFade(0, 1, crossfadeSeconds * 1000);
+                if (crossfadeSeconds > 0 && !remote && !disc) StartFade(0, 1, crossfadeSeconds * 1000);
             }
 
             if (Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(45))).GetAwaiter().GetResult() != completion.Task)
@@ -573,7 +575,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             lock (gate)
             {
                 ThrowIfDisposed();
-                if (stream)
+                if (remote)
                 {
                     isVideo = (GetAvailableFeatures() & PlaybackRequirement.Video) != 0;
                     if (!isVideo && visualisation != AudioVisualisation.AlbumArt)
@@ -586,7 +588,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "yes" : "no"), "set pause state");
                 parsedDuration = ToMilliseconds(GetDouble("duration"));
                 var title = FirstNonEmpty(MpvNative.GetProperty(player, "metadata/title"),
-                    stream ? "" : MpvNative.GetProperty(player, "media-title"), displayName);
+                    remote ? "" : MpvNative.GetProperty(player, "media-title"), displayName);
                 var artist = MpvNative.GetProperty(player, "metadata/artist");
                 var album = MpvNative.GetProperty(player, "metadata/album");
                 var tracks = ReadTracks();
@@ -810,10 +812,25 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 var secondary = type == PlaybackTrackType.Subtitle && selected
                     && GetDouble(prefix + "main-selection") == 1;
                 tracks.Add(new PlaybackTrack(type.Value, id, MpvNative.GetProperty(player, prefix + "title"),
-                    MpvNative.GetProperty(player, prefix + "lang"), MpvNative.GetProperty(player, prefix + "codec"),
+                    ValidLanguageTag(MpvNative.GetProperty(player, prefix + "lang")), MpvNative.GetProperty(player, prefix + "codec"),
                     selected && !secondary, w, h, bitrate, secondary));
             }
             return tracks;
+        }
+    }
+
+    // Media files and streams can carry malformed language tags (YouTube audio does), which .NET culture APIs reject.
+    private static string ValidLanguageTag(string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) return string.Empty;
+        try
+        {
+            _ = System.Globalization.CultureInfo.GetCultureInfo(tag.Trim());
+            return tag.Trim();
+        }
+        catch (System.Globalization.CultureNotFoundException)
+        {
+            return string.Empty;
         }
     }
 
