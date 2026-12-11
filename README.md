@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icon_player_windows_dev.png"
+    <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icon_player_windows.png"
         title="Rise Media Player" alt="Rise Media Player logo" width="128" />
     <h1>Rise Media Player</h1>
     <p>
