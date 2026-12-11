@@ -478,6 +478,8 @@ public sealed partial class ShellWindow : Window
         AppWindow.Hide();
     }
 
+    internal void OpenContentHubAtStartup() => DispatcherQueue.TryEnqueue(OpenContentHub);
+
     // Brings the player back only when it is hidden, so playback from the hub does not steal focus from a visible player.
     private void ShowPlayerWindow()
     {

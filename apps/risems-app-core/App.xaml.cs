@@ -119,7 +119,11 @@ public sealed partial class App : Application
         }
 
         window.CompleteStartup();
-        if (opening == null) return;
+        if (opening == null)
+        {
+            if (PlayerSettings.LoadStartInContentHub()) window.OpenContentHubAtStartup();
+            return;
+        }
         try
         {
             await opening;

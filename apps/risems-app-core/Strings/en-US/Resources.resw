@@ -852,7 +852,7 @@
     <value>Content hub</value>
   </data>
   <data name="ContentHubWindow.Title" xml:space="preserve">
-    <value>Content hub</value>
+    <value>Rise Media Player</value>
   </data>
   <data name="ContentHub_Home.Content" xml:space="preserve">
     <value>Home</value>
@@ -1970,6 +1970,12 @@
   </data>
   <data name="Settings_ShowControlsWhenPaused.Description" xml:space="preserve">
     <value>Keep the on-screen controls visible while playback is paused.</value>
+  </data>
+  <data name="Settings_StartInContentHub.Header" xml:space="preserve">
+    <value>Start in content hub</value>
+  </data>
+  <data name="Settings_StartInContentHub.Description" xml:space="preserve">
+    <value>Open the content hub instead of the player when the app starts.</value>
   </data>
   <data name="Settings_DismissControlsAfter.Header" xml:space="preserve">
     <value>Dismiss controls after</value>

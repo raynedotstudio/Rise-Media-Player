@@ -293,6 +293,9 @@
                     <controls:SettingsCard x:Uid="Settings_ShowControlsWhenPaused">
                         <ToggleSwitch x:Name="ShowControlsWhenPausedToggle" x:FieldModifier="internal" Toggled="OnShowControlsWhenPausedToggled" />
                     </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_StartInContentHub">
+                        <ToggleSwitch x:Name="StartInContentHubToggle" x:FieldModifier="internal" Toggled="OnStartInContentHubToggled" />
+                    </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_DismissControlsAfter">
                         <ComboBox x:Name="DismissControlsCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnDismissControlsSelectionChanged">
                             <ComboBoxItem Tag="0" x:Uid="Settings_DismissNever" />

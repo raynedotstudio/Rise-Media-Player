@@ -40,6 +40,7 @@ internal static class PlayerSettings
     private const string KeyAmmShowConvert = "Amm.ShowConvert";
     private const string KeyTransportLayout = "Player.TransportLayout";
     private const string KeyNoticeAtBottom = "Player.NoticeAtBottom";
+    private const string KeyStartInContentHub = "Player.StartInContentHub";
     private const string KeyNoticeTimeout = "Player.NoticeTimeoutSeconds";
     internal const int DefaultNoticeTimeoutSeconds = 8;
     internal const int MaxNoticeTimeoutSeconds = 60;
@@ -124,6 +125,11 @@ internal static class PlayerSettings
     }
 
     internal static bool LoadNoticeAtBottom() => Read(KeyNoticeAtBottom, false);
+
+    // When on, launching the app opens the content hub instead of the player.
+    internal static bool LoadStartInContentHub() => Read(KeyStartInContentHub, false);
+
+    internal static void SaveStartInContentHub(bool enabled) => Write(KeyStartInContentHub, enabled);
 
     // Seconds before a notice auto-dismisses; 0 keeps notices until they are closed.
     internal static int LoadNoticeTimeoutSeconds() =>

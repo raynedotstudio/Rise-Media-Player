@@ -43,6 +43,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
             SelectByTag(NoticePositionCombo, PlayerSettings.LoadNoticeAtBottom() ? "Bottom" : "Top");
             NoticeTimeoutBox.Value = PlayerSettings.LoadNoticeTimeoutSeconds();
             ShowControlsWhenPausedToggle.IsOn = PlayerSettings.LoadControlsShowWhenPaused();
+            StartInContentHubToggle.IsOn = PlayerSettings.LoadStartInContentHub();
             SelectByTag(DismissControlsCombo, PlayerSettings.LoadControlsDismissSeconds().ToString());
             SelectByTag(VisualisationCombo, ViewModel.Visualisation.ToString());
             VisualiserModeToggle.IsOn = ViewModel.VisualiserMode;
@@ -284,6 +285,12 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         if (initializing || double.IsNaN(args.NewValue)) return;
         PlayerSettings.SaveNoticeTimeoutSeconds((int)Math.Round(args.NewValue));
+    }
+
+    private void OnStartInContentHubToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveStartInContentHub(StartInContentHubToggle.IsOn);
     }
 
     private void OnShowControlsWhenPausedToggled(object sender, RoutedEventArgs e)
