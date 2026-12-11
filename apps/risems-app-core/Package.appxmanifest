@@ -14,14 +14,14 @@
   IgnorableNamespaces="uap uap3 uap5 uap10 mp rescap desktop4 desktop5 com">
 
 	<Identity
-	  Name="rayne.studio.risems.core"
-	  Publisher="CN=rayne.studio"
-	  Version="0.1.2.0" />
+	  Name="rayne.studio.RisePlayer"
+	  Publisher="CN=DCE90DD1-48AA-41EA-87D4-2F8B0622F1E2"
+	  Version="0.2.1.0" />
 
-	<mp:PhoneIdentity PhoneProductId="44593a67-33b6-429d-a5f8-1a555e798a45" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+	<mp:PhoneIdentity PhoneProductId="ec93d713-24a1-4e24-8f83-262c79bfe339" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
 	<Properties>
-		<DisplayName>Rise Media Player</DisplayName>
+		<DisplayName>Rise Player</DisplayName>
 		<PublisherDisplayName>rayne.studio</PublisherDisplayName>
 		<Logo>Assets\App\StoreLogo.png</Logo>
 	</Properties>
@@ -41,7 +41,7 @@
 		  uap10:TrustLevel="mediumIL"
 		  uap10:RuntimeBehavior="packagedClassicApp">
 			<uap:VisualElements
-			  DisplayName="Rise Media Player"
+			  DisplayName="Rise Player"
 			  Square150x150Logo="Assets\App\Square150x150Logo.png"
 			  Square44x44Logo="Assets\App\Square44x44Logo.png"
 			  Description="Rise Media Player preview."
