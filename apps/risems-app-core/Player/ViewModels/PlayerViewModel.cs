@@ -59,6 +59,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     // Raised once per opened video with its native (rotation-corrected) pixel size, for auto resize.
     public event EventHandler<VideoSize>? VideoSizeReady;
     public event EventHandler? FullScreenRequested;
+    // Raised before playback starts so a player window is visible even when the content hub started it.
+    public event EventHandler? PlayerWindowRequested;
     public event EventHandler? AdvancedConsoleRequested;
     public event EventHandler? VisualisationChanging;
     public event EventHandler? VisualisationChanged;
@@ -1408,6 +1410,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         queue.Replace(selected, 0);
         ApplyQueueReplacement();
         RebuildQueueItems();
+        PlayerWindowRequested?.Invoke(this, EventArgs.Empty);
         await OpenCurrentAsync();
         if (scanFolderTarget != null && !disposed)
             _ = ScanFolderInBackgroundAsync(scanFolderTarget, scanToken);
@@ -1590,6 +1593,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (disposed || !queue.Replace(paths, startIndex)) return;
         folderScanVersion++;
         ApplyQueueReplacement();
+        PlayerWindowRequested?.Invoke(this, EventArgs.Empty);
         await OpenCurrentAsync();
     }
 

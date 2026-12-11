@@ -63,6 +63,7 @@ public sealed partial class ShellWindow : Window
         playerPage.AttachRenderer(playback);
         playerPage.ControlsRevealedChanged += OnControlsRevealedChanged;
         ViewModel.FullScreenRequested += OnFullScreenRequested;
+        ViewModel.PlayerWindowRequested += (_, _) => DispatcherQueue.TryEnqueue(ShowPlayerWindow);
         ViewModel.StreamRequested += OnStreamRequested;
         ViewModel.WaitForDiscRequested += async (_, dvd) => await playerPage.ShowWaitForDiscDialogAsync(dvd, WindowLayout.XamlRoot);
         ViewModel.SettingsRequested += OnSettingsRequested;
@@ -77,6 +78,7 @@ public sealed partial class ShellWindow : Window
         WindowLayout.RequestedTheme = PlayerSettings.LoadTheme();
         WindowLayout.ActualThemeChanged += OnWindowActualThemeChanged;
         AppWindow.Changed += OnAppWindowChanged;
+        AppWindow.Closing += OnAppWindowClosing;
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         SetTitleBar(PlayerTitleBar);
@@ -460,14 +462,37 @@ public sealed partial class ShellWindow : Window
 
     private ContentHubWindow? contentHubWindow;
 
+    // The content hub takes the place of this window. The shell is hidden rather than closed, because closing it disposes the shared player.
     private void OpenContentHub()
     {
         if (contentHubWindow == null)
         {
             contentHubWindow = new ContentHubWindow(ViewModel, theme => WindowLayout.RequestedTheme = theme);
-            contentHubWindow.Closed += (_, _) => contentHubWindow = null;
+            contentHubWindow.Closed += (_, _) =>
+            {
+                contentHubWindow = null;
+                DispatcherQueue.TryEnqueue(ShowPlayerWindow);
+            };
         }
         contentHubWindow.Activate();
+        AppWindow.Hide();
+    }
+
+    // Brings the player back only when it is hidden, so playback from the hub does not steal focus from a visible player.
+    private void ShowPlayerWindow()
+    {
+        if (AppWindow.IsVisible) return;
+        AppWindow.Show();
+        Activate();
+    }
+
+    // While the hub is open, closing the player stops playback and hides the window instead, so the shared player stays usable.
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (contentHubWindow is null) return;
+        args.Cancel = true;
+        ViewModel.CloseMediaCommand.Execute(null);
+        AppWindow.Hide();
     }
 
     private void OpenShellSettings()
