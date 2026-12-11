@@ -5,6 +5,14 @@
     <p>
         <b>Bring your media to a whole new level. Beta 2 out now.</b>
         <br/>
+        <br/>
+        <a href="https://get.microsoft.com/installer/download/9NXL1CPCH64H?referrer=appbadge" target="_self" >
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20dark.svg">
+      <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
+    </picture>
+</a>
         <div align="center">
     <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/screenshot_banner.png"
         title="Rise Media Player" alt="Rise Media Player logo" width="512" />
@@ -47,9 +55,7 @@
 These can be installed from supported apps, or imported manually from local storage.
 
 #### Available now
-- [Live lyrics, LRC and enhanced LRC support via LRCLIB and ](https://github.com/raynedotstudio/risems-coreextensions/lyrics)
-- [Manage properties and convert between file types extension - Advanced Metadata Manager](https://github.com/raynedotstudio/risems-core-extensions/advanced-metadata-manager)
-- [Visualisers](https://github.com/raynedotstudio/risems-core-extensions/visualisers)
+Extensions are currently paused for Beta 2 while we build the new extensions API. All functionality extensions provide is built into Beta 2.
 
 **More coming soon.**
 
