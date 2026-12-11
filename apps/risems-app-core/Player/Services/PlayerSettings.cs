@@ -56,6 +56,10 @@ internal static class PlayerSettings
     private const int MaxResumePositions = 200;
     private const string KeyShowRecentMedia = "Privacy.ShowRecentMedia";
     private const string KeyPlaybackPositionHistory = "Privacy.PlaybackPositionHistory";
+    private const string KeyInternetArtistArt = "Internet.ArtistArt";
+    private const string KeyCacheArtistArt = "Library.Cache.ArtistArt";
+    private const string KeyCacheAlbumArt = "Library.Cache.AlbumArt";
+    private const string KeyCacheVideoThumbnails = "Library.Cache.VideoThumbnails";
     private const string KeyControlsShowWhenPaused = "Player.Controls.ShowWhenPaused";
     private const string KeyControlsDismissSeconds = "Player.Controls.DismissSeconds";
     internal const int DefaultControlsDismissSeconds = 3;
@@ -333,6 +337,33 @@ internal static class PlayerSettings
     internal static bool LoadPlaybackPositionHistory() => ReadFlagDefaultOn(KeyPlaybackPositionHistory);
 
     internal static void SavePlaybackPositionHistory(bool enabled) => Write(KeyPlaybackPositionHistory, enabled);
+
+    // Off by default: artist names are sent to an online service only when the user opts in.
+    internal static bool LoadInternetArtistArt() => Read(KeyInternetArtistArt, false);
+
+    internal static event Action? InternetArtistArtChanged;
+
+    internal static void NotifyInternetArtistArtChanged() => InternetArtistArtChanged?.Invoke();
+
+    internal static void SaveInternetArtistArt(bool enabled)
+    {
+        Write(KeyInternetArtistArt, enabled);
+        InternetArtistArtChanged?.Invoke();
+    }
+
+    // Caching writes art to disk so it isn't fetched again. Turning it off only stops new files being written.
+    internal static bool LoadCacheArtistArt() => ReadFlagDefaultOn(KeyCacheArtistArt);
+
+    internal static void SaveCacheArtistArt(bool enabled) => Write(KeyCacheArtistArt, enabled);
+
+    internal static bool LoadCacheAlbumArt() => ReadFlagDefaultOn(KeyCacheAlbumArt);
+
+    internal static void SaveCacheAlbumArt(bool enabled) => Write(KeyCacheAlbumArt, enabled);
+
+    internal static bool LoadCacheVideoThumbnails() => ReadFlagDefaultOn(KeyCacheVideoThumbnails);
+
+    internal static void SaveCacheVideoThumbnails(bool enabled) => Write(KeyCacheVideoThumbnails, enabled);
+
 
     internal static void ClearResumePositions() => Values.Remove(KeyResumePositions);
 

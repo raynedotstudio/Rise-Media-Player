@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Documents;
+using Rise.Library;
+
+namespace Rise.App.Player;
+
+// Shared state for a music or video Hub page: sorting, semantic-zoom groups, playback and library refresh.
+public sealed class LibraryHubController
+{
+    private readonly PlayerViewModel viewModel;
+    private readonly LibraryHubKind kind;
+    private readonly SemanticZoom zoom;
+    private readonly ListViewBase zoomedIn;
+    private readonly ListViewBase zoomedOut;
+    private readonly FrameworkElement commandBar;
+    private readonly ProgressRing indexingRing;
+    private readonly Run? sortByText;
+    private readonly FrameworkElement? header;
+    private readonly ContentUnavailableView? emptyView;
+
+    private LibrarySortField sortField;
+    private bool isIndexing;
+    private bool descending;
+    private bool grouped = true;
+    private Dictionary<LibrarySortField, string> sortLabels = new();
+    private IReadOnlyList<LibraryHubEntry> entries = Array.Empty<LibraryHubEntry>();
+
+    public IReadOnlyList<LibraryHubEntry> Entries => entries;
+
+    public event EventHandler? EntriesRefreshed;
+
+    public LibraryHubController(
+        PlayerViewModel viewModel,
+        LibraryHubKind kind,
+        LibrarySortField defaultSort,
+        FrameworkElement host,
+        SemanticZoom zoom,
+        ListViewBase zoomedIn,
+        ListViewBase zoomedOut,
+        FrameworkElement commandBar,
+        ProgressRing indexingRing,
+        Run? sortByText = null,
+        FrameworkElement? header = null,
+        ContentUnavailableView? emptyView = null)
+    {
+        this.viewModel = viewModel;
+        this.kind = kind;
+        sortField = defaultSort;
+        this.zoom = zoom;
+        this.zoomedIn = zoomedIn;
+        this.zoomedOut = zoomedOut;
+        this.commandBar = commandBar;
+        this.indexingRing = indexingRing;
+        this.sortByText = sortByText;
+        this.header = header;
+        this.emptyView = emptyView;
+
+        // Hub pages are cached by the sidebar, so they stay subscribed and refresh while hidden.
+        viewModel.LibraryIndexer.IndexChanged += OnIndexChanged;
+        viewModel.LibraryIndexer.IndexingStarted += OnIndexingStarted;
+        viewModel.LibraryIndexer.IndexingFinished += OnIndexingFinished;
+        zoom.ViewChangeCompleted += OnViewChangeCompleted;
+        ShowIndexingState(viewModel.LibraryIndexer.IsIndexing);
+        Refresh();
+    }
+
+    public MenuFlyout BuildSortMenu(params (string Label, LibrarySortField Field)[] fields)
+    {
+        sortLabels = fields.ToDictionary(f => f.Field, f => f.Label);
+        var flyout = new MenuFlyout();
+        foreach (var (label, field) in fields)
+        {
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "SortField", IsChecked = field == sortField };
+            item.Click += (_, _) => SetSort(field, descending);
+            flyout.Items.Add(item);
+        }
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var ascending = new RadioMenuFlyoutItem { Text = "Ascending", GroupName = "SortDirection", IsChecked = !descending };
+        ascending.Click += (_, _) => SetSort(sortField, false);
+        flyout.Items.Add(ascending);
+        var descendingItem = new RadioMenuFlyoutItem { Text = "Descending", GroupName = "SortDirection", IsChecked = descending };
+        descendingItem.Click += (_, _) => SetSort(sortField, true);
+        flyout.Items.Add(descendingItem);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var group = new ToggleMenuFlyoutItem { Text = "Group items", IsChecked = grouped };
+        group.Click += (_, _) => SetGrouped(group.IsChecked);
+        flyout.Items.Add(group);
+        return flyout;
+    }
+
+    public Task PlayAll() => viewModel.OpenAsync(entries.SelectMany(e => e.Paths).ToArray(), scanFolder: false);
+
+    public Task ShuffleAll() => viewModel.OpenShuffledAsync(entries.SelectMany(e => e.Paths).ToArray());
+
+    public Task PlayEntry(LibraryHubEntry entry) => viewModel.OpenAsync(entry.Paths, scanFolder: false);
+
+    private void SetSort(LibrarySortField field, bool isDescending)
+    {
+        sortField = field;
+        descending = isDescending;
+        Refresh();
+    }
+
+    private void SetGrouped(bool value)
+    {
+        grouped = value;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        entries = LibraryHubEntries.Sort(LibraryHubEntries.Build(kind, viewModel.LibraryIndexer.Items), sortField, descending).ToList();
+
+        zoom.CanChangeViews = grouped;
+        if (grouped)
+        {
+            var groups = entries
+                .GroupBy(GroupKey, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new LibraryHubGroup(g.Key, g))
+                .ToList();
+            var source = new CollectionViewSource { IsSourceGrouped = true, Source = groups };
+            zoomedIn.ItemsSource = source.View;
+            zoomedOut.ItemsSource = sortField == LibrarySortField.Title ? AlphabetGroups(groups) : groups;
+        }
+        else
+        {
+            zoomedIn.ItemsSource = entries;
+            zoomedOut.ItemsSource = null;
+        }
+
+        if (sortByText is not null) sortByText.Text = SortLabelFor(sortField);
+        UpdateLayout();
+        EntriesRefreshed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // &, # then A-Z for the title sort. Letters with no items are kept so they can be shown disabled.
+    private static List<LibraryHubGroup> AlphabetGroups(List<LibraryHubGroup> groups)
+    {
+        var keys = new[] { "&", "#" }.Concat(Enumerable.Range('A', 26).Select(c => ((char)c).ToString())).ToList();
+        return keys
+            .Select(key => groups.FirstOrDefault(g => string.Equals(g.Key, key, StringComparison.OrdinalIgnoreCase))
+                ?? new LibraryHubGroup(key, Array.Empty<LibraryHubEntry>()) { IsEmpty = true })
+            .ToList();
+    }
+
+    // Header text uses the same name as the menu item for the page, falling back to a readable default.
+    private string SortLabelFor(LibrarySortField field) =>
+        sortLabels.TryGetValue(field, out var label) ? label : DefaultSortLabel(field);
+
+    private static string DefaultSortLabel(LibrarySortField field) => field switch
+    {
+        LibrarySortField.Title => "Title",
+        LibrarySortField.Album => "Album",
+        LibrarySortField.Artist => "Main artist",
+        LibrarySortField.Genre => "Genre",
+        LibrarySortField.TrackCount => "Number of tracks",
+        LibrarySortField.Year => "Release year",
+        LibrarySortField.Created => "Date added",
+        LibrarySortField.Modified => "Date modified",
+        LibrarySortField.Length => "Length",
+        _ => field.ToString(),
+    };
+
+    // Groups follow the sort field so each header is a range of the sorted list.
+    private string GroupKey(LibraryHubEntry entry) => sortField switch
+    {
+        LibrarySortField.Title => FirstCharacter(entry.Title),
+        LibrarySortField.Album => OrUnknown(entry.Album),
+        LibrarySortField.Artist => OrUnknown(entry.Artist),
+        LibrarySortField.Genre => OrUnknown(entry.Genre),
+        LibrarySortField.TrackCount => entry.TrackCountText,
+        LibrarySortField.Year => entry.Year == 0 ? "Unknown" : entry.YearText,
+        LibrarySortField.Created => DayKey(entry.Created),
+        LibrarySortField.Modified => DayKey(entry.Modified),
+        LibrarySortField.Length => entry.LengthText,
+        _ => entry.Title,
+    };
+
+
+    private static string FirstCharacter(string text) =>
+        text.Length > 0 && char.IsLetter(text[0]) ? char.ToUpperInvariant(text[0]).ToString() : "#";
+
+    private static string OrUnknown(string text) => text.Length > 0 ? text : "Unknown";
+
+    private static string DayKey(DateTimeOffset date) =>
+        date == default ? "Unknown" : date.ToLocalTime().ToString("yyyy-MM-dd");
+
+    // Picking a group header while zoomed out: once zoomed in, scroll to the first item in that group.
+    private void OnViewChangeCompleted(object? sender, SemanticZoomViewChangedEventArgs e)
+    {
+        if (e.IsSourceZoomedInView || e.DestinationItem.Item is not LibraryHubGroup group || group.Count == 0) return;
+        zoomedIn.ScrollIntoView(group[0]);
+    }
+
+    private void OnIndexChanged(object? sender, EventArgs e) => zoomedIn.DispatcherQueue.TryEnqueue(Refresh);
+
+    private void OnIndexingStarted(object? sender, EventArgs e) =>
+        zoomedIn.DispatcherQueue.TryEnqueue(() => ShowIndexingState(true));
+
+    private void OnIndexingFinished(object? sender, EventArgs e) =>
+        zoomedIn.DispatcherQueue.TryEnqueue(() => ShowIndexingState(false));
+
+    // While indexing, the command bar is replaced by a progress ring.
+    private void ShowIndexingState(bool indexing)
+    {
+        isIndexing = indexing;
+        indexingRing.Visibility = indexing ? Visibility.Visible : Visibility.Collapsed;
+        indexingRing.IsActive = indexing;
+        UpdateLayout();
+    }
+
+    // Empty libraries show the no-content view in place of the command bar, zoom view and title.
+    private void UpdateLayout()
+    {
+        bool empty = entries.Count == 0 && !isIndexing;
+        commandBar.Visibility = !isIndexing && !empty ? Visibility.Visible : Visibility.Collapsed;
+        zoom.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        if (header is not null) header.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        if (emptyView is not null) emptyView.IsOpen = empty;
+    }
+}
+
+public sealed class LibraryHubGroup : List<LibraryHubEntry>
+{
+    public LibraryHubGroup(string key, IEnumerable<LibraryHubEntry> items) : base(items)
+    {
+        Key = key;
+    }
+
+    public string Key { get; }
+
+    // True for an A-Z letter with no items. Used by the zoomed-out view to disable the tile.
+    public bool IsEmpty { get; init; }
+
+    public bool IsEnabledLetter => !IsEmpty;
+}

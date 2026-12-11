@@ -11,4 +11,7 @@ public sealed record IndexedMediaItem(
     string? Artist = null,
     string? Genre = null,
     uint Year = 0,
-    TimeSpan Duration = default);
+    TimeSpan Duration = default,
+    DateTimeOffset Created = default,
+    double? Rating = null,
+    uint TrackNumber = 0);

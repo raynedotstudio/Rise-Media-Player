@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets\App\App.ico</ApplicationIcon>
@@ -24,7 +24,7 @@
   <ItemGroup>
     <Compile Include="App.xaml.cs;ShellWindow.xaml.cs;NoticeItem.cs;Player\**\*.cs" />
     <Page Remove="**\*.xaml" />
-    <Page Include="ShellWindow.xaml;Player\Controls\ChapterProgressBar.xaml;Player\Pages\HomePage.xaml;Player\Pages\PlayerPage.xaml;Player\Pages\SettingsView.xaml;Player\Pages\SettingsPlaybackPage.xaml;Player\Pages\SettingsPersonalisePage.xaml;Player\Pages\SettingsLibraryPage.xaml;Player\Pages\SettingsAboutPage.xaml;Player\Pages\WelcomePage.xaml;Player\Pages\LibraryDebugPage.xaml;Player\Windows\SettingsWindow.xaml;Player\Windows\ContentHubWindow.xaml" />
+    <Page Include="ShellWindow.xaml;Themes\Generic.xaml;Player\Controls\ChapterProgressBar.xaml;Player\Controls\ContentUnavailableView.xaml;Player\Controls\ContentUnavailableView_themeresources.xaml;Player\Pages\HomePage.xaml;Player\Pages\PlayerPage.xaml;Player\Pages\SettingsView.xaml;Player\Pages\SettingsPlaybackPage.xaml;Player\Pages\SettingsPersonalisePage.xaml;Player\Pages\SettingsLibraryPage.xaml;Player\Pages\SettingsAboutPage.xaml;Player\Pages\WelcomePage.xaml;Player\Pages\LibraryDebugPage.xaml;Player\Pages\HubSongsPage.xaml;Player\Pages\HubAlbumsPage.xaml;Player\Pages\HubArtistsPage.xaml;Player\Pages\HubArtistDetailsPage.xaml;Player\Pages\AlbumDetailsPage.xaml;Player\Pages\HubGenresPage.xaml;Player\Pages\HubVideosPage.xaml;Player\Pages\LibraryHubStyles.xaml;Player\Pages\SongRowControl.xaml;Player\Windows\SettingsWindow.xaml;Player\Windows\ContentHubWindow.xaml" />
     <Content Remove="Assets\**;Strings\**" />
     <Content Include="Assets\App\**" />
     <Content Include="Assets\Fonts\**" />
@@ -51,6 +51,7 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
+    <PackageReference Include="CommunityToolkit.WinUI.Extensions" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="TagLibSharp" />
     <PackageReference Include="Vortice.Direct3D11" />
@@ -59,10 +60,22 @@
     <None Update="Player\Controls\ChapterProgressBar.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>
-    <None Update="Player\Pages\LibraryDebugPage.xaml">
+    <None Update="Player\Controls\ContentUnavailableView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </None>
+    <None Update="Player\Pages\AlbumDetailsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </None>
+    <None Update="Player\Pages\HubArtistDetailsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </None>
+    <None Update="Player\Pages\AlbumDetailsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>
     <None Update="Player\Pages\SettingsLibraryPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </None>
+    <None Update="Player\Pages\SongRowControl.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>
     <None Update="Player\Pages\WelcomePage.xaml">
@@ -71,6 +84,14 @@
     <None Update="Player\Windows\ContentHubWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
     </None>
+    <None Update="Themes\Generic.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Update="Player\Controls\ContentUnavailableView_themeresources.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 </Project>
 

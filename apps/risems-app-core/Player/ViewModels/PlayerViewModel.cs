@@ -1307,6 +1307,23 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         try
         {
             await LibraryIndexer.RefreshAsync(folders);
+            LibraryIndexer.StartWatching(folders);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    // Loads the saved index and only scans when there is none yet. After that, the folder watchers trigger rescans.
+    public async Task EnsureLibraryIndexAsync()
+    {
+        var folders = MusicLibraryFolders.Concat(VideoLibraryFolders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        try
+        {
+            await LibraryIndexer.LoadAsync();
+            if (LibraryIndexer.LastIndexed is null) await LibraryIndexer.RefreshAsync(folders);
+            LibraryIndexer.StartWatching(folders);
         }
         catch (Exception ex)
         {
@@ -1394,6 +1411,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         await OpenCurrentAsync();
         if (scanFolderTarget != null && !disposed)
             _ = ScanFolderInBackgroundAsync(scanFolderTarget, scanToken);
+    }
+
+    public Task OpenShuffledAsync(IEnumerable<string> paths)
+    {
+        if (disposed) return Task.CompletedTask;
+        IsShuffling = true;
+        return OpenAsync(paths, scanFolder: false);
     }
 
     private async Task ScanFolderInBackgroundAsync(string targetFile, int scanToken)

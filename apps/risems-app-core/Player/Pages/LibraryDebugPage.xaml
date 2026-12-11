@@ -6,114 +6,20 @@
     HorizontalAlignment="Stretch"
     VerticalAlignment="Stretch">
 
-    <UserControl.Resources>
-        <DataTemplate x:Key="GroupTemplate" x:DataType="local:LibraryDebugGroupRow">
-            <Grid ColumnSpacing="12" Padding="12,6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="120" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="1" Text="{x:Bind TrackCountText}" Opacity="0.7" />
-            </Grid>
-        </DataTemplate>
-
-        <DataTemplate x:Key="FileHeaderTemplate">
-            <Grid ColumnSpacing="12" Padding="12,4" Opacity="0.7">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="220" />
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="140" />
-                    <ColumnDefinition Width="60" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="70" />
-                    <ColumnDefinition Width="90" />
-                    <ColumnDefinition Width="140" />
-                    <ColumnDefinition Width="400" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="File" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="1" Text="Title" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="2" Text="Artist" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="3" Text="Album" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="4" Text="Genre" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="5" Text="Year" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="6" Text="Duration" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="7" Text="Ext" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="8" Text="Size" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="9" Text="Modified" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="10" Text="Path" FontWeight="SemiBold" />
-            </Grid>
-        </DataTemplate>
-
-        <DataTemplate x:Key="RowTemplate" x:DataType="local:LibraryDebugRow">
-            <Grid ColumnSpacing="12" Padding="12,4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="220" />
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="140" />
-                    <ColumnDefinition Width="60" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="70" />
-                    <ColumnDefinition Width="90" />
-                    <ColumnDefinition Width="140" />
-                    <ColumnDefinition Width="400" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{x:Bind FileName}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="1" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" Text="{x:Bind Artist}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="3" Text="{x:Bind Album}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="4" Text="{x:Bind Genre}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="5" Text="{x:Bind Year}" />
-                <TextBlock Grid.Column="6" Text="{x:Bind Duration}" />
-                <TextBlock Grid.Column="7" Text="{x:Bind Extension}" />
-                <TextBlock Grid.Column="8" Text="{x:Bind Size}" />
-                <TextBlock Grid.Column="9" Text="{x:Bind Modified}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="10" Text="{x:Bind FilePath}" TextTrimming="CharacterEllipsis" />
-            </Grid>
-        </DataTemplate>
-    </UserControl.Resources>
-
-    <Grid RowSpacing="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <NavigationView
-            x:Name="CategoryNav"
-            PaneDisplayMode="Top"
-            IsBackButtonVisible="Collapsed"
-            IsSettingsVisible="False"
-            IsPaneToggleButtonVisible="False"
-            SelectionChanged="OnCategoryChanged">
-            <NavigationView.MenuItems>
-                <NavigationViewItem Content="Songs" Tag="songs" />
-                <NavigationViewItem Content="Albums" Tag="albums" />
-                <NavigationViewItem Content="Artists" Tag="artists" />
-                <NavigationViewItem Content="Genres" Tag="genres" />
-                <NavigationViewItem Content="Videos" Tag="videos" />
-            </NavigationView.MenuItems>
-        </NavigationView>
-
-        <TextBlock
-            x:Name="CountText"
-            Grid.Row="1"
-            Opacity="0.7"
-            TextWrapping="Wrap" />
-
-        <ListView
-            x:Name="ItemList"
-            Grid.Row="2"
-            IsItemClickEnabled="True"
-            SelectionMode="None"
-            ItemClick="OnItemClick"
-            ScrollViewer.HorizontalScrollBarVisibility="Auto"
-            ScrollViewer.HorizontalScrollMode="Auto">
-            </ListView>
-    </Grid>
+    <NavigationView
+        x:Name="CategoryNav"
+        PaneDisplayMode="Top"
+        IsBackButtonVisible="Collapsed"
+        IsSettingsVisible="False"
+        IsPaneToggleButtonVisible="False"
+        SelectionChanged="OnCategoryChanged">
+        <NavigationView.MenuItems>
+            <NavigationViewItem Content="Songs" Tag="songs" />
+            <NavigationViewItem Content="Albums" Tag="albums" />
+            <NavigationViewItem Content="Artists" Tag="artists" />
+            <NavigationViewItem Content="Genres" Tag="genres" />
+            <NavigationViewItem Content="Videos" Tag="videos" />
+        </NavigationView.MenuItems>
+        <Frame x:Name="CategoryFrame" />
+    </NavigationView>
 </UserControl>

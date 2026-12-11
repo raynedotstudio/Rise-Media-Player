@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Rise.Library;
+
+namespace Rise.App.Player;
+
+public enum LibraryHubKind
+{
+    Songs,
+    Albums,
+    Artists,
+    Genres,
+    Videos,
+}
+
+public enum LibrarySortField
+{
+    Title,
+    Album,
+    Artist,
+    Genre,
+    TrackCount,
+    Year,
+    Created,
+    Modified,
+    Length,
+}
+
+public sealed class LibraryHubEntry
+{
+    public string Title { get; init; } = string.Empty;
+    public string Album { get; init; } = string.Empty;
+    public string Artist { get; init; } = string.Empty;
+    public string Genre { get; init; } = string.Empty;
+    public uint Year { get; init; }
+    public uint TrackNumber { get; init; }
+    public int TrackCount { get; init; }
+    public DateTimeOffset Created { get; init; }
+    public DateTimeOffset Modified { get; init; }
+    public TimeSpan Duration { get; init; }
+    public double? Rating { get; init; }
+    public string FileName { get; init; } = string.Empty;
+    public IReadOnlyList<string> Paths { get; init; } = Array.Empty<string>();
+
+    public string YearText => Year == 0 ? string.Empty : Year.ToString();
+    public string TrackNumberText => TrackNumber == 0 ? string.Empty : TrackNumber.ToString();
+    public string TrackCountText => TrackCount == 1 ? "1 track" : $"{TrackCount} tracks";
+    public string CreatedText => FormatDate(Created);
+    public string ModifiedText => FormatDate(Modified);
+    public string LengthText => Duration.ToString(@"h\:mm\:ss");
+    public string RatingText => Rating is double stars ? $"{stars:0.#} / 5" : string.Empty;
+    public double RatingValue => Rating ?? 0;
+    public string RuntimeText => Duration.TotalHours >= 1 ? Duration.ToString(@"h\:mm\:ss") : Duration.ToString(@"m\:ss");
+
+    // Album card state. The album page sets these from its View menu and cover loader.
+    public LibraryCardState Card { get; } = new();
+
+    private static string FormatDate(DateTimeOffset date) => date == default ? string.Empty : date.ToLocalTime().ToString("g");
+}
+
+// Builds the rows for each Hub page. Songs and videos are one row per file; albums, artists and genres aggregate files.
+public static class LibraryHubEntries
+{
+    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v", ".mpg", ".mpeg", ".flv", ".3gp", ".ts",
+    };
+
+    public static bool IsVideo(IndexedMediaItem item) => VideoExtensions.Contains(item.Extension);
+
+    public static List<LibraryHubEntry> Build(LibraryHubKind kind, IEnumerable<IndexedMediaItem> items) => kind switch
+    {
+        LibraryHubKind.Songs => items.Where(i => !IsVideo(i)).Select(i => FromFile(i, MusicTitle(i))).ToList(),
+        LibraryHubKind.Videos => items.Where(IsVideo).Select(i => FromFile(i, Path.GetFileName(i.Path))).ToList(),
+        LibraryHubKind.Albums => Aggregate(Music(items).Where(i => !string.IsNullOrWhiteSpace(i.Album)), i => i.Album!),
+        LibraryHubKind.Artists => Aggregate(Music(items).Where(i => !string.IsNullOrWhiteSpace(i.Artist)), i => i.Artist!),
+        LibraryHubKind.Genres => Aggregate(Music(items).Where(i => !string.IsNullOrWhiteSpace(i.Genre)), i => i.Genre!),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    private static IEnumerable<IndexedMediaItem> Music(IEnumerable<IndexedMediaItem> items) => items.Where(i => !IsVideo(i));
+
+    private static string MusicTitle(IndexedMediaItem item) =>
+        string.IsNullOrWhiteSpace(item.Title) ? Path.GetFileName(item.Path) : item.Title!;
+
+    private static LibraryHubEntry FromFile(IndexedMediaItem item, string title) => new()
+    {
+        Title = title,
+        Album = item.Album ?? string.Empty,
+        Artist = item.Artist ?? string.Empty,
+        Genre = item.Genre ?? string.Empty,
+        Year = item.Year,
+        TrackNumber = item.TrackNumber,
+        TrackCount = 1,
+        Created = item.Created,
+        Modified = item.Modified,
+        Duration = item.Duration,
+        Rating = item.Rating,
+        FileName = Path.GetFileName(item.Path),
+        Paths = new[] { item.Path },
+    };
+
+    private static List<LibraryHubEntry> Aggregate(IEnumerable<IndexedMediaItem> items, Func<IndexedMediaItem, string> key) =>
+        items.GroupBy(key, StringComparer.OrdinalIgnoreCase)
+            .Select(group =>
+            {
+                var files = group.ToList();
+                return new LibraryHubEntry
+                {
+                    Title = group.Key,
+                    Artist = files.Select(f => f.Artist).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)) ?? string.Empty,
+                    Genre = files.Select(f => f.Genre).FirstOrDefault(g => !string.IsNullOrWhiteSpace(g)) ?? string.Empty,
+                    Album = files.Select(f => f.Album).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)) ?? string.Empty,
+                    Year = files.Max(f => f.Year),
+                    TrackCount = files.Count,
+                    Created = files.Min(f => f.Created),
+                    Modified = files.Max(f => f.Modified),
+                    Duration = TimeSpan.FromTicks(files.Sum(f => f.Duration.Ticks)),
+                    Rating = MeanRating(files),
+                    Paths = files.Select(f => f.Path).ToList(),
+                };
+            })
+            .ToList();
+
+    // Mean of the songs that have a rating. Unrated songs are left out, so the result is null when none are rated.
+    private static double? MeanRating(List<IndexedMediaItem> files)
+    {
+        var rated = files.Where(f => f.Rating is not null).Select(f => f.Rating!.Value).ToList();
+        return rated.Count == 0 ? null : rated.Average();
+    }
+
+    // Summary line for artist and album pages, for example "12 songs  |  3 albums  |  48 min".
+    public static string StatsText(int songCount, int albumCount, TimeSpan runtime)
+    {
+        var songs = songCount == 1 ? "1 song" : $"{songCount} songs";
+        var albums = albumCount == 1 ? "1 album" : $"{albumCount} albums";
+        return $"{songs}  |  {albums}  |  {RuntimeLabel(runtime)}";
+    }
+
+    private static string RuntimeLabel(TimeSpan runtime) =>
+        runtime.TotalHours >= 1
+            ? $"{(int)runtime.TotalHours} hr {runtime.Minutes} min"
+            : $"{(int)runtime.TotalMinutes} min";
+
+    public static IEnumerable<LibraryHubEntry> Sort(IEnumerable<LibraryHubEntry> entries, LibrarySortField field, bool descending)
+    {
+        Func<LibraryHubEntry, IComparable> key = field switch
+        {
+            LibrarySortField.Title => e => e.Title,
+            LibrarySortField.Album => e => e.Album,
+            LibrarySortField.Artist => e => e.Artist,
+            LibrarySortField.Genre => e => e.Genre,
+            LibrarySortField.TrackCount => e => e.TrackCount,
+            LibrarySortField.Year => e => e.Year,
+            LibrarySortField.Created => e => e.Created,
+            LibrarySortField.Modified => e => e.Modified,
+            LibrarySortField.Length => e => e.Duration,
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
+        };
+
+        var comparer = Comparer<IComparable?>.Create(CompareValues);
+        return descending
+            ? entries.OrderByDescending(key, comparer).ToList()
+            : entries.OrderBy(key, comparer).ToList();
+    }
+
+    private static int CompareValues(IComparable? a, IComparable? b) =>
+        a is string sa && b is string sb
+            ? StringComparer.OrdinalIgnoreCase.Compare(sa, sb)
+            : Comparer<IComparable?>.Default.Compare(a, b);
+}

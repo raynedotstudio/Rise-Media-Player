@@ -1,0 +1,272 @@
+using System;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
+
+namespace Rise.App.Player;
+
+// Attached properties for ListViewBase items, ported from Screenbox's Extensions\ListViewExtensions.cs.
+public static class ListViewExtensions
+{
+    private const bool IsApiContract13Present = true;
+
+    public static readonly DependencyProperty ItemCornerRadiusProperty = DependencyProperty.RegisterAttached(
+        "ItemCornerRadius",
+        typeof(CornerRadius?),
+        typeof(ListViewExtensions),
+        new PropertyMetadata(null, OnItemCornerRadiusPropertyChanged));
+
+    public static CornerRadius? GetItemCornerRadius(ListViewBase element) =>
+        (CornerRadius?)element.GetValue(ItemCornerRadiusProperty);
+
+    public static void SetItemCornerRadius(ListViewBase element, CornerRadius? value) =>
+        element.SetValue(ItemCornerRadiusProperty, value);
+
+    public static readonly DependencyProperty ItemMarginProperty = DependencyProperty.RegisterAttached(
+        "ItemMargin",
+        typeof(Thickness?),
+        typeof(ListViewExtensions),
+        new PropertyMetadata(null, OnItemMarginPropertyChanged));
+
+    public static Thickness? GetItemMargin(ListViewBase element) =>
+        (Thickness?)element.GetValue(ItemMarginProperty);
+
+    public static void SetItemMargin(ListViewBase element, Thickness? value) =>
+        element.SetValue(ItemMarginProperty, value);
+
+    public static readonly DependencyProperty ItemMinHeightProperty = DependencyProperty.RegisterAttached(
+        "ItemMinHeight",
+        typeof(double?),
+        typeof(ListViewExtensions),
+        new PropertyMetadata(null, OnItemMinHeightPropertyChanged));
+
+    public static double? GetItemMinHeight(ListViewBase element) =>
+        (double?)element.GetValue(ItemMinHeightProperty);
+
+    public static void SetItemMinHeight(ListViewBase element, double? value) =>
+        element.SetValue(ItemMinHeightProperty, value);
+
+    public static readonly DependencyProperty AlternateBackgroundProperty = DependencyProperty.RegisterAttached(
+        "AlternateBackground",
+        typeof(Brush),
+        typeof(ListViewExtensions),
+        new PropertyMetadata(null, OnAlternatingPropertyChanged));
+
+    public static Brush? GetAlternateBackground(ListViewBase element) =>
+        (Brush?)element.GetValue(AlternateBackgroundProperty);
+
+    public static void SetAlternateBackground(ListViewBase element, Brush? value) =>
+        element.SetValue(AlternateBackgroundProperty, value);
+
+    public static readonly DependencyProperty AlternateBorderBrushProperty = DependencyProperty.RegisterAttached(
+        "AlternateBorderBrush",
+        typeof(Brush),
+        typeof(ListViewExtensions),
+        new PropertyMetadata(null, OnAlternatingPropertyChanged));
+
+    public static Brush? GetAlternateBorderBrush(ListViewBase element) =>
+        (Brush?)element.GetValue(AlternateBorderBrushProperty);
+
+    public static void SetAlternateBorderBrush(ListViewBase element, Brush? value) =>
+        element.SetValue(AlternateBorderBrushProperty, value);
+
+    public static readonly DependencyProperty AlternateBorderThicknessProperty = DependencyProperty.RegisterAttached(
+        "AlternateBorderThickness",
+        typeof(Thickness),
+        typeof(ListViewExtensions),
+        new PropertyMetadata(default(Thickness), OnAlternatingPropertyChanged));
+
+    public static Thickness GetAlternateBorderThickness(ListViewBase element) =>
+        (Thickness)element.GetValue(AlternateBorderThicknessProperty);
+
+    public static void SetAlternateBorderThickness(ListViewBase element, Thickness value) =>
+        element.SetValue(AlternateBorderThicknessProperty, value);
+
+    public static readonly DependencyProperty ItemIsFocusEngagementEnabledProperty = DependencyProperty.RegisterAttached(
+        "ItemIsFocusEngagementEnabled",
+        typeof(bool?),
+        typeof(ListViewExtensions),
+        new PropertyMetadata(null, OnItemIsFocusEngagementEnabledPropertyChanged));
+
+    public static bool? GetItemIsFocusEngagementEnabled(ListViewBase element) =>
+        (bool?)element.GetValue(ItemIsFocusEngagementEnabledProperty);
+
+    public static void SetItemIsFocusEngagementEnabled(ListViewBase element, bool? value) =>
+        element.SetValue(ItemIsFocusEngagementEnabledProperty, value);
+
+    private static void OnListViewBaseUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ListViewBase listViewBase)
+        {
+            listViewBase.ContainerContentChanging -= ItemCornerRadiusOnContainerContentChanging;
+            listViewBase.ContainerContentChanging -= ItemMarginOnContainerContentChanging;
+            listViewBase.ContainerContentChanging -= ItemMinHeightOnContainerContentChanging;
+            listViewBase.ContainerContentChanging -= ItemIsFocusEngagementEnabledOnContainerContentChanging;
+            listViewBase.ContainerContentChanging -= AlternatingOnContainerContentChanging;
+            listViewBase.Unloaded -= OnListViewBaseUnloaded;
+        }
+    }
+
+    private static void OnItemCornerRadiusPropertyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is ListViewBase listViewBase)
+        {
+            listViewBase.ContainerContentChanging -= ItemCornerRadiusOnContainerContentChanging;
+            listViewBase.Unloaded -= OnListViewBaseUnloaded;
+
+            if (GetItemCornerRadius(listViewBase) != null)
+            {
+                listViewBase.ContainerContentChanging += ItemCornerRadiusOnContainerContentChanging;
+                listViewBase.Unloaded += OnListViewBaseUnloaded;
+            }
+        }
+    }
+
+    private static void OnItemMarginPropertyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is ListViewBase listViewBase)
+        {
+            listViewBase.ContainerContentChanging -= ItemMarginOnContainerContentChanging;
+            listViewBase.Unloaded -= OnListViewBaseUnloaded;
+
+            if (GetItemMargin(listViewBase) != null)
+            {
+                listViewBase.ContainerContentChanging += ItemMarginOnContainerContentChanging;
+                listViewBase.Unloaded += OnListViewBaseUnloaded;
+            }
+        }
+    }
+
+    private static void OnItemMinHeightPropertyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is ListViewBase listViewBase)
+        {
+            listViewBase.ContainerContentChanging -= ItemMinHeightOnContainerContentChanging;
+            listViewBase.Unloaded -= OnListViewBaseUnloaded;
+
+            if (GetItemMinHeight(listViewBase) != null)
+            {
+                listViewBase.ContainerContentChanging += ItemMinHeightOnContainerContentChanging;
+                listViewBase.Unloaded += OnListViewBaseUnloaded;
+            }
+        }
+    }
+
+    private static void OnAlternatingPropertyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is ListViewBase listViewBase)
+        {
+            listViewBase.ContainerContentChanging -= AlternatingOnContainerContentChanging;
+            listViewBase.Unloaded -= OnListViewBaseUnloaded;
+
+            if (GetAlternateBackground(listViewBase) != null)
+            {
+                listViewBase.ContainerContentChanging += AlternatingOnContainerContentChanging;
+                listViewBase.Unloaded += OnListViewBaseUnloaded;
+            }
+        }
+    }
+
+    // Even rows get the card background and a border on their inner Border; odd rows are cleared.
+    private static void AlternatingOnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Phase > 0 || args.InRecycleQueue || GetAlternateBackground(sender) is not { } evenBackground) return;
+
+        var isEven = args.ItemIndex % 2 == 0;
+        args.ItemContainer.Background = isEven ? evenBackground : null;
+        var border = FindDescendant<Border>(args.ItemContainer);
+        if (border == null) return;
+
+        if (isEven)
+        {
+            border.Background = evenBackground;
+            border.BorderBrush = GetAlternateBorderBrush(sender);
+            border.BorderThickness = GetAlternateBorderThickness(sender);
+        }
+        else
+        {
+            border.Background = null;
+            border.BorderThickness = default;
+        }
+    }
+
+    private static void OnItemIsFocusEngagementEnabledPropertyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is ListViewBase listViewBase)
+        {
+            listViewBase.ContainerContentChanging -= ItemIsFocusEngagementEnabledOnContainerContentChanging;
+            listViewBase.Unloaded -= OnListViewBaseUnloaded;
+
+            if (GetItemIsFocusEngagementEnabled(listViewBase) != null)
+            {
+                listViewBase.ContainerContentChanging += ItemIsFocusEngagementEnabledOnContainerContentChanging;
+                listViewBase.Unloaded += OnListViewBaseUnloaded;
+            }
+        }
+    }
+
+    private static void ItemCornerRadiusOnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Phase > 0 || args.InRecycleQueue) return;
+        var presenter = FindDescendant<ListViewItemPresenter>(args.ItemContainer);
+        if (presenter != null && GetItemCornerRadius(sender) is { } cornerRadius)
+        {
+            presenter.CornerRadius = cornerRadius;
+        }
+    }
+
+    private static void ItemMarginOnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Phase > 0 || args.InRecycleQueue || GetItemMargin(sender) is not { } margin) return;
+        if (IsApiContract13Present)
+        {
+            // Windows 11 ListViewItem has an inner Border with a 4,2,4,2 margin; set that instead of the container margin.
+            var border = FindDescendant<Border>(args.ItemContainer);
+            if (border != null)
+            {
+                border.Margin = margin;
+            }
+        }
+        else
+        {
+            args.ItemContainer.Margin = margin;
+        }
+    }
+
+    private static void ItemMinHeightOnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Phase > 0 || args.InRecycleQueue || GetItemMinHeight(sender) is not { } minHeight) return;
+        if (!IsApiContract13Present && GetItemMargin(sender) is { } margin)
+        {
+            double normalizedMinHeight = minHeight - (margin.Top + margin.Bottom);
+            if (normalizedMinHeight >= 0)
+            {
+                args.ItemContainer.MinHeight = normalizedMinHeight;
+            }
+        }
+        else
+        {
+            args.ItemContainer.MinHeight = minHeight;
+        }
+    }
+
+    private static void ItemIsFocusEngagementEnabledOnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Phase > 0 || args.InRecycleQueue || GetItemIsFocusEngagementEnabled(sender) is not { } isEnabled) return;
+        args.ItemContainer.IsFocusEngagementEnabled = isEnabled;
+    }
+
+    // Local replacement for the Toolkit's FindDescendant, so no extra package is needed.
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            if (FindDescendant<T>(child) is { } nested) return nested;
+        }
+        return null;
+    }
+}

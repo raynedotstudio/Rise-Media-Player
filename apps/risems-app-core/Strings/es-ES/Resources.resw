@@ -928,6 +928,84 @@
   <data name="Settings_SectionLibraries.Text" xml:space="preserve">
     <value>Bibliotecas</value>
   </data>
+  <data name="HubSongs_Empty.Title" xml:space="preserve">
+    <value>No encontramos ninguna m&#250;sica</value>
+  </data>
+  <data name="HubSongs_Empty.Message" xml:space="preserve">
+    <value>Tu biblioteca de m&#250;sica no contiene contenido musical.</value>
+  </data>
+  <data name="HubVideos_Empty.Title" xml:space="preserve">
+    <value>No encontramos ning&#250;n v&#237;deo</value>
+  </data>
+  <data name="HubVideos_Empty.Message" xml:space="preserve">
+    <value>Tu biblioteca de v&#237;deos no contiene contenido de v&#237;deo.</value>
+  </data>
+  <data name="HubAlbums_Empty.Title" xml:space="preserve">
+    <value>No encontramos ning&#250;n &#225;lbum</value>
+  </data>
+  <data name="HubAlbums_Empty.Message" xml:space="preserve">
+    <value>Tu biblioteca de m&#250;sica no contiene &#225;lbumes.</value>
+  </data>
+  <data name="HubArtists_Empty.Title" xml:space="preserve">
+    <value>No encontramos ning&#250;n artista</value>
+  </data>
+  <data name="HubArtists_Empty.Message" xml:space="preserve">
+    <value>Tu biblioteca de m&#250;sica no contiene artistas.</value>
+  </data>
+  <data name="HubGenres_Empty.Title" xml:space="preserve">
+    <value>No encontramos ning&#250;n g&#233;nero</value>
+  </data>
+  <data name="HubGenres_Empty.Message" xml:space="preserve">
+    <value>Tu biblioteca de m&#250;sica no contiene g&#233;neros.</value>
+  </data>
+  <data name="HubEmpty_AddFolder.Content" xml:space="preserve">
+    <value>Agregar carpeta</value>
+  </data>
+  <data name="Settings_SectionInternet.Text" xml:space="preserve">
+    <value>Funciones de Internet</value>
+  </data>
+  <data name="Settings_InternetArtistArt.Header" xml:space="preserve">
+    <value>Obtener im&#225;genes de artistas desde Internet</value>
+  </data>
+  <data name="Settings_InternetArtistArt.Description" xml:space="preserve">
+    <value>Descarga im&#225;genes de artistas desde fuentes en l&#237;nea cuando no hay im&#225;genes locales disponibles. Los nombres de los artistas se env&#237;an al servicio en l&#237;nea.</value>
+  </data>
+  <data name="Settings_CacheArtistArt.Header" xml:space="preserve">
+    <value>Almacenar en cach&#233; las im&#225;genes y logotipos de artistas</value>
+  </data>
+  <data name="Settings_CacheArtistArt.Description" xml:space="preserve">
+    <value>Guarda en disco las im&#225;genes de artistas descargadas para no volver a descargarlas.</value>
+  </data>
+  <data name="Settings_ClearArtistArtCache.Header" xml:space="preserve">
+    <value>Borrar la cach&#233; de im&#225;genes de artistas</value>
+  </data>
+  <data name="Settings_ClearArtistArtCacheButton.Content" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
+  <data name="Settings_CacheAlbumArt.Header" xml:space="preserve">
+    <value>Almacenar en cach&#233; las car&#225;tulas de &#225;lbum</value>
+  </data>
+  <data name="Settings_CacheAlbumArt.Description" xml:space="preserve">
+    <value>Guarda en disco las car&#225;tulas extra&#237;das de los archivos para no volver a leerlas.</value>
+  </data>
+  <data name="Settings_ClearAlbumArtCache.Header" xml:space="preserve">
+    <value>Borrar la cach&#233; de car&#225;tulas</value>
+  </data>
+  <data name="Settings_ClearAlbumArtCacheButton.Content" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
+  <data name="Settings_CacheVideoThumbnails.Header" xml:space="preserve">
+    <value>Almacenar en cach&#233; las miniaturas de v&#237;deo</value>
+  </data>
+  <data name="Settings_CacheVideoThumbnails.Description" xml:space="preserve">
+    <value>Guarda en disco las miniaturas de v&#237;deo para no volver a generarlas.</value>
+  </data>
+  <data name="Settings_ClearVideoThumbnailsCache.Header" xml:space="preserve">
+    <value>Borrar la cach&#233; de miniaturas de v&#237;deo</value>
+  </data>
+  <data name="Settings_ClearVideoThumbnailsCacheButton.Content" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
   <data name="Settings_SectionPrivacy.Text" xml:space="preserve">
     <value>Privacidad</value>
   </data>

@@ -40,6 +40,7 @@ public sealed class LibraryIndexerTests
             new[] { "clip.MP3", "song.mp3" },
             indexer.Items.Select(item => item.Name).ToArray());
         Assert.IsNotNull(indexer.LastIndexed);
+        Assert.IsTrue(indexer.Items.All(item => item.Created > DateTimeOffset.MinValue));
     }
 
     [TestMethod]
@@ -100,6 +101,58 @@ public sealed class LibraryIndexerTests
         {
             RestoreAccess(lockedPath);
         }
+    }
+
+    [TestMethod]
+    public async Task RefreshAsync_ReusesCachedItemsWhenNothingChanged()
+    {
+        var mediaFolder = Path.Combine(_root, "media");
+        WriteMp3(Path.Combine(mediaFolder, "song.mp3"));
+
+        var indexer = CreateIndexer();
+        await indexer.RefreshAsync([mediaFolder]);
+        var first = indexer.Items[0];
+        var cacheWrite = File.GetLastWriteTimeUtc(Path.Combine(_root, "cache", "library-index.json"));
+
+        await Task.Delay(50);
+        await indexer.RefreshAsync([mediaFolder]);
+
+        Assert.AreSame(first, indexer.Items[0]);
+        Assert.AreEqual(cacheWrite, File.GetLastWriteTimeUtc(Path.Combine(_root, "cache", "library-index.json")));
+    }
+
+    [TestMethod]
+    public async Task RefreshAsync_PicksUpAddedAndRemovedFiles()
+    {
+        var mediaFolder = Path.Combine(_root, "media");
+        var removedPath = Path.Combine(mediaFolder, "removed.mp3");
+        WriteMp3(removedPath);
+
+        var indexer = CreateIndexer();
+        await indexer.RefreshAsync([mediaFolder]);
+
+        WriteMp3(Path.Combine(mediaFolder, "added.mp3"));
+        File.Delete(removedPath);
+        await indexer.RefreshAsync([mediaFolder]);
+
+        CollectionAssert.AreEqual(new[] { "added.mp3" }, indexer.Items.Select(item => item.Name).ToArray());
+    }
+
+    [TestMethod]
+    public async Task RefreshAsync_RaisesIndexingFinishedEvenWithoutChanges()
+    {
+        var mediaFolder = Path.Combine(_root, "media");
+        WriteMp3(Path.Combine(mediaFolder, "song.mp3"));
+
+        var indexer = CreateIndexer();
+        await indexer.RefreshAsync([mediaFolder]);
+
+        var finished = 0;
+        indexer.IndexingFinished += (_, _) => finished++;
+        await indexer.RefreshAsync([mediaFolder]);
+
+        Assert.AreEqual(1, finished);
+        Assert.IsFalse(indexer.IsIndexing);
     }
 
     [TestMethod]

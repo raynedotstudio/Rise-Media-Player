@@ -28,6 +28,12 @@ public sealed partial class ContentHubWindow : Window
     private readonly Action<ElementTheme> onThemeChanged;
     private SettingsView? settingsView;
     private LibraryDebugPage? libraryDebugPage;
+    private HubSongsPage? hubSongsPage;
+    private HubAlbumsPage? hubAlbumsPage;
+    private HubArtistsPage? hubArtistsPage;
+    private readonly Stack<UserControl> hubBackStack = new();
+    private HubGenresPage? hubGenresPage;
+    private HubVideosPage? hubVideosPage;
     private List<SidebarSection> layout = new();
     private double paneWidth = DefaultPaneWidth;
     private double dragStartWidth = DefaultPaneWidth;
@@ -72,7 +78,7 @@ public sealed partial class ContentHubWindow : Window
         RebuildSidebar();
         HubTitle.Text = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault()?.Content?.ToString() ?? string.Empty;
         ShowHome();
-        _ = viewModel.RefreshLibraryIndexAsync();
+        _ = viewModel.EnsureLibraryIndexAsync();
     }
 
     private static string Glyph(string id) => id switch
@@ -342,6 +348,7 @@ public sealed partial class ContentHubWindow : Window
         if (args.SelectedItemContainer is not NavigationViewItem { Tag: string tag } item) return;
 
         HubTitle.Text = item.Content?.ToString() ?? string.Empty;
+        hubBackStack.Clear();
 
         switch (tag)
         {
@@ -354,13 +361,23 @@ public sealed partial class ContentHubWindow : Window
             case "libraryDebug":
                 ShowLibraryDebug();
                 break;
+            case "songs":
+                ShowHubPage(ref hubSongsPage, () => new HubSongsPage(viewModel));
+                break;
+            case "albums":
+                ShowHubPage(ref hubAlbumsPage, CreateAlbumsPage);
+                break;
+            case "artists":
+                ShowHubPage(ref hubArtistsPage, CreateArtistsPage);
+                break;
+            case "genres":
+                ShowHubPage(ref hubGenresPage, () => new HubGenresPage(viewModel));
+                break;
+            case "videos":
+                ShowHubPage(ref hubVideosPage, () => new HubVideosPage(viewModel));
+                break;
             case "playlists":
             case "devices":
-            case "songs":
-            case "albums":
-            case "artists":
-            case "genres":
-            case "videos":
                 ShowComingSoon();
                 break;
         }
@@ -383,6 +400,13 @@ public sealed partial class ContentHubWindow : Window
 
     private void OnBackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args)
     {
+        if (hubBackStack.Count > 0)
+        {
+            ShowHubContent(hubBackStack.Pop(), pushCurrent: false, forward: false);
+            return;
+        }
+        HubNav.IsBackEnabled = false;
+
         var home = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == "home");
         if (home != null && !ReferenceEquals(HubNav.SelectedItem, home))
             HubNav.SelectedItem = home;
@@ -392,6 +416,8 @@ public sealed partial class ContentHubWindow : Window
 
     private void ShowHome()
     {
+        hubBackStack.Clear();
+        HubNav.IsBackEnabled = false;
         HomeContent.Visibility = Visibility.Visible;
         HubFrame.Visibility = Visibility.Collapsed;
         HubTitle.Visibility = Visibility.Visible;
@@ -409,10 +435,81 @@ public sealed partial class ContentHubWindow : Window
     private void ShowLibraryDebug()
     {
         libraryDebugPage ??= new LibraryDebugPage(viewModel);
-        HubFrame.Content = libraryDebugPage;
+        ShowHubContent(libraryDebugPage);
+    }
+
+    private HubArtistsPage CreateArtistsPage()
+    {
+        var page = new HubArtistsPage(viewModel);
+        page.ArtistOpened += (_, entry) => OpenArtistPage(entry.Title);
+        return page;
+    }
+
+    private void OpenArtistPage(string artistName)
+    {
+        var details = new HubArtistDetailsPage(viewModel, artistName, viewModel.LibraryIndexer.Items);
+        details.ArtistOpened += (_, name) => OpenArtistPage(name);
+        details.AlbumOpened += (_, album) => OpenAlbumPage(album);
+        ShowHubContent(details, pushCurrent: true);
+    }
+
+    private HubAlbumsPage CreateAlbumsPage()
+    {
+        var page = new HubAlbumsPage(viewModel);
+        page.AlbumOpened += (_, album) => OpenAlbumPage(album);
+        return page;
+    }
+
+    private void OpenAlbumPage(LibraryHubEntry album)
+    {
+        var details = new AlbumDetailsPage(viewModel, album, viewModel.LibraryIndexer.Items);
+        ShowHubContent(details, pushCurrent: true);
+    }
+
+    private void ShowHubPage<T>(ref T? page, Func<T> create) where T : UserControl
+    {
+        page ??= create();
+        ShowHubContent(page);
+    }
+
+    private void ShowHubContent(UserControl content, bool pushCurrent = false, bool forward = true)
+    {
+        if (pushCurrent && HubFrame.Content is UserControl current && !ReferenceEquals(current, content))
+            hubBackStack.Push(current);
+        HubFrame.Content = content;
+        HubNav.IsBackEnabled = hubBackStack.Count > 0;
         HomeContent.Visibility = Visibility.Collapsed;
         HubFrame.Visibility = Visibility.Visible;
         HubTitle.Visibility = Visibility.Collapsed;
+        PlayPageTransition(content, forward);
+    }
+
+    // Slides the incoming page in from the side it is navigating toward, with a fade.
+    private void PlayPageTransition(UserControl content, bool forward)
+    {
+        var offset = forward ? 48d : -48d;
+        content.Opacity = 0;
+        var transform = new Microsoft.UI.Xaml.Media.TranslateTransform { X = offset };
+        content.RenderTransform = transform;
+
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        storyboard.Children.Add(Animate(content, "Opacity", 0, 1));
+        storyboard.Children.Add(Animate(transform, "X", offset, 0));
+        storyboard.Begin();
+    }
+
+    private static Microsoft.UI.Xaml.Media.Animation.DoubleAnimation Animate(DependencyObject target, string property, double from, double to)
+    {
+        var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = from,
+            To = to,
+            Duration = new Duration(TimeSpan.FromMilliseconds(260)),
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, target);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, property);
+        return animation;
     }
 
     private void ShowComingSoon() => ShowHome();

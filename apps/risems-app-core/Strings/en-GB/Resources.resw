@@ -960,6 +960,84 @@
   <data name="Settings_SectionLibraries.Text" xml:space="preserve">
     <value>Libraries</value>
   </data>
+  <data name="HubSongs_Empty.Title" xml:space="preserve">
+    <value>We couldn't find any music</value>
+  </data>
+  <data name="HubSongs_Empty.Message" xml:space="preserve">
+    <value>Your music library doesn't contain any music content.</value>
+  </data>
+  <data name="HubVideos_Empty.Title" xml:space="preserve">
+    <value>We couldn't find any videos</value>
+  </data>
+  <data name="HubVideos_Empty.Message" xml:space="preserve">
+    <value>Your video library doesn't contain any video content.</value>
+  </data>
+  <data name="HubAlbums_Empty.Title" xml:space="preserve">
+    <value>We couldn't find any albums</value>
+  </data>
+  <data name="HubAlbums_Empty.Message" xml:space="preserve">
+    <value>Your music library doesn't contain any albums.</value>
+  </data>
+  <data name="HubArtists_Empty.Title" xml:space="preserve">
+    <value>We couldn't find any artists</value>
+  </data>
+  <data name="HubArtists_Empty.Message" xml:space="preserve">
+    <value>Your music library doesn't contain any artists.</value>
+  </data>
+  <data name="HubGenres_Empty.Title" xml:space="preserve">
+    <value>We couldn't find any genres</value>
+  </data>
+  <data name="HubGenres_Empty.Message" xml:space="preserve">
+    <value>Your music library doesn't contain any genres.</value>
+  </data>
+  <data name="HubEmpty_AddFolder.Content" xml:space="preserve">
+    <value>Add folder</value>
+  </data>
+  <data name="Settings_SectionInternet.Text" xml:space="preserve">
+    <value>Internet features</value>
+  </data>
+  <data name="Settings_InternetArtistArt.Header" xml:space="preserve">
+    <value>Get artist art from the internet</value>
+  </data>
+  <data name="Settings_InternetArtistArt.Description" xml:space="preserve">
+    <value>Download artist pictures from online sources when no local artwork is available. Artist names are sent to the online service.</value>
+  </data>
+  <data name="Settings_CacheArtistArt.Header" xml:space="preserve">
+    <value>Cache artist art and logos</value>
+  </data>
+  <data name="Settings_CacheArtistArt.Description" xml:space="preserve">
+    <value>Save downloaded artist art to disk so it isn't fetched again.</value>
+  </data>
+  <data name="Settings_ClearArtistArtCache.Header" xml:space="preserve">
+    <value>Clear artist art cache</value>
+  </data>
+  <data name="Settings_ClearArtistArtCacheButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Settings_CacheAlbumArt.Header" xml:space="preserve">
+    <value>Cache album art</value>
+  </data>
+  <data name="Settings_CacheAlbumArt.Description" xml:space="preserve">
+    <value>Save album art extracted from files to disk so it isn't read again.</value>
+  </data>
+  <data name="Settings_ClearAlbumArtCache.Header" xml:space="preserve">
+    <value>Clear album art cache</value>
+  </data>
+  <data name="Settings_ClearAlbumArtCacheButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Settings_CacheVideoThumbnails.Header" xml:space="preserve">
+    <value>Cache video thumbnails</value>
+  </data>
+  <data name="Settings_CacheVideoThumbnails.Description" xml:space="preserve">
+    <value>Save video thumbnails to disk so they aren't generated again.</value>
+  </data>
+  <data name="Settings_ClearVideoThumbnailsCache.Header" xml:space="preserve">
+    <value>Clear video thumbnail cache</value>
+  </data>
+  <data name="Settings_ClearVideoThumbnailsCacheButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
   <data name="Settings_SectionPrivacy.Text" xml:space="preserve">
     <value>Privacy</value>
   </data>

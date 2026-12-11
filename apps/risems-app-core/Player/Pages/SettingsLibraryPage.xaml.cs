@@ -37,6 +37,10 @@ public sealed partial class SettingsLibraryPage : UserControl
             PositionHistoryToggle.IsOn = PlayerSettings.LoadPlaybackPositionHistory();
             AutoResumeToggle.IsOn = ResumeStore.AutoResume;
             AutoResumeToggle.IsEnabled = PositionHistoryToggle.IsOn;
+            InternetArtistArtToggle.IsOn = PlayerSettings.LoadInternetArtistArt();
+            CacheArtistArtToggle.IsOn = PlayerSettings.LoadCacheArtistArt();
+            CacheAlbumArtToggle.IsOn = PlayerSettings.LoadCacheAlbumArt();
+            CacheVideoThumbnailsToggle.IsOn = PlayerSettings.LoadCacheVideoThumbnails();
         }
         finally
         {
@@ -72,6 +76,49 @@ public sealed partial class SettingsLibraryPage : UserControl
     private void OnClearPositionHistoryClick(object sender, RoutedEventArgs e)
     {
         ResumeStore.ClearAll();
+    }
+
+    private void OnInternetArtistArtToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveInternetArtistArt(InternetArtistArtToggle.IsOn);
+    }
+
+    private void OnCacheArtistArtToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveCacheArtistArt(CacheArtistArtToggle.IsOn);
+    }
+
+    private void OnClearArtistArtCacheClick(object sender, RoutedEventArgs e)
+    {
+        ArtworkCache.ClearArtists();
+        ArtistCardArtwork.ClearMemory();
+        PlayerSettings.NotifyInternetArtistArtChanged();
+    }
+
+    private void OnCacheAlbumArtToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveCacheAlbumArt(CacheAlbumArtToggle.IsOn);
+    }
+
+    private void OnClearAlbumArtCacheClick(object sender, RoutedEventArgs e)
+    {
+        ArtworkCache.ClearAlbums();
+        AlbumCardArtwork.ClearMemory();
+    }
+
+    private void OnCacheVideoThumbnailsToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveCacheVideoThumbnails(CacheVideoThumbnailsToggle.IsOn);
+    }
+
+    private void OnClearVideoThumbnailsCacheClick(object sender, RoutedEventArgs e)
+    {
+        ArtworkCache.ClearVideoThumbnails();
+        VideoThumbnailArtwork.ClearMemory();
     }
 
     private void OnAmmContextMenuToggled(object sender, RoutedEventArgs e)

@@ -10,8 +10,22 @@ public sealed class LibraryIndexer
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+    // Extensions TagLib# can open. Files outside this set are filtered before TagLib is called, so no UnsupportedFormatException is raised.
+    private static readonly IReadOnlySet<string> TagLibExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ".aac", ".aif", ".aiff", ".ape", ".asf", ".wma", ".wmv", ".flac", ".m4a", ".m4b", ".m4v", ".mp4",
+        ".mp3", ".mpc", ".mpeg", ".mpg", ".mp2", ".mpa", ".mp1", ".ogg", ".oga", ".ogv", ".opus", ".spx",
+        ".wav", ".w64", ".wv", ".3g2", ".3gp"
+    };
+
+    private static readonly TimeSpan WatchDebounce = TimeSpan.FromSeconds(2);
+
     private readonly string _cachePath;
     private readonly IReadOnlySet<string> _extensions;
+    private readonly object _watchLock = new();
+    private readonly List<FileSystemWatcher> _watchers = new();
+    private CancellationTokenSource? _debounce;
+    private string[] _watchedFolders = Array.Empty<string>();
 
     public LibraryIndexer(string cachePath, IEnumerable<string> extensions)
     {
@@ -19,11 +33,104 @@ public sealed class LibraryIndexer
         _extensions = new HashSet<string>(extensions, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Watches the folders and rescans only after a file in them is created, changed, renamed or deleted.
+    /// Nothing is scanned while the folders stay unchanged.
+    /// </summary>
+    public void StartWatching(IEnumerable<string> folders)
+    {
+        lock (_watchLock)
+        {
+            StopWatchingLocked();
+            _watchedFolders = folders.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            foreach (var folder in _watchedFolders)
+            {
+                if (!Directory.Exists(folder)) continue;
+
+                var watcher = new FileSystemWatcher(folder)
+                {
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.DirectoryName,
+                    EnableRaisingEvents = false,
+                };
+                watcher.Created += OnFileSystemChanged;
+                watcher.Changed += OnFileSystemChanged;
+                watcher.Deleted += OnFileSystemChanged;
+                watcher.Renamed += OnFileSystemChanged;
+                watcher.Error += (_, _) => ScheduleRefresh();
+                watcher.EnableRaisingEvents = true;
+                _watchers.Add(watcher);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Stops watching the folders and cancels any pending refresh.
+    /// </summary>
+    public void StopWatching()
+    {
+        lock (_watchLock) StopWatchingLocked();
+    }
+
+    private void StopWatchingLocked()
+    {
+        foreach (var watcher in _watchers) watcher.Dispose();
+        _watchers.Clear();
+        _debounce?.Cancel();
+        _debounce?.Dispose();
+        _debounce = null;
+    }
+
+    private void OnFileSystemChanged(object sender, FileSystemEventArgs e) => ScheduleRefresh();
+
+    // Coalesces bursts of file events (copying an album fires many) into one rescan after things settle.
+    private void ScheduleRefresh()
+    {
+        CancellationToken token;
+        lock (_watchLock)
+        {
+            _debounce?.Cancel();
+            _debounce?.Dispose();
+            _debounce = new CancellationTokenSource();
+            token = _debounce.Token;
+        }
+
+        _ = DebouncedRefreshAsync(token);
+    }
+
+    private async Task DebouncedRefreshAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(WatchDebounce, token);
+            string[] folders;
+            lock (_watchLock) folders = _watchedFolders;
+            await RefreshAsync(folders);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer change arrived before the delay ended, so that one will refresh instead.
+        }
+        catch (Exception)
+        {
+            // A failed background rescan keeps the last good index.
+        }
+    }
+
     public IReadOnlyList<IndexedMediaItem> Items { get; private set; } = Array.Empty<IndexedMediaItem>();
 
     public DateTimeOffset? LastIndexed { get; private set; }
 
+    public bool IsIndexing { get; private set; }
+
+    // Raised whenever the items change, and also after a refresh that found no changes, so open pages can re-render.
     public event EventHandler? IndexChanged;
+
+    // Raised when a refresh starts, so pages can show a busy state.
+    public event EventHandler? IndexingStarted;
+
+    // Raised when a refresh completes, whether or not any file changed.
+    public event EventHandler? IndexingFinished;
 
     /// <summary>
     /// Loads the previously cached index, if one exists.
@@ -51,21 +158,42 @@ public sealed class LibraryIndexer
     /// <summary>
     /// Rescans the given folders and replaces the cached index.
     /// </summary>
+    // Rescans the folders. Files whose size and modified time match the cached index are reused,
+    // so only new or changed files are read with TagLib. The cache is saved only when something changed.
     public async Task RefreshAsync(IEnumerable<string> folders, CancellationToken cancellationToken = default)
     {
         var folderList = folders.ToArray();
-        var items = await Task.Run(() => Scan(folderList, cancellationToken), cancellationToken);
+        IsIndexing = true;
+        IndexingStarted?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            var previous = Items.ToDictionary(i => i.Path, StringComparer.OrdinalIgnoreCase);
+            var result = await Task.Run(() => Scan(folderList, previous, cancellationToken), cancellationToken);
 
-        Items = items;
-        LastIndexed = DateTimeOffset.Now;
-        await SaveAsync(cancellationToken);
-        IndexChanged?.Invoke(this, EventArgs.Empty);
+            var changed = result.Changed;
+            Items = result.Items;
+            if (changed)
+            {
+                LastIndexed = DateTimeOffset.Now;
+                await SaveAsync(cancellationToken);
+            }
+
+            IndexChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            IsIndexing = false;
+            IndexingFinished?.Invoke(this, EventArgs.Empty);
+        }
     }
 
-    private List<IndexedMediaItem> Scan(IEnumerable<string> folders, CancellationToken cancellationToken)
+    private readonly record struct ScanResult(List<IndexedMediaItem> Items, bool Changed);
+
+    private ScanResult Scan(IEnumerable<string> folders, IReadOnlyDictionary<string, IndexedMediaItem> previous, CancellationToken cancellationToken)
     {
         var results = new List<IndexedMediaItem>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var changed = false;
 
         foreach (var folder in folders)
         {
@@ -83,15 +211,28 @@ public sealed class LibraryIndexer
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var extension = Path.GetExtension(file);
-                if (!_extensions.Contains(extension) || !seen.Add(file)) continue;
+                if (!_extensions.Contains(extension) || !TagLibExtensions.Contains(extension) || !seen.Add(file)) continue;
 
-                var item = ReadItem(new FileInfo(file));
+                var info = new FileInfo(file);
+                if (previous.TryGetValue(file, out var cached) &&
+                    cached.SizeBytes == info.Length &&
+                    cached.Modified == info.LastWriteTimeUtc)
+                {
+                    results.Add(cached);
+                    continue;
+                }
+
+                changed = true;
+                var item = ReadItem(info);
                 if (item is not null) results.Add(item);
             }
         }
 
+        // A cached file that disappeared or left the folders counts as a change.
+        if (!changed && results.Count != previous.Count) changed = true;
+
         results.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        return results;
+        return new ScanResult(results, changed);
     }
 
     // Returns null for files TagLib cannot read, so they are left out of the library.
@@ -112,7 +253,10 @@ public sealed class LibraryIndexer
                 Artist: NullIfEmpty(tag.FirstPerformer),
                 Genre: NullIfEmpty(tag.FirstGenre),
                 Year: tag.Year,
-                Duration: file.Properties?.Duration ?? TimeSpan.Zero);
+                Duration: file.Properties?.Duration ?? TimeSpan.Zero,
+                Created: info.CreationTimeUtc,
+                Rating: ReadRating(file),
+                TrackNumber: tag.Track);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -122,6 +266,26 @@ public sealed class LibraryIndexer
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    // Ratings are stored as 0-255 (ID3v2 POPM, ASF). Returns stars from 0 to 5, or null when the file has no rating.
+    private static double? ReadRating(TagLib.File file)
+    {
+        byte? raw = null;
+
+        if (file.GetTag(TagLib.TagTypes.Id3v2) is TagLib.Id3v2.Tag id3)
+        {
+            var popm = TagLib.Id3v2.PopularimeterFrame.Get(id3, string.Empty, create: false);
+            if (popm is not null && popm.Rating > 0) raw = popm.Rating;
+        }
+
+        if (raw is null && file.GetTag(TagLib.TagTypes.Asf) is TagLib.Asf.Tag asf)
+        {
+            var ratingText = asf.GetDescriptorString("WM/SharedUserRating");
+            if (ratingText is not null && byte.TryParse(ratingText, out var asfRating) && asfRating > 0) raw = asfRating;
+        }
+
+        return raw is null ? null : Math.Round(raw.Value / 255d * 5d, 1);
+    }
 
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
