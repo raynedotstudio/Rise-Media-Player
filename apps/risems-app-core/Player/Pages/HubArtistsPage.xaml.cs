@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -14,6 +15,12 @@ public sealed partial class HubArtistsPage : UserControl
 {
     // Raised when an artist card is clicked or its play button is pressed; the host opens the artist page.
     public event EventHandler<LibraryHubEntry>? ArtistOpened;
+
+    // Raised by the artist menu's Artist info item with the artist name.
+    public event EventHandler<string>? ArtistNameOpened;
+
+    // Raised by the right-click menu's Artist info item, so the hub opens that artist scrolled to its info section.
+    public event EventHandler<string>? ArtistInfoRequested;
 
     private readonly LibraryHubController hub;
     private readonly PlayerViewModel viewModel;
@@ -59,7 +66,6 @@ public sealed partial class HubArtistsPage : UserControl
     {
         var flyout = new MenuFlyout();
 
-        var show = new MenuFlyoutSubItem { Text = "Show" };
         var art = new ToggleMenuFlyoutItem { Text = "Artist art", IsChecked = showArt };
         var title = new ToggleMenuFlyoutItem { Text = "Name", IsChecked = showTitle };
         var logo = new ToggleMenuFlyoutItem { Text = "Artist logo", IsChecked = showLogo };
@@ -70,33 +76,32 @@ public sealed partial class HubArtistsPage : UserControl
             showLogo = logo.IsChecked;
             ApplyAllCards();
         };
-        show.Items.Add(art);
-        show.Items.Add(title);
-        show.Items.Add(logo);
-        show.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(art);
+        flyout.Items.Add(title);
+        flyout.Items.Add(logo);
+        flyout.Items.Add(new MenuFlyoutSeparator());
         var tracks = new ToggleMenuFlyoutItem { Text = "Number of tracks", IsChecked = showTrackCount };
         tracks.Click += (_, _) =>
         {
             showTrackCount = tracks.IsChecked;
             ApplyAllCards();
         };
-        show.Items.Add(tracks);
-        flyout.Items.Add(show);
+        flyout.Items.Add(tracks);
 
-        flyout.Items.Add(new MenuFlyoutSeparator());
-        var vertical = new RadioMenuFlyoutItem { Text = "Vertical cards", GroupName = "ArtistCardStyle", IsChecked = !horizontalCards };
-        var horizontal = new RadioMenuFlyoutItem { Text = "Horizontal cards", GroupName = "ArtistCardStyle", IsChecked = horizontalCards };
-        vertical.Click += (_, _) => SetHorizontalCards(false);
-        horizontal.Click += (_, _) => SetHorizontalCards(true);
-        flyout.Items.Add(vertical);
-        flyout.Items.Add(horizontal);
         return flyout;
     }
 
     private void SetHorizontalCards(bool value)
     {
         horizontalCards = value;
-        ZoomedInList.ItemTemplate = (DataTemplate)Resources[value ? "HorizontalArtistCardTemplate" : "ArtistGridViewItemTemplate"];
+        ZoomedInList.ItemTemplate = (DataTemplate)Application.Current.Resources[value ? "SharedHorizontalArtistCardTemplate" : "SharedArtistCardTemplate"];
+    }
+
+    // The segmented control raises SelectionChanged while it is loading, so ignore calls before the list exists.
+    private void OnCardStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ZoomedInList is null) return;
+        SetHorizontalCards(CardStyleSwitch.SelectedIndex == 1);
     }
 
     // Art and name can't both be off, so the card always has something to show.
@@ -140,18 +145,35 @@ public sealed partial class HubArtistsPage : UserControl
         entry.Card.PlaceholderVisibility = showArt && entry.Card.Cover is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OnEntriesRefreshed(object? sender, System.EventArgs e) => ApplyAllCards();
+    private void OnEntriesRefreshed(object? sender, System.EventArgs e)
+    {
+        foreach (var entry in hub.Entries) AttachCommands(entry);
+        ApplyAllCards();
+    }
+
+    private void AttachCommands(LibraryHubEntry entry)
+    {
+        entry.PlayCommand ??= new RelayCommand(() => ArtistOpened?.Invoke(this, entry));
+        entry.OpenCommand ??= new RelayCommand(() => ArtistOpened?.Invoke(this, entry));
+    }
 
     // Artist images come from Apple Music (iTunes Search) only when the Internet artist art setting is on.
     private async void OnArtistContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.Phase != 0 || args.Item is not LibraryHubEntry entry) return;
+        AttachCommands(entry);
+        if (args.ItemContainer is { Tag: null } container)
+        {
+            container.Tag = true;
+            LibraryHubController.AttachCardHover(container);
+        }
+
         await LoadArtistArtAsync(entry);
     }
 
     private void OnInternetArtistArtChanged()
     {
-        _ = DispatcherQueue.TryEnqueue(async () =>
+        _ = DispatcherQueue.TryEnqueue(() =>
         {
             if (!PlayerSettings.LoadInternetArtistArt())
             {
@@ -164,32 +186,39 @@ public sealed partial class HubArtistsPage : UserControl
                 return;
             }
 
-            await Task.WhenAll(hub.Entries.ToList().Select(LoadArtistArtAsync));
+            _ = Task.WhenAll(hub.Entries.ToList().Select(LoadArtistArtAsync));
         });
     }
 
     private async Task LoadArtistArtAsync(LibraryHubEntry entry)
     {
-        var photoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Photo);
-        var logoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Logo);
-        var photo = await photoTask;
-        var logo = await logoTask;
-        if (!PlayerSettings.LoadInternetArtistArt()) return;
-
-        if (photo is not null) entry.Card.Cover = new BitmapImage(photo);
-        if (logo is not null)
+        try
         {
-            var tinted = await ArtistLogoTint.ForThemeAsync(logo, IsLightTheme());
-            entry.Card.Logo = new BitmapImage(tinted);
+            var photoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Photo);
+            var logoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Logo);
+            var photo = await photoTask;
+            var logo = await logoTask;
+            if (!PlayerSettings.LoadInternetArtistArt()) return;
+
+            if (photo is not null) entry.Card.Cover = new BitmapImage(photo);
+            if (logo is not null)
+            {
+                var tinted = await ArtistLogoTint.ForThemeAsync(logo, IsLightTheme());
+                entry.Card.Logo = new BitmapImage(tinted);
+            }
+            ApplyCardState(entry);
         }
-        ApplyCardState(entry);
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
     }
 
     // Logos are tinted per theme, so they are reloaded when the theme changes.
-    private async void OnActualThemeChanged(FrameworkElement sender, object args)
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
         if (!PlayerSettings.LoadInternetArtistArt()) return;
-        await Task.WhenAll(hub.Entries.ToList().Select(LoadArtistArtAsync));
+        _ = Task.WhenAll(hub.Entries.ToList().Select(LoadArtistArtAsync));
     }
 
     private bool IsLightTheme() => ActualTheme == ElementTheme.Light;
@@ -205,28 +234,9 @@ public sealed partial class HubArtistsPage : UserControl
         if (e.ClickedItem is LibraryHubEntry entry) ArtistOpened?.Invoke(this, entry);
     }
 
-    private void OnCardPointerEntered(object sender, PointerRoutedEventArgs e) => SetPlayButtonOpacity(sender, 1);
-
-    private void OnCardPointerExited(object sender, PointerRoutedEventArgs e) => SetPlayButtonOpacity(sender, 0);
-
-    private static void SetPlayButtonOpacity(object sender, double opacity)
+    private void OnItemRightTapped(object sender, RightTappedRoutedEventArgs e)
     {
-        if (sender is Grid card && FindPlayButton(card) is { } play) play.Opacity = opacity;
+        hub.ShowContextMenu(e.OriginalSource, ZoomedInList, e.GetPosition(ZoomedInList), LibraryHubKind.Artists, null, name => ArtistInfoRequested?.Invoke(this, name));
     }
 
-    private static Button? FindPlayButton(DependencyObject root)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is Button { Name: "PlayButton" } button) return button;
-            if (FindPlayButton(child) is { } nested) return nested;
-        }
-        return null;
-    }
-
-    private void OnPlayArtistClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: LibraryHubEntry entry }) ArtistOpened?.Invoke(this, entry);
-    }
 }

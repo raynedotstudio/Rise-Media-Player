@@ -2,8 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Rise.Library;
@@ -21,6 +25,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
     private readonly IReadOnlyList<string> artistPaths;
     private readonly IReadOnlyList<LibraryHubEntry> albums;
     private readonly IReadOnlyList<LibraryHubEntry> songs;
+    private readonly List<LibraryHubEntry> displayedSongs;
     private readonly List<IndexedMediaItem> libraryMusic;
     private Windows.UI.Color? logoTextColor;
 
@@ -29,6 +34,13 @@ public sealed partial class HubArtistDetailsPage : UserControl
 
     // Raised when an album is clicked, so the hub can open that album's page.
     public event EventHandler<LibraryHubEntry>? AlbumOpened;
+    public event EventHandler<string>? AlbumNameOpened;
+
+    // Raised with the artist colour pulled from Apple Music, so the hub can tint the window behind the navigation.
+    public event EventHandler<Windows.UI.Color>? TintRequested;
+
+    private bool scrollToInfoOnLoad;
+    private List<LibraryHubEntry> relatedArtists = new();
 
     public HubArtistDetailsPage(PlayerViewModel viewModel, string artistName, IEnumerable<IndexedMediaItem> libraryItems)
     {
@@ -52,10 +64,23 @@ public sealed partial class HubArtistDetailsPage : UserControl
 
         ArtistName.Text = artistName;
         AlbumsList.ItemsSource = albums;
-        SongsList.ItemsSource = songs;
-        StatsText.Text = LibraryHubEntries.StatsText(songs.Count, albums.Count, TimeSpan.FromTicks(songs.Sum(s => s.Duration.Ticks)));
-        // Artists without songs in the library get no discography section at all.
-        DiscographySection.Visibility = songs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Songs are grouped by album, in track-number order within each album.
+        var albumGroups = songs
+            .GroupBy(s => string.IsNullOrWhiteSpace(s.Album) ? "Unknown album" : s.Album, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => new LibraryHubGroup(g.Key, g.OrderBy(s => s.TrackNumber).ThenBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase)))
+            .ToList();
+        displayedSongs = albumGroups.SelectMany(g => g).ToList();
+        SongsList.ItemsSource = new CollectionViewSource { IsSourceGrouped = true, Source = albumGroups }.View;
+        SongsZoomedOutList.ItemsSource = albumGroups;
+        SongsZoom.ViewChangeCompleted -= OnSongsViewChangeCompleted;
+        SongsZoom.ViewChangeCompleted += OnSongsViewChangeCompleted;
+        StatsText.Text = LibraryHubEntries.StatsText(songs.Count, albums.Count, MainGenre(), TimeSpan.FromTicks(songs.Sum(s => s.Duration.Ticks)));
+        // Artists without songs in the library get no discography section, stats or command bar.
+        var hasSongs = songs.Count > 0;
+        DiscographySection.Visibility = hasSongs ? Visibility.Visible : Visibility.Collapsed;
+        StatsText.Visibility = hasSongs ? Visibility.Visible : Visibility.Collapsed;
+        CommandBar.Visibility = hasSongs ? Visibility.Visible : Visibility.Collapsed;
         ContentSwitch.SelectionChanged += OnContentSwitchChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -78,18 +103,41 @@ public sealed partial class HubArtistDetailsPage : UserControl
         await LoadHeroAsync();
         await LoadAlbumCoversAsync();
         _ = LoadRelatedArtistsAsync();
+        _ = LoadArtistInfoAsync();
+        if (scrollToInfoOnLoad) ScrollToArtistInfo();
     }
+
+    // Loads the Apple biography into the inline info section below Discography.
+    private async Task LoadArtistInfoAsync()
+    {
+        var bio = await ArtistCardArtwork.LoadBioAsync(artistName);
+        ArtistInfoText.Blocks.Clear();
+        ArtistInfoText.Blocks.Add(BioParser.ToParagraph(bio ?? "No biography is available for this artist on Apple Music."));
+    }
+
+    // Called before the page is shown, so the info flyout opens once the layout exists.
+    public void ScrollToArtistInfoOnLoad() => scrollToInfoOnLoad = true;
+
+    // Opens the artist info flyout from the Info button. Used by the Info button and the right-click menu.
+    public void ScrollToArtistInfo()
+    {
+        if (!HeroInfoButton.IsLoaded || FlyoutBase.GetAttachedFlyout(HeroInfoButton) is null) return;
+        FlyoutBase.ShowAttachedFlyout(HeroInfoButton);
+    }
+
+    // The genre this artist's files are most often tagged with, or null when none are tagged.
+    private string? MainGenre() => libraryMusic
+        .Where(i => string.Equals(i.Artist, artistName, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(i.Genre))
+        .GroupBy(i => i.Genre!, StringComparer.OrdinalIgnoreCase)
+        .OrderByDescending(g => g.Count())
+        .Select(g => g.Key)
+        .FirstOrDefault();
 
     // Same main genre from the library first, then Apple's similar artists. Duplicates and this artist are dropped.
     private async Task LoadRelatedArtistsAsync()
     {
         var names = new List<string>();
-        var mainGenre = libraryMusic
-            .Where(i => string.Equals(i.Artist, artistName, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(i.Genre))
-            .GroupBy(i => i.Genre!, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(g => g.Count())
-            .Select(g => g.Key)
-            .FirstOrDefault();
+        var mainGenre = MainGenre();
         if (mainGenre is not null)
         {
             names.AddRange(libraryMusic
@@ -104,18 +152,87 @@ public sealed partial class HubArtistDetailsPage : UserControl
             .Where(n => !string.Equals(n, artistName, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(24)
-            .Select(n => new RelatedArtistItem(n))
+            .Select(n => new LibraryHubEntry { Title = n, Artist = n })
             .ToList();
         if (related.Count == 0) return;
 
-        RelatedArtistsList.ItemsSource = related;
-        RelatedArtistsList.Visibility = Visibility.Visible;
-        foreach (var item in related) _ = item.LoadImageAsync();
+        relatedArtists = related;
+        ApplyRelatedFilter();
+        foreach (var item in related) _ = LoadRelatedArtistArtAsync(item);
+    }
+
+    // Shows related artists that are, or are not, in the library, based on the segmented control.
+    private void ApplyRelatedFilter()
+    {
+        var libraryArtists = new HashSet<string>(
+            libraryMusic.Where(i => !string.IsNullOrWhiteSpace(i.Artist)).Select(i => i.Artist!),
+            StringComparer.OrdinalIgnoreCase);
+        var wantInLibrary = RelatedSwitch.SelectedIndex == 0;
+        var shown = relatedArtists
+            .Where(a => libraryArtists.Contains(a.Title) == wantInLibrary)
+            .ToList();
+        RelatedArtistsList.ItemsSource = shown;
+        RelatedArtistsList.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // The segmented control raises SelectionChanged while InitializeComponent runs, before the library data is set, so ignore it until the page is ready.
+    private void OnRelatedSwitchChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (libraryMusic is not null) ApplyRelatedFilter();
+    }
+
+    private void OnCardContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Phase != 0 || args.ItemContainer is not { Tag: null } container) return;
+        container.Tag = true;
+        LibraryHubController.AttachCardHover(container);
+    }
+
+    // Related artists use the same artist card as the Artists hub, so their photo fills Card.Cover.
+    private static async Task LoadRelatedArtistArtAsync(LibraryHubEntry artist)
+    {
+        var uri = await ArtistCardArtwork.LoadAsync(artist.Title, ArtistArtKind.Photo);
+        if (uri is null) return;
+
+        artist.Card.Cover = new BitmapImage(uri);
+        artist.Card.PlaceholderVisibility = Visibility.Collapsed;
     }
 
     private void OnRelatedArtistClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is RelatedArtistItem artist) ArtistOpened?.Invoke(this, artist.Name);
+        if (e.ClickedItem is LibraryHubEntry artist) ArtistOpened?.Invoke(this, artist.Title);
+    }
+
+    // Fades the page colour in from transparent rather than snapping to it.
+    private void FadeInBackground(Windows.UI.Color color)
+    {
+        var animation = new Microsoft.UI.Xaml.Media.Animation.ColorAnimation
+        {
+            From = PageTint.Color,
+            To = color,
+            Duration = new Duration(TimeSpan.FromMilliseconds(400)),
+            EnableDependentAnimation = true,
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, PageTint);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, "Color");
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Begin();
+    }
+
+    // Fades the hero media in once its first frame or photo is ready.
+    private void FadeInHero()
+    {
+        var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            To = 1,
+            Duration = new Duration(TimeSpan.FromMilliseconds(400)),
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, HeroMedia);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, "Opacity");
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Begin();
     }
 
     private async Task LoadHeroAsync()
@@ -123,7 +240,11 @@ public sealed partial class HubArtistDetailsPage : UserControl
         // The photo and the Apple page are fetched together, so the photo shows without waiting for the video lookup.
         var photoTask = ArtistCardArtwork.LoadAsync(artistName, ArtistArtKind.Photo);
         var media = await ArtistCardArtwork.LoadHeroMediaAsync(artistName);
-        if (media?.BackgroundColor is { } background) SetPageBackground(background, media.TextColor);
+        if (media?.BackgroundColor is { } background)
+        {
+            SetPageBackground(background, media.TextColor);
+            TintRequested?.Invoke(this, background);
+        }
         _ = LoadHeroLogoAsync();
 
         var photo = await photoTask;
@@ -131,6 +252,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         {
             HeroImage.Source = new BitmapImage(photo);
             HeroImage.Visibility = Visibility.Visible;
+            FadeInHero();
             if (media?.BackgroundColor is null) SetPageBackground(await ArtistArtColor.DominantAsync(photo), media?.TextColor);
         }
 
@@ -151,6 +273,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         {
             HeroImage.Visibility = Visibility.Collapsed;
             HeroVideo.Visibility = Visibility.Visible;
+            FadeInHero();
         });
         player.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() => HeroVideo.Visibility = Visibility.Collapsed);
 
@@ -173,7 +296,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
     // Apple's text colour, when supplied, styles the hero name, the Albums heading and the logo.
     private void SetPageBackground(Windows.UI.Color color, Windows.UI.Color? textColor)
     {
-        PageTint.Color = color;
+        FadeInBackground(color);
         HeroFadeBottom.Color = color;
         if (textColor is { } text)
         {
@@ -200,6 +323,9 @@ public sealed partial class HubArtistDetailsPage : UserControl
     {
         foreach (var album in albums)
         {
+            album.PlayCommand ??= new RelayCommand(() => _ = viewModel.OpenAsync(album.Paths, scanFolder: false));
+            album.OpenCommand ??= new RelayCommand(() => AlbumOpened?.Invoke(this, album));
+
             var uri = await AlbumCardArtwork.LoadAsync(album);
             if (uri is null) continue;
 
@@ -227,36 +353,26 @@ public sealed partial class HubArtistDetailsPage : UserControl
         HeroMedia.Width = e.NewSize.Width;
     }
 
-    private async void OnInfoClick(object sender, RoutedEventArgs e)
-    {
-        var bioTask = ArtistCardArtwork.LoadBioAsync(artistName);
-        var bio = await bioTask;
+    private void OnInfoClick(object sender, RoutedEventArgs e) => ScrollToArtistInfo();
 
-        var text = new RichTextBlock { TextWrapping = TextWrapping.Wrap };
-        text.Blocks.Add(BioParser.ToParagraph(bio ?? "No biography is available for this artist on Apple Music."));
+    private void OnSongRightTapped(object sender, RightTappedRoutedEventArgs e) =>
+        LibraryContextMenu.Show(e.OriginalSource, SongsList, e.GetPosition(SongsList), LibraryHubKind.Songs, viewModel,
+            showAlbum: name => AlbumNameOpened?.Invoke(this, name),
+            showArtist: null);
 
-        var body = new ScrollViewer { MaxHeight = 420, Content = text };
-        var content = new Grid();
+    private void OnAlbumRightTapped(object sender, RightTappedRoutedEventArgs e) =>
+        ShowMenu(e, LibraryHubKind.Albums, AlbumsList);
 
-        content.Children.Add(new StackPanel
-        {
-
-            Children = { body },
-        });
-
-        var dialog = new ContentDialog
-        {
-            Title = artistName,
-            Content = content,
-            CloseButtonText = "Close",
-            XamlRoot = XamlRoot,
-        };
-        await dialog.ShowAsync();
-    }
+    private void ShowMenu(RightTappedRoutedEventArgs e, LibraryHubKind kind, UIElement anchor) =>
+        LibraryContextMenu.Show(e.OriginalSource, anchor, e.GetPosition(anchor), kind, viewModel,
+            showAlbum: null,
+            showArtist: null);
 
     private void OnPlayClick(object sender, RoutedEventArgs e) => _ = viewModel.OpenAsync(artistPaths.ToArray(), scanFolder: false);
 
     private void OnShuffleClick(object sender, RoutedEventArgs e) => _ = viewModel.OpenShuffledAsync(artistPaths.ToArray());
+
+    private void OnAddToQueueClick(object sender, RoutedEventArgs e) => viewModel.EnqueuePaths(artistPaths.ToArray(), playNext: false);
 
     private void OnAlbumClick(object sender, ItemClickEventArgs e)
     {
@@ -266,16 +382,24 @@ public sealed partial class HubArtistDetailsPage : UserControl
     private void OnSongClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not LibraryHubEntry song) return;
-        var paths = songs.Select(s => s.Paths[0]).ToArray();
+        // Queue in the same album and track order the list displays.
+        var paths = displayedSongs.Select(s => s.Paths[0]).ToArray();
         var index = Array.IndexOf(paths, song.Paths[0]);
         _ = viewModel.SetQueuePathsAsync(paths, Math.Max(index, 0));
     }
 
     private void OnContentSwitchChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (AlbumsList is null || SongsList is null) return;
+        if (AlbumsList is null || SongsZoom is null) return;
         var showSongs = ContentSwitch.SelectedIndex == 1;
         AlbumsList.Visibility = showSongs ? Visibility.Collapsed : Visibility.Visible;
-        SongsList.Visibility = showSongs ? Visibility.Visible : Visibility.Collapsed;
+        SongsZoom.Visibility = showSongs ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Clicking an album header in the zoomed-out view scrolls the songs list to that album's first track.
+    private void OnSongsViewChangeCompleted(object? sender, SemanticZoomViewChangedEventArgs e)
+    {
+        if (e.IsSourceZoomedInView || e.DestinationItem.Item is not LibraryHubGroup group || group.Count == 0) return;
+        SongsList.ScrollIntoView(group[0]);
     }
 }

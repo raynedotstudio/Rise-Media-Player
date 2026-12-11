@@ -12,38 +12,7 @@
             <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
         </Style>
 
-        <DataTemplate x:Key="MusicFolderTemplate" x:DataType="x:String">
-            <controls:SettingsCard
-                Description="{x:Bind}"
-                Header="{x:Bind local:LibraryFolderHelper.GetFolderName((x:String))}">
-                <Button
-                    Width="32"
-                    Height="32"
-                    Padding="0"
-                    Command="{Binding ViewModel.RemoveMusicFolderCommand, ElementName=Page}"
-                    CommandParameter="{x:Bind}"
-                    ToolTipService.ToolTip="Remove folder"
-                    Content="&#xE711;"
-                    FontFamily="Segoe Fluent Icons" />
-            </controls:SettingsCard>
-        </DataTemplate>
-
-        <DataTemplate x:Key="VideoFolderTemplate" x:DataType="x:String">
-            <controls:SettingsCard
-                Description="{x:Bind}"
-                Header="{x:Bind local:LibraryFolderHelper.GetFolderName((x:String))}">
-                <Button
-                    Width="32"
-                    Height="32"
-                    Padding="0"
-                    Command="{Binding ViewModel.RemoveVideoFolderCommand, ElementName=Page}"
-                    CommandParameter="{x:Bind}"
-                    ToolTipService.ToolTip="Remove folder"
-                    Content="&#xE711;"
-                    FontFamily="Segoe Fluent Icons" />
-            </controls:SettingsCard>
-        </DataTemplate>
-    </UserControl.Resources>
+        </UserControl.Resources>
 
     <StackPanel Spacing="2">
         <StackPanel.ChildrenTransitions>
@@ -55,38 +24,28 @@
         <StackPanel x:Name="LibrariesSection" Spacing="2">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionLibraries" />
 
-            <controls:SettingsExpander
-                x:Name="MusicLibraryExpander"
-                x:Uid="Settings_MusicLibraryLocations"
-                ItemTemplate="{StaticResource MusicFolderTemplate}"
-                ItemsSource="{x:Bind ViewModel.MusicLibraryFolders, Mode=OneWay}"
-                Description="{x:Bind local:LibraryFolderHelper.GetLocationCount(ViewModel.MusicLibraryFolders.Count), Mode=OneWay}">
+            <controls:SettingsExpander x:Name="LibraryLocationsExpander" x:Uid="Settings_LibraryLocations">
                 <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE8D6;" />
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF2CE;" />
                 </controls:SettingsExpander.HeaderIcon>
-                <Button x:Name="AddMusicFolderButton" x:Uid="Settings_AddMusicFolder" Command="{x:Bind ViewModel.AddMusicFolderCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
-                        <TextBlock x:Uid="Settings_AddFolderText" />
-                    </StackPanel>
-                </Button>
-            </controls:SettingsExpander>
-
-            <controls:SettingsExpander
-                x:Name="VideoLibraryExpander"
-                x:Uid="Settings_VideoLibraryLocations"
-                ItemTemplate="{StaticResource VideoFolderTemplate}"
-                ItemsSource="{x:Bind ViewModel.VideoLibraryFolders, Mode=OneWay}"
-                Description="{x:Bind local:LibraryFolderHelper.GetLocationCount(ViewModel.VideoLibraryFolders.Count), Mode=OneWay}">
-                <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE8B2;" />
-                </controls:SettingsExpander.HeaderIcon>
-                <Button x:Name="AddVideoFolderButton" x:Uid="Settings_AddVideoFolder" Command="{x:Bind ViewModel.AddVideoFolderCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
-                        <TextBlock x:Uid="Settings_AddFolderText" />
-                    </StackPanel>
-                </Button>
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Name="AddMusicFolderCard">
+                        <Button x:Name="AddMusicFolderButton" x:Uid="Settings_AddMusicFolder" Command="{Binding ViewModel.AddMusicFolderCommand, ElementName=Page}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
+                                <TextBlock x:Uid="Settings_AddFolderText" />
+                            </StackPanel>
+                        </Button>
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Name="AddVideoFolderCard">
+                        <Button x:Name="AddVideoFolderButton" x:Uid="Settings_AddVideoFolder" Command="{Binding ViewModel.AddVideoFolderCommand, ElementName=Page}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
+                                <TextBlock x:Uid="Settings_AddFolderText" />
+                            </StackPanel>
+                        </Button>
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
 
             <controls:SettingsExpander x:Name="CacheAlbumArtExpander" x:Uid="Settings_CacheAlbumArt">
@@ -174,6 +133,12 @@
                             <FontIcon Glyph="&#xE81C;" />
                         </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="CacheArtistArtToggle" x:FieldModifier="internal" Toggled="OnCacheArtistArtToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_AnimatedArt">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8B9;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="AnimatedArtToggle" x:FieldModifier="internal" Toggled="OnAnimatedArtToggled" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_ClearArtistArtCache">
                         <controls:SettingsCard.HeaderIcon>

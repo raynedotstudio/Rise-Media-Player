@@ -297,4 +297,109 @@
             <TextBlock Text="{Binding Key}" TextTrimming="CharacterEllipsis" />
         </Button>
     </DataTemplate>
+
+    <!-- Shared card templates for the Albums, Artists and artist details pages. The play button fades in on hover. -->
+    <DataTemplate x:Key="SharedAlbumCardTemplate">
+        <Grid Width="168" Padding="4" RowSpacing="4" Background="Transparent">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Height="160" BorderThickness="1" CornerRadius="4" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
+                <FontIcon Glyph="&#xE8D6;" FontSize="56" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
+                <Button x:Name="PlayButton" Width="40" Height="40" Margin="8" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}">
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="16" />
+                </Button>
+            </Grid>
+            <Grid Grid.Row="1">
+                <StackPanel Padding="4,0" IsHitTestVisible="False" Opacity="0">
+                    <TextBlock FontSize="{ThemeResource BodyTextBlockFontSize}" LineHeight="20" Text="&#x0A;" />
+                    <TextBlock FontSize="{ThemeResource CaptionTextBlockFontSize}" />
+                </StackPanel>
+                <StackPanel Padding="4,0" Spacing="0">
+                    <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" LineHeight="20" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" Visibility="{Binding Card.TitleVisibility}" />
+                    <TextBlock Text="{Binding Artist}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Text="{Binding TrackCountText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Card.TrackCountVisibility}" />
+                    <TextBlock Text="{Binding RuntimeText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Card.RuntimeVisibility}" />
+                    <TextBlock Text="{Binding YearText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Card.YearVisibility}" />
+                    <RatingControl IsReadOnly="True" MaxRating="5" Value="{Binding RatingValue}" Visibility="{Binding Card.RatingVisibility}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SharedHorizontalAlbumCardTemplate">
+        <Grid Width="278" Padding="4" ColumnSpacing="12" Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid Width="80" Height="80" BorderThickness="1" CornerRadius="4" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
+                <FontIcon Glyph="&#xE8D6;" FontSize="32" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
+                <Button x:Name="PlayButton" Width="32" Height="32" Margin="4" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}">
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="14" />
+                </Button>
+            </Grid>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="{Binding Card.TitleVisibility}" />
+                <TextBlock Text="{Binding Artist}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <TextBlock Text="{Binding TrackCountText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Card.TrackCountVisibility}" />
+                <TextBlock Text="{Binding RuntimeText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Card.RuntimeVisibility}" />
+                <TextBlock Text="{Binding YearText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Card.YearVisibility}" />
+                <RatingControl IsReadOnly="True" MaxRating="5" Value="{Binding RatingValue}" Visibility="{Binding Card.RatingVisibility}" />
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SharedArtistCardTemplate">
+        <Grid Width="168" Padding="4" RowSpacing="4" Background="Transparent">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Height="160">
+                <Grid x:Name="ArtRoot" Width="160" Height="160" CornerRadius="99" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                    <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
+                    <FontIcon Glyph="&#xE77B;" FontSize="56" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
+                </Grid>
+                <Button x:Name="PlayButton" Width="40" Height="40" Margin="0,0,8,8" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}">
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="16" />
+                </Button>
+            </Grid>
+            <Grid Grid.Row="1">
+                <StackPanel Padding="4,0" IsHitTestVisible="False" Opacity="0">
+                    <TextBlock FontSize="{ThemeResource BodyTextBlockFontSize}" LineHeight="20" Text="&#x0A;" />
+                    <TextBlock FontSize="{ThemeResource CaptionTextBlockFontSize}" />
+                </StackPanel>
+                <StackPanel Padding="4,0" Spacing="0" HorizontalAlignment="Stretch">
+                    <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" LineHeight="20" MaxLines="2" TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" Visibility="{Binding Card.TitleVisibility}" />
+                    <Image Source="{Binding Card.Logo}" Height="40" Margin="0,4,0,0" Stretch="Uniform" Visibility="{Binding Card.LogoVisibility}" />
+                    <TextBlock Text="{Binding TrackCountText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextAlignment="Center" Visibility="{Binding Card.TrackCountVisibility}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SharedHorizontalArtistCardTemplate">
+        <Grid Width="278" Padding="4" ColumnSpacing="12" Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid Width="80" Height="80" CornerRadius="99" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
+                <FontIcon Glyph="&#xE77B;" FontSize="32" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
+                <Button x:Name="PlayButton" Width="32" Height="32" Margin="4" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}">
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="14" />
+                </Button>
+            </Grid>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="{Binding Card.TitleVisibility}" />
+                <Image Source="{Binding Card.Logo}" Height="32" HorizontalAlignment="Left" Stretch="Uniform" Visibility="{Binding Card.LogoVisibility}" />
+                <TextBlock Text="{Binding TrackCountText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Card.TrackCountVisibility}" />
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
 </ResourceDictionary>

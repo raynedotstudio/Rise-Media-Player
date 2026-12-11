@@ -834,6 +834,12 @@
   <data name="ContentHub_Devices.Content" xml:space="preserve">
     <value>Dispositivos</value>
   </data>
+  <data name="ContentHub_Network.Content" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="ContentHub_AudioCd.Content" xml:space="preserve">
+    <value>CD de audio</value>
+  </data>
   <data name="ContentHub_Music.Content" xml:space="preserve">
     <value>M&#250;sica</value>
   </data>
@@ -914,6 +920,8 @@
   <data name="Settings_SidebarItem_Home.Header" xml:space="preserve"><value>Inicio</value></data>
   <data name="Settings_SidebarItem_Playlists.Header" xml:space="preserve"><value>Listas de reproducci&#243;n</value></data>
   <data name="Settings_SidebarItem_Devices.Header" xml:space="preserve"><value>Dispositivos</value></data>
+  <data name="Settings_SidebarItem_Network.Header" xml:space="preserve"><value>Red</value></data>
+  <data name="Settings_SidebarItem_AudioCd.Header" xml:space="preserve"><value>CD de audio</value></data>
   <data name="Settings_SidebarItem_Songs.Header" xml:space="preserve"><value>Canciones</value></data>
   <data name="Settings_SidebarItem_Albums.Header" xml:space="preserve"><value>&#193;lbumes</value></data>
   <data name="Settings_SidebarItem_Artists.Header" xml:space="preserve"><value>Artistas</value></data>
@@ -975,6 +983,12 @@
   </data>
   <data name="Settings_CacheArtistArt.Description" xml:space="preserve">
     <value>Guarda en disco las im&#225;genes de artistas descargadas para no volver a descargarlas.</value>
+  </data>
+  <data name="Settings_AnimatedArt.Header" xml:space="preserve">
+    <value>Portadas y arte de artistas animados</value>
+  </data>
+  <data name="Settings_AnimatedArt.Description" xml:space="preserve">
+    <value>Reproduce portadas animadas y v&#237;deos de cabecera de artistas de Apple Music cuando est&#233;n disponibles.</value>
   </data>
   <data name="Settings_ClearArtistArtCache.Header" xml:space="preserve">
     <value>Borrar la cach&#233; de im&#225;genes de artistas</value>

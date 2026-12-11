@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -13,6 +14,9 @@ public sealed partial class HubAlbumsPage : UserControl
 {
     // Raised when an album card is clicked; the host opens the album page.
     public event EventHandler<LibraryHubEntry>? AlbumOpened;
+
+    // Raised by the album menu's Show artist item with the artist name.
+    public event EventHandler<string>? ArtistNameOpened;
 
     private readonly LibraryHubController hub;
     private readonly PlayerViewModel viewModel;
@@ -57,27 +61,17 @@ public sealed partial class HubAlbumsPage : UserControl
     {
         var flyout = new MenuFlyout();
 
-        var show = new MenuFlyoutSubItem { Text = "Show" };
         var art = new ToggleMenuFlyoutItem { Text = "Album art", IsChecked = showArt };
         var title = new ToggleMenuFlyoutItem { Text = "Title", IsChecked = showTitle };
         art.Click += (_, _) => OnCoverToggle(art, isArt: true);
         title.Click += (_, _) => OnCoverToggle(title, isArt: false);
-        show.Items.Add(art);
-        show.Items.Add(title);
-        show.Items.Add(new MenuFlyoutSeparator());
-        show.Items.Add(CreateDetailToggle("Number of tracks", () => showTrackCount, value => showTrackCount = value));
-        show.Items.Add(CreateDetailToggle("Runtime", () => showRuntime, value => showRuntime = value));
-        show.Items.Add(CreateDetailToggle("Release year", () => showYear, value => showYear = value));
-        show.Items.Add(CreateDetailToggle("Rating", () => showRating, value => showRating = value));
-        flyout.Items.Add(show);
-
+        flyout.Items.Add(art);
+        flyout.Items.Add(title);
         flyout.Items.Add(new MenuFlyoutSeparator());
-        var vertical = new RadioMenuFlyoutItem { Text = "Vertical cards", GroupName = "AlbumCardStyle", IsChecked = !horizontalCards };
-        var horizontal = new RadioMenuFlyoutItem { Text = "Horizontal cards", GroupName = "AlbumCardStyle", IsChecked = horizontalCards };
-        vertical.Click += (_, _) => SetHorizontalCards(false);
-        horizontal.Click += (_, _) => SetHorizontalCards(true);
-        flyout.Items.Add(vertical);
-        flyout.Items.Add(horizontal);
+        flyout.Items.Add(CreateDetailToggle("Number of tracks", () => showTrackCount, value => showTrackCount = value));
+        flyout.Items.Add(CreateDetailToggle("Runtime", () => showRuntime, value => showRuntime = value));
+        flyout.Items.Add(CreateDetailToggle("Release year", () => showYear, value => showYear = value));
+        flyout.Items.Add(CreateDetailToggle("Rating", () => showRating, value => showRating = value));
         return flyout;
     }
 
@@ -85,7 +79,14 @@ public sealed partial class HubAlbumsPage : UserControl
     private void SetHorizontalCards(bool value)
     {
         horizontalCards = value;
-        ZoomedInList.ItemTemplate = (DataTemplate)Resources[value ? "HorizontalAlbumCardTemplate" : "AlbumCardTemplate"];
+        ZoomedInList.ItemTemplate = (DataTemplate)Application.Current.Resources[value ? "SharedHorizontalAlbumCardTemplate" : "SharedAlbumCardTemplate"];
+    }
+
+    // The segmented control raises SelectionChanged while it is loading, so ignore calls before the list exists.
+    private void OnCardStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ZoomedInList is null) return;
+        SetHorizontalCards(CardStyleSwitch.SelectedIndex == 1);
     }
 
     // Art and title can both be on, but turning off the last one is blocked.
@@ -135,13 +136,30 @@ public sealed partial class HubAlbumsPage : UserControl
 
     private void OnEntriesRefreshed(object? sender, System.EventArgs e)
     {
-        foreach (var entry in hub.Entries) ApplyCardState(entry);
+        foreach (var entry in hub.Entries)
+        {
+            AttachCommands(entry);
+            ApplyCardState(entry);
+        }
+    }
+
+    private void AttachCommands(LibraryHubEntry entry)
+    {
+        entry.PlayCommand ??= new RelayCommand(() => _ = hub.PlayEntry(entry));
+        entry.OpenCommand ??= new RelayCommand(() => AlbumOpened?.Invoke(this, entry));
     }
 
     // Covers load for each album as its card is realised, so only visible albums decode art.
     private async void OnAlbumContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.Phase != 0 || args.Item is not LibraryHubEntry entry) return;
+
+        AttachCommands(entry);
+        if (args.ItemContainer is { Tag: null } container)
+        {
+            container.Tag = true;
+            LibraryHubController.AttachCardHover(container);
+        }
 
         var uri = await AlbumCardArtwork.LoadAsync(entry);
         if (uri is null) return;
@@ -161,29 +179,10 @@ public sealed partial class HubAlbumsPage : UserControl
         if (e.ClickedItem is LibraryHubEntry entry) AlbumOpened?.Invoke(this, entry);
     }
 
-    // The hover play button fades in on pointer enter, like Screenbox's CommonGridViewItem.
-    private void OnCardPointerEntered(object sender, PointerRoutedEventArgs e) => SetPlayButtonOpacity(sender, 1);
-
-    private void OnCardPointerExited(object sender, PointerRoutedEventArgs e) => SetPlayButtonOpacity(sender, 0);
-
-    private static void SetPlayButtonOpacity(object sender, double opacity)
+    private void OnItemRightTapped(object sender, RightTappedRoutedEventArgs e)
     {
-        if (sender is Grid card && FindPlayButton(card) is { } play) play.Opacity = opacity;
-    }
-
-    private static Button? FindPlayButton(DependencyObject root)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is Button { Name: "PlayButton" } button) return button;
-            if (FindPlayButton(child) is { } nested) return nested;
-        }
-        return null;
-    }
-
-    private void OnPlayAlbumClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: LibraryHubEntry entry }) _ = hub.PlayEntry(entry);
+        hub.ShowContextMenu(e.OriginalSource, ZoomedInList, e.GetPosition(ZoomedInList), LibraryHubKind.Albums, null, name => ArtistNameOpened?.Invoke(this, name));
     }
 }
+
+

@@ -7,6 +7,8 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 
+using Rise.App.Player.Services;
+
 namespace Rise.Lyrics;
 
 // Looks up community-synced lyrics on Unison (https://docs.betterlyrics.org/unison). Attribution is shown in the lyrics panel.
@@ -77,6 +79,7 @@ public static class UnisonLyrics
     // Unison returns 503 with Retry-After while it is still matching a new id. Retry a few times, then give up.
     private static async Task<string?> GetWithRetryAsync(string url)
     {
+        if (!NetworkStatus.HasInternetAccess()) return null;
         for (var attempt = 0; attempt < 3; attempt++)
         {
             using var response = await Http.GetAsync(url);

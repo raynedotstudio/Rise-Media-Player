@@ -59,6 +59,27 @@
   <data name="Settings_Theme_Dark.Content" xml:space="preserve">
     <value>Dark</value>
   </data>
+  <data name="Settings_HubMaterial.Header" xml:space="preserve">
+    <value>Content hub window material</value>
+  </data>
+  <data name="Settings_HubMaterial_Tabbed.Content" xml:space="preserve">
+    <value>Tabbed</value>
+  </data>
+  <data name="Settings_HubMaterial_Mica.Content" xml:space="preserve">
+    <value>Mica</value>
+  </data>
+  <data name="Settings_HubMaterial_Acrylic.Content" xml:space="preserve">
+    <value>Acrylic</value>
+  </data>
+  <data name="Settings_WindowGlaze.Header" xml:space="preserve">
+    <value>Window glaze</value>
+  </data>
+  <data name="Settings_WindowGlaze.Description" xml:space="preserve">
+    <value>Tints the window with the artist colour on artist pages</value>
+  </data>
+  <data name="Settings_WindowGlazeIntensity.Header" xml:space="preserve">
+    <value>Glaze intensity</value>
+  </data>
   <data name="Settings_LanguageCommand.Label" xml:space="preserve">
     <value>Language</value>
   </data>
@@ -852,7 +873,7 @@
     <value>Content hub</value>
   </data>
   <data name="ContentHubWindow.Title" xml:space="preserve">
-    <value>Content hub</value>
+    <value>Rise Media Player</value>
   </data>
   <data name="ContentHub_Home.Content" xml:space="preserve">
     <value>Home</value>
@@ -865,6 +886,12 @@
   </data>
   <data name="ContentHub_Devices.Content" xml:space="preserve">
     <value>Devices</value>
+  </data>
+  <data name="ContentHub_Network.Content" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="ContentHub_AudioCd.Content" xml:space="preserve">
+    <value>Audio CD</value>
   </data>
   <data name="ContentHub_Music.Content" xml:space="preserve">
     <value>Music</value>
@@ -946,6 +973,8 @@
   <data name="Settings_SidebarItem_Home.Header" xml:space="preserve"><value>Home</value></data>
   <data name="Settings_SidebarItem_Playlists.Header" xml:space="preserve"><value>Playlists</value></data>
   <data name="Settings_SidebarItem_Devices.Header" xml:space="preserve"><value>Devices</value></data>
+  <data name="Settings_SidebarItem_Network.Header" xml:space="preserve"><value>Network</value></data>
+  <data name="Settings_SidebarItem_AudioCd.Header" xml:space="preserve"><value>Audio CD</value></data>
   <data name="Settings_SidebarItem_Songs.Header" xml:space="preserve"><value>Songs</value></data>
   <data name="Settings_SidebarItem_Albums.Header" xml:space="preserve"><value>Albums</value></data>
   <data name="Settings_SidebarItem_Artists.Header" xml:space="preserve"><value>Artists</value></data>
@@ -1007,6 +1036,12 @@
   </data>
   <data name="Settings_CacheArtistArt.Description" xml:space="preserve">
     <value>Save downloaded artist art to disk so it isn't fetched again.</value>
+  </data>
+  <data name="Settings_AnimatedArt.Header" xml:space="preserve">
+    <value>Animated album and artist art</value>
+  </data>
+  <data name="Settings_AnimatedArt.Description" xml:space="preserve">
+    <value>Play Apple Music animated covers and artist header videos when available.</value>
   </data>
   <data name="Settings_ClearArtistArtCache.Header" xml:space="preserve">
     <value>Clear artist art cache</value>
@@ -1071,11 +1106,8 @@
   <data name="Settings_ClearPlaybackPositionHistoryButton.Content" xml:space="preserve">
     <value>Clear</value>
   </data>
-  <data name="Settings_MusicLibraryLocations.Header" xml:space="preserve">
-    <value>Music library locations</value>
-  </data>
-  <data name="Settings_VideoLibraryLocations.Header" xml:space="preserve">
-    <value>Video library locations</value>
+  <data name="Settings_LibraryLocations.Header" xml:space="preserve">
+    <value>Library locations</value>
   </data>
   <data name="Settings_AddMusicFolder.Content" xml:space="preserve">
     <value>Add music folder</value>

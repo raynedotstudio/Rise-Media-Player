@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Windows.Input;
 using Rise.Library;
 
 namespace Rise.App.Player;
@@ -49,13 +50,17 @@ public sealed class LibraryHubEntry
     public string TrackCountText => TrackCount == 1 ? "1 track" : $"{TrackCount} tracks";
     public string CreatedText => FormatDate(Created);
     public string ModifiedText => FormatDate(Modified);
-    public string LengthText => Duration.ToString(@"h\:mm\:ss");
+    public string LengthText => Duration.TotalHours >= 1 ? Duration.ToString(@"h\:mm\:ss") : Duration.ToString(@"m\:ss");
     public string RatingText => Rating is double stars ? $"{stars:0.#} / 5" : string.Empty;
     public double RatingValue => Rating ?? 0;
     public string RuntimeText => Duration.TotalHours >= 1 ? Duration.ToString(@"h\:mm\:ss") : Duration.ToString(@"m\:ss");
 
     // Album card state. The album page sets these from its View menu and cover loader.
     public LibraryCardState Card { get; } = new();
+
+    // Set by the hosting page. Play starts the entry; Open navigates to its details page.
+    public ICommand? PlayCommand { get; set; }
+    public ICommand? OpenCommand { get; set; }
 
     private static string FormatDate(DateTimeOffset date) => date == default ? string.Empty : date.ToLocalTime().ToString("g");
 }
@@ -131,15 +136,18 @@ public static class LibraryHubEntries
         return rated.Count == 0 ? null : rated.Average();
     }
 
-    // Summary line for artist and album pages, for example "12 songs  |  3 albums  |  48 min".
-    public static string StatsText(int songCount, int albumCount, TimeSpan runtime)
+    // Summary line for artist pages, joined with middle dots. Genre is omitted when unknown.
+    public static string StatsText(int songCount, int albumCount, string? genre, TimeSpan runtime)
     {
         var songs = songCount == 1 ? "1 song" : $"{songCount} songs";
         var albums = albumCount == 1 ? "1 album" : $"{albumCount} albums";
-        return $"{songs}  |  {albums}  |  {RuntimeLabel(runtime)}";
+        var parts = new List<string> { songs, albums };
+        if (!string.IsNullOrWhiteSpace(genre)) parts.Add(genre);
+        parts.Add(RuntimeLabel(runtime));
+        return string.Join(" \u00B7 ", parts);
     }
 
-    private static string RuntimeLabel(TimeSpan runtime) =>
+    public static string RuntimeLabel(TimeSpan runtime) =>
         runtime.TotalHours >= 1
             ? $"{(int)runtime.TotalHours} hr {runtime.Minutes} min"
             : $"{(int)runtime.TotalMinutes} min";

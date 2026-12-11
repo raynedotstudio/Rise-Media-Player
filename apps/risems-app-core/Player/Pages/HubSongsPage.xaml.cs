@@ -1,6 +1,7 @@
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace Rise.App.Player;
 
@@ -33,16 +34,6 @@ public sealed partial class HubSongsPage : UserControl
             ("Genre", LibrarySortField.Genre),
             ("Release year", LibrarySortField.Year),
             ("Date added", LibrarySortField.Created));
-        ZoomedInList.ContainerContentChanging += OnSongContainerContentChanging;
-    }
-
-    // Alternating row background, as in Screenbox's AlternatingListViewBehavior.
-    private void OnSongContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
-    {
-        if (args.Phase != 0 || args.ItemContainer is not ListViewItem container) return;
-        container.Background = args.ItemIndex % 2 == 0
-            ? (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"]
-            : null;
     }
 
     private void OnShuffleClick(object sender, RoutedEventArgs e) => _ = hub.ShuffleAll();
@@ -54,5 +45,16 @@ public sealed partial class HubSongsPage : UserControl
     private void OnItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is LibraryHubEntry entry) _ = hub.PlayEntry(entry);
+    }
+
+    // Raised by the song menu's Show album and Show artist items.
+    public event EventHandler<string>? AlbumNameOpened;
+    public event EventHandler<string>? ArtistNameOpened;
+
+    private void OnItemRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        hub.ShowContextMenu(e.OriginalSource, ZoomedInList, e.GetPosition(ZoomedInList), LibraryHubKind.Songs,
+            album => AlbumNameOpened?.Invoke(this, album),
+            artist => ArtistNameOpened?.Invoke(this, artist));
     }
 }

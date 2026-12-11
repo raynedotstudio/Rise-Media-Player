@@ -1,7 +1,9 @@
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -67,15 +69,33 @@ public sealed partial class ContentHubWindow : Window
         }
 
         RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
+        PlayerSettings.AppThemeChanged += OnAppThemeChanged;
+        Closed += (_, _) => PlayerSettings.AppThemeChanged -= OnAppThemeChanged;
+        ApplyHubMaterial(PlayerSettings.LoadHubMaterial());
+        PlayerSettings.HubMaterialChanged += OnHubMaterialChanged;
+        Closed += (_, _) => PlayerSettings.HubMaterialChanged -= OnHubMaterialChanged;
+        PlayerSettings.WindowGlazeChanged += OnGlazeSettingsChanged;
+        Closed += (_, _) => PlayerSettings.WindowGlazeChanged -= OnGlazeSettingsChanged;
         layout = PlayerSettings.LoadSidebarLayout();
         paneWidth = Math.Clamp(PlayerSettings.LoadContentHubSidebarWidth(DefaultPaneWidth), MinPaneWidth, MaxPaneWidth);
         HubNav.OpenPaneLength = paneWidth;
         HubNav.DisplayModeChanged += (_, args) => ApplyDisplayMode(args.DisplayMode);
         PositionPaneSplitter();
+        LibraryContextMenu.ActiveHubWindowHandle = handle;
+        Closed += (_, _) => LibraryContextMenu.ActiveHubWindowHandle = IntPtr.Zero;
         Closed += (_, _) => SavePaneWidth();
         PlayerSettings.SidebarLayoutChanged += OnSidebarLayoutChanged;
         Closed += (_, _) => PlayerSettings.SidebarLayoutChanged -= OnSidebarLayoutChanged;
+        SongRowControl.ArtistRequested += OnSongRowArtistRequested;
+        SongRowControl.AlbumRequested += OnSongRowAlbumRequested;
+        Closed += (_, _) =>
+        {
+            SongRowControl.ArtistRequested -= OnSongRowArtistRequested;
+            SongRowControl.AlbumRequested -= OnSongRowAlbumRequested;
+        };
         RebuildSidebar();
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        Closed += (_, _) => viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         HubTitle.Text = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault()?.Content?.ToString() ?? string.Empty;
         ShowHome();
         _ = viewModel.EnsureLibraryIndexAsync();
@@ -84,15 +104,20 @@ public sealed partial class ContentHubWindow : Window
     private static string Glyph(string id) => id switch
     {
         "home" => "\uE80F",
-        "playlists" => "\uE8FD",
-        "devices" => "\uE7F4",
-        "songs" => "\uE8D6",
-        "albums" => "\uE93C",
-        "artists" => "\uE77B",
+        "network" => "\uE8CE",
+        "cd" => "\uF414",
+        "devices" => "\uE88E",
+        "songs" => "\uEC4F",
+        "albums" => "\uED3B",
+        "artists" => "\uE716",
+        "playlists" => "\uE93F",
         "genres" => "\uE8F1",
         "videos" => "\uE8B2",
         _ => "\uE8B7",
     };
+
+    // Media Player Fluent Icons hold these glyphs, so they need that icon font.
+    private static bool UsesMediaPlayerIcons(string id) => id is "cd" or "albums" or "playlists";
 
     private static string SectionTitleKey(string sectionId) => sectionId switch
     {
@@ -106,10 +131,19 @@ public sealed partial class ContentHubWindow : Window
     private static string ItemKey(string id) => id switch
     {
         "videos" => "ContentHub_AllVideos",
+        "cd" => "ContentHub_AudioCd",
         _ => "ContentHub_" + char.ToUpperInvariant(id[0]) + id[1..],
     };
 
     private void OnSidebarLayoutChanged() => RebuildSidebar();
+
+    private void OnAppThemeChanged(ElementTheme theme) => RootGrid.RequestedTheme = theme;
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlayerViewModel.HasAudioCd))
+            DispatcherQueue.TryEnqueue(RebuildSidebar);
+    }
 
     // Set while the menu is rebuilt so the selection change it causes does not reload the current page.
     private bool rebuildingSidebar;
@@ -152,7 +186,7 @@ public sealed partial class ContentHubWindow : Window
         foreach (var section in layout)
         {
             if (!section.Visible) continue;
-            var visibleItems = section.Items.Where(i => i.Visible).ToList();
+            var visibleItems = section.Items.Where(i => i.Visible && (i.Id != "cd" || viewModel.HasAudioCd)).ToList();
             if (visibleItems.Count == 0) continue;
 
             if (section.Id == SidebarLayout.SectionGeneral)
@@ -178,7 +212,9 @@ public sealed partial class ContentHubWindow : Window
         {
             Content = ItemTitle(itemId),
             Tag = itemId,
-            Icon = new FontIcon { Glyph = Glyph(itemId) },
+            Icon = UsesMediaPlayerIcons(itemId)
+                ? new FontIcon { Glyph = Glyph(itemId), FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MediaPlayerIcons"] }
+                : new FontIcon { Glyph = Glyph(itemId) },
             ContextFlyout = BuildItemMenu(sectionId, itemId),
             AllowDrop = true,
         };
@@ -362,7 +398,7 @@ public sealed partial class ContentHubWindow : Window
                 ShowLibraryDebug();
                 break;
             case "songs":
-                ShowHubPage(ref hubSongsPage, () => new HubSongsPage(viewModel));
+                ShowHubPage(ref hubSongsPage, CreateSongsPage);
                 break;
             case "albums":
                 ShowHubPage(ref hubAlbumsPage, CreateAlbumsPage);
@@ -378,7 +414,11 @@ public sealed partial class ContentHubWindow : Window
                 break;
             case "playlists":
             case "devices":
+            case "network":
                 ShowComingSoon();
+                break;
+            case "cd":
+                viewModel.OpenAudioCdCommand.Execute(null);
                 break;
         }
     }
@@ -417,6 +457,7 @@ public sealed partial class ContentHubWindow : Window
     private void ShowHome()
     {
         hubBackStack.Clear();
+        ClearArtistTint();
         HubNav.IsBackEnabled = false;
         HomeContent.Visibility = Visibility.Visible;
         HubFrame.Visibility = Visibility.Collapsed;
@@ -442,28 +483,61 @@ public sealed partial class ContentHubWindow : Window
     {
         var page = new HubArtistsPage(viewModel);
         page.ArtistOpened += (_, entry) => OpenArtistPage(entry.Title);
+        page.ArtistNameOpened += (_, name) => OpenArtistPage(name);
+        page.ArtistInfoRequested += (_, name) => OpenArtistPage(name, scrollToInfo: true);
         return page;
     }
 
-    private void OpenArtistPage(string artistName)
+    private void OpenArtistPage(string artistName, bool scrollToInfo = false)
     {
         var details = new HubArtistDetailsPage(viewModel, artistName, viewModel.LibraryIndexer.Items);
         details.ArtistOpened += (_, name) => OpenArtistPage(name);
         details.AlbumOpened += (_, album) => OpenAlbumPage(album);
+        details.AlbumNameOpened += (_, album) => OpenAlbumByName(album);
+        details.TintRequested += (_, color) => SetArtistTint(color);
+        if (scrollToInfo) details.ScrollToArtistInfoOnLoad();
         ShowHubContent(details, pushCurrent: true);
+    }
+
+    private HubSongsPage CreateSongsPage()
+    {
+        var page = new HubSongsPage(viewModel);
+        page.AlbumNameOpened += (_, album) => OpenAlbumByName(album);
+        page.ArtistNameOpened += (_, name) => OpenArtistPage(name);
+        return page;
     }
 
     private HubAlbumsPage CreateAlbumsPage()
     {
         var page = new HubAlbumsPage(viewModel);
         page.AlbumOpened += (_, album) => OpenAlbumPage(album);
+        page.ArtistNameOpened += (_, name) => OpenArtistPage(name);
         return page;
     }
 
     private void OpenAlbumPage(LibraryHubEntry album)
     {
         var details = new AlbumDetailsPage(viewModel, album, viewModel.LibraryIndexer.Items);
+        details.ArtistOpened += (_, name) => OpenArtistPage(name);
         ShowHubContent(details, pushCurrent: true);
+    }
+
+    // A song row's artist link opens that artist. The album link needs the album entry, so it is looked up from the library.
+    private void OnSongRowArtistRequested(object? sender, LibraryHubEntry song) => OpenArtistPage(song.Artist);
+
+    private void OnSongRowAlbumRequested(object? sender, LibraryHubEntry song)
+    {
+        var album = LibraryHubEntries.Build(LibraryHubKind.Albums, viewModel.LibraryIndexer.Items)
+            .FirstOrDefault(a => a.Paths.Intersect(song.Paths, StringComparer.OrdinalIgnoreCase).Any());
+        if (album is not null) OpenAlbumPage(album);
+    }
+
+    // Finds the first album with this title, for the song menu's Show album item, which only carries the album name.
+    private void OpenAlbumByName(string albumName)
+    {
+        var album = LibraryHubEntries.Build(LibraryHubKind.Albums, viewModel.LibraryIndexer.Items)
+            .FirstOrDefault(a => string.Equals(a.Title, albumName, StringComparison.OrdinalIgnoreCase));
+        if (album is not null) OpenAlbumPage(album);
     }
 
     private void ShowHubPage<T>(ref T? page, Func<T> create) where T : UserControl
@@ -477,6 +551,7 @@ public sealed partial class ContentHubWindow : Window
         if (pushCurrent && HubFrame.Content is UserControl current && !ReferenceEquals(current, content))
             hubBackStack.Push(current);
         HubFrame.Content = content;
+        if (content is not HubArtistDetailsPage) ClearArtistTint();
         HubNav.IsBackEnabled = hubBackStack.Count > 0;
         HomeContent.Visibility = Visibility.Collapsed;
         HubFrame.Visibility = Visibility.Visible;
@@ -513,4 +588,44 @@ public sealed partial class ContentHubWindow : Window
     }
 
     private void ShowComingSoon() => ShowHome();
+
+    // Fades the artist colour in behind the navigation view at the window glaze opacity.
+    private void SetArtistTint(Windows.UI.Color color)
+    {
+        ArtistTintLayer.Fill = new SolidColorBrush(color);
+        FadeArtistTint(to: GlazeTargetOpacity());
+    }
+
+    // Fades the tint back out so the window returns to its normal material.
+    private void ClearArtistTint() => FadeArtistTint(to: 0);
+
+    private double GlazeTargetOpacity() =>
+        PlayerSettings.LoadWindowGlazeEnabled() ? PlayerSettings.LoadWindowGlazeOpacity() / 100.0 : 0;
+
+    private void FadeArtistTint(double to)
+    {
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        storyboard.Children.Add(Animate(ArtistTintLayer, "Opacity", ArtistTintLayer.Opacity, to));
+        storyboard.Begin();
+    }
+
+    // Applies the content hub material chosen in settings.
+    private void ApplyHubMaterial(string material)
+    {
+        SystemBackdrop = material switch
+        {
+            "Tabbed" => new MicaBackdrop { Kind = MicaKind.BaseAlt },
+            "Acrylic" => new DesktopAcrylicBackdrop(),
+            _ => new MicaBackdrop { Kind = MicaKind.Base },
+        };
+    }
+
+    private void OnHubMaterialChanged(string material) => DispatcherQueue.TryEnqueue(() => ApplyHubMaterial(material));
+
+    // Re-applies the glaze when the user changes its toggle or intensity while a page is open.
+    private void OnGlazeSettingsChanged()
+    {
+        if (ArtistTintLayer.Opacity > 0)
+            FadeArtistTint(to: GlazeTargetOpacity());
+    }
 }

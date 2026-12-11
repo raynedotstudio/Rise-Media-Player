@@ -42,6 +42,9 @@ internal static class AlbumCardArtwork
         }
     }
 
+    // Art for a single song, used by list rows. Shares the on-disk cache with album covers.
+    public static Task<Uri?> LoadForPathAsync(string mediaPath) => Task.Run(() => GetArtworkUri(mediaPath));
+
     private static Uri? FindFirstArtUri(IReadOnlyList<string> paths)
     {
         foreach (var path in paths)

@@ -16,6 +16,7 @@ internal static class AppUpdateService
     // Returns null if the check fails, so the update check never affects startup.
     internal static async Task<AppRelease?> FindUpdateAsync()
     {
+        if (!NetworkStatus.HasInternetAccess()) return null;
         try
         {
             using var http = new System.Net.Http.HttpClient();

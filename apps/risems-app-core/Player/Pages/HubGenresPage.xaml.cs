@@ -43,30 +43,21 @@ public sealed partial class HubGenresPage : UserControl
     {
         var flyout = new MenuFlyout();
 
-        var show = new MenuFlyoutSubItem { Text = "Show" };
         var art = new ToggleMenuFlyoutItem { Text = "Genre art", IsChecked = showArt };
         var title = new ToggleMenuFlyoutItem { Text = "Name", IsChecked = showTitle };
         art.Click += (_, _) => OnCoverToggle(art, isArt: true);
         title.Click += (_, _) => OnCoverToggle(title, isArt: false);
-        show.Items.Add(art);
-        show.Items.Add(title);
-        show.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(art);
+        flyout.Items.Add(title);
+        flyout.Items.Add(new MenuFlyoutSeparator());
         var tracks = new ToggleMenuFlyoutItem { Text = "Number of tracks", IsChecked = showTrackCount };
         tracks.Click += (_, _) =>
         {
             showTrackCount = tracks.IsChecked;
             ApplyAllCards();
         };
-        show.Items.Add(tracks);
-        flyout.Items.Add(show);
+        flyout.Items.Add(tracks);
 
-        flyout.Items.Add(new MenuFlyoutSeparator());
-        var vertical = new RadioMenuFlyoutItem { Text = "Vertical cards", GroupName = "GenreCardStyle", IsChecked = !horizontalCards };
-        var horizontal = new RadioMenuFlyoutItem { Text = "Horizontal cards", GroupName = "GenreCardStyle", IsChecked = horizontalCards };
-        vertical.Click += (_, _) => SetHorizontalCards(false);
-        horizontal.Click += (_, _) => SetHorizontalCards(true);
-        flyout.Items.Add(vertical);
-        flyout.Items.Add(horizontal);
         return flyout;
     }
 
@@ -74,6 +65,13 @@ public sealed partial class HubGenresPage : UserControl
     {
         horizontalCards = value;
         ZoomedInList.ItemTemplate = (DataTemplate)Resources[value ? "HorizontalGenreCardTemplate" : "GenreGridViewItemTemplate"];
+    }
+
+    // The segmented control raises SelectionChanged while it is loading, so ignore calls before the list exists.
+    private void OnCardStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ZoomedInList is null) return;
+        SetHorizontalCards(CardStyleSwitch.SelectedIndex == 1);
     }
 
     // Art and name can both be on, but turning off the last one is blocked.

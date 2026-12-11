@@ -6,6 +6,8 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 
+using Rise.App.Player.Services;
+
 namespace Rise.Lyrics;
 
 // Looks up lyrics on LRCLIB (https://lrclib.net), preferring word-level timing and falling back to line-level LRC.
@@ -28,6 +30,7 @@ public static class OnlineLyrics
     public static async Task<string?> TryFetchPlainAsync(string title, string artist, string album, int durationSeconds = 0)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
+        if (!NetworkStatus.HasInternetAccess()) return null;
 
         try
         {
@@ -50,6 +53,7 @@ public static class OnlineLyrics
     public static async Task<Result?> TryFetchAsync(string title, string artist, string album, int durationSeconds = 0)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
+        if (!NetworkStatus.HasInternetAccess()) return null;
 
         try
         {

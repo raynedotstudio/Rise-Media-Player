@@ -18,15 +18,20 @@
             <TranslateTransform x:Name="RootGridTranslateTransform" />
         </Grid.RenderTransform>
 
-        <FontIcon
-            x:Name="PlayIndicatorIcon"
-            Grid.Column="0"
-            FontSize="12"
-            Glyph="&#xE768;"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            IsHitTestVisible="False"
-            Visibility="Collapsed" />
+        <!--  Transparent surface so the whole row, including its padding, receives hover.  -->
+        <Border Grid.ColumnSpan="7" Background="Transparent" />
+
+        <Grid x:Name="ArtSlot" Grid.Column="0" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+            <Image x:Name="ArtImage" Stretch="UniformToFill" />
+            <Border x:Name="ArtPlaceholder" Background="{ThemeResource ControlFillColorSecondaryBrush}" />
+            <FontIcon
+                x:Name="PlayIndicatorIcon"
+                FontSize="12"
+                Glyph="&#xE768;"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="Collapsed" />
+        </Grid>
 
         <TextBlock
             x:Name="TrackNumberText"
@@ -55,6 +60,7 @@
             Margin="2,0"
             Padding="{StaticResource HyperlinkButtonUniformPadding}"
             Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+            Click="OnArtistClick"
             Visibility="Collapsed">
             <TextBlock x:Name="ArtistText" FontSize="{StaticResource CaptionTextBlockFontSize}"
                 TextTrimming="CharacterEllipsis" />
@@ -66,6 +72,7 @@
             Margin="2,0"
             Padding="{StaticResource HyperlinkButtonUniformPadding}"
             Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+            Click="OnAlbumClick"
             Visibility="Collapsed">
             <TextBlock x:Name="AlbumText" FontSize="{StaticResource CaptionTextBlockFontSize}"
                 TextTrimming="CharacterEllipsis" />

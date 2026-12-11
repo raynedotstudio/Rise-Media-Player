@@ -866,6 +866,12 @@
   <data name="ContentHub_Devices.Content" xml:space="preserve">
     <value>Devices</value>
   </data>
+  <data name="ContentHub_Network.Content" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="ContentHub_AudioCd.Content" xml:space="preserve">
+    <value>Audio CD</value>
+  </data>
   <data name="ContentHub_Music.Content" xml:space="preserve">
     <value>Music</value>
   </data>
@@ -946,6 +952,8 @@
   <data name="Settings_SidebarItem_Home.Header" xml:space="preserve"><value>Home</value></data>
   <data name="Settings_SidebarItem_Playlists.Header" xml:space="preserve"><value>Playlists</value></data>
   <data name="Settings_SidebarItem_Devices.Header" xml:space="preserve"><value>Devices</value></data>
+  <data name="Settings_SidebarItem_Network.Header" xml:space="preserve"><value>Network</value></data>
+  <data name="Settings_SidebarItem_AudioCd.Header" xml:space="preserve"><value>Audio CD</value></data>
   <data name="Settings_SidebarItem_Songs.Header" xml:space="preserve"><value>Songs</value></data>
   <data name="Settings_SidebarItem_Albums.Header" xml:space="preserve"><value>Albums</value></data>
   <data name="Settings_SidebarItem_Artists.Header" xml:space="preserve"><value>Artists</value></data>
@@ -1007,6 +1015,12 @@
   </data>
   <data name="Settings_CacheArtistArt.Description" xml:space="preserve">
     <value>Save downloaded artist art to disk so it isn't fetched again.</value>
+  </data>
+  <data name="Settings_AnimatedArt.Header" xml:space="preserve">
+    <value>Animated album and artist art</value>
+  </data>
+  <data name="Settings_AnimatedArt.Description" xml:space="preserve">
+    <value>Play Apple Music animated covers and artist header videos when available.</value>
   </data>
   <data name="Settings_ClearArtistArtCache.Header" xml:space="preserve">
     <value>Clear artist art cache</value>

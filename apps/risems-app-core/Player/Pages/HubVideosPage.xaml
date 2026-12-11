@@ -87,10 +87,11 @@
             <SemanticZoom.ZoomedInView>
                 <GridView
                     x:Name="ZoomedInList"
-                    Margin="-52,16,-52,0"
+                    Margin="-52,0,-52,0"
                     Padding="52,0"
                     IsItemClickEnabled="True"
                     ItemClick="OnItemClick"
+                    RightTapped="OnItemRightTapped"
                     ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
                     ItemTemplate="{StaticResource WideVideoCardTemplate}"
                     SelectionMode="None">

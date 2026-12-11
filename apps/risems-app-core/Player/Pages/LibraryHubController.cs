@@ -6,7 +6,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using Rise.Library;
+using Windows.Foundation;
 
 namespace Rise.App.Player;
 
@@ -101,6 +105,34 @@ public sealed class LibraryHubController
     public Task ShuffleAll() => viewModel.OpenShuffledAsync(entries.SelectMany(e => e.Paths).ToArray());
 
     public Task PlayEntry(LibraryHubEntry entry) => viewModel.OpenAsync(entry.Paths, scanFolder: false);
+
+    // Shows the right-click menu for the item under the pointer.
+    public void ShowContextMenu(object? originalSource, UIElement anchor, Point position, LibraryHubKind menuKind, Action<string>? showAlbum, Action<string>? showArtist) =>
+        LibraryContextMenu.Show(originalSource, anchor, position, menuKind, viewModel, showAlbum, showArtist);
+
+    // Fades a card's play button in while the pointer is over the card. Called for each realised item container.
+    public static void AttachCardHover(UIElement itemContainer)
+    {
+        itemContainer.PointerEntered += (_, _) => SetPlayButtonOpacity(itemContainer, 1);
+        itemContainer.PointerExited += (_, _) => SetPlayButtonOpacity(itemContainer, 0);
+        itemContainer.PointerCanceled += (_, _) => SetPlayButtonOpacity(itemContainer, 0);
+    }
+
+    private static void SetPlayButtonOpacity(DependencyObject root, double opacity)
+    {
+        if (FindPlayButton(root) is { } play) play.Opacity = opacity;
+    }
+
+    private static Button? FindPlayButton(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button { Name: "PlayButton" } button) return button;
+            if (FindPlayButton(child) is { } nested) return nested;
+        }
+        return null;
+    }
 
     private void SetSort(LibrarySortField field, bool isDescending)
     {

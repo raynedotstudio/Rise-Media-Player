@@ -10,10 +10,9 @@ public static class LibraryFolderHelper
         return string.IsNullOrEmpty(name) ? path : name;
     }
 
-    public static string GetLocationCount(int count)
+    public static string GetLocationSummary(int locations, int songs, int videos)
     {
-        return count == 1
-            ? $"{count} location specified"
-            : $"{count} locations specified";
+        var locationText = locations == 1 ? $"{locations} location specified" : $"{locations} locations specified";
+        return $"{locationText} \u00B7 {songs} songs \u00B7 {videos} videos";
     }
 }

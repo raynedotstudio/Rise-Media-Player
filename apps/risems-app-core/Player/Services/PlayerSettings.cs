@@ -61,12 +61,20 @@ internal static class PlayerSettings
     private const string KeyCacheArtistArt = "Library.Cache.ArtistArt";
     private const string KeyCacheAlbumArt = "Library.Cache.AlbumArt";
     private const string KeyCacheVideoThumbnails = "Library.Cache.VideoThumbnails";
+    private const string KeyAnimatedArt = "Library.AnimatedArt";
     private const string KeyControlsShowWhenPaused = "Player.Controls.ShowWhenPaused";
     private const string KeyControlsDismissSeconds = "Player.Controls.DismissSeconds";
     internal const int DefaultControlsDismissSeconds = 3;
     private const string KeyVolumeBoostPercent = "Player.Volume.BoostPercent";
     internal const int MaxVolumeBoostPercent = 100;
     private const string KeyAutoResize = "Player.Video.AutoResize";
+    private const string KeyWindowGlazeEnabled = "Hub.WindowGlaze.Enabled";
+    private const string KeyWindowGlazeOpacity = "Hub.WindowGlaze.Opacity";
+    private const string KeyHubMaterial = "Hub.Material";
+    internal const int DefaultWindowGlazeOpacity = 50;
+    internal const int MaxWindowGlazeOpacity = 75;
+    internal const string DefaultHubMaterial = "Mica";
+    internal static readonly string[] SupportedHubMaterials = { "Tabbed", "Mica", "Acrylic" };
 
     private const string DefaultLanguage = "en-GB";
     private const string DefaultBackdrop = "Mica";
@@ -205,7 +213,47 @@ internal static class PlayerSettings
         return ElementTheme.Default;
     }
 
-    internal static void SaveTheme(ElementTheme theme) => Write(KeyAppTheme, theme.ToString());
+    // Raised after every save so each open window (shell, content hub, settings) applies the theme to its own root.
+    internal static event Action<ElementTheme>? AppThemeChanged;
+
+    internal static bool LoadWindowGlazeEnabled() => ReadFlagDefaultOn(KeyWindowGlazeEnabled);
+
+    internal static event Action? WindowGlazeChanged;
+
+    internal static void SaveWindowGlazeEnabled(bool enabled)
+    {
+        Write(KeyWindowGlazeEnabled, enabled);
+        WindowGlazeChanged?.Invoke();
+    }
+
+    // Stored as a whole percentage. Clamped so the glaze never covers the content completely.
+    internal static int LoadWindowGlazeOpacity() =>
+        Read(KeyWindowGlazeOpacity, DefaultWindowGlazeOpacity, v => Math.Clamp(v, 0, MaxWindowGlazeOpacity));
+
+    internal static void SaveWindowGlazeOpacity(int percent)
+    {
+        Write(KeyWindowGlazeOpacity, Math.Clamp(percent, 0, MaxWindowGlazeOpacity));
+        WindowGlazeChanged?.Invoke();
+    }
+
+    internal static string LoadHubMaterial() =>
+        Read<string?>(KeyHubMaterial, null) is { } material && Array.IndexOf(SupportedHubMaterials, material) >= 0
+            ? material
+            : DefaultHubMaterial;
+
+    internal static event Action<string>? HubMaterialChanged;
+
+    internal static void SaveHubMaterial(string material)
+    {
+        Write(KeyHubMaterial, material);
+        HubMaterialChanged?.Invoke(material);
+    }
+
+    internal static void SaveTheme(ElementTheme theme)
+    {
+        Write(KeyAppTheme, theme.ToString());
+        AppThemeChanged?.Invoke(theme);
+    }
 
     // Language tags: "en-GB" (default), "en-US", "es-ES". Empty means follow the system language.
     internal static string LoadLanguage() =>
@@ -369,6 +417,11 @@ internal static class PlayerSettings
     internal static bool LoadCacheVideoThumbnails() => ReadFlagDefaultOn(KeyCacheVideoThumbnails);
 
     internal static void SaveCacheVideoThumbnails(bool enabled) => Write(KeyCacheVideoThumbnails, enabled);
+
+    // Animated album and artist art from Apple Music. Only applies when internet artist art is on.
+    internal static bool LoadAnimatedArt() => ReadFlagDefaultOn(KeyAnimatedArt);
+
+    internal static void SaveAnimatedArt(bool enabled) => Write(KeyAnimatedArt, enabled);
 
 
     internal static void ClearResumePositions() => Values.Remove(KeyResumePositions);

@@ -15,6 +15,10 @@ public sealed partial class SongRowControl : UserControl
     private LibraryHubEntry? entry;
     private int level = -1;
 
+    // Shared by every list that shows song rows. The hub window subscribes once and opens the artist or album.
+    public static event EventHandler<LibraryHubEntry>? ArtistRequested;
+    public static event EventHandler<LibraryHubEntry>? AlbumRequested;
+
     public SongRowControl()
     {
         InitializeComponent();
@@ -25,6 +29,25 @@ public sealed partial class SongRowControl : UserControl
         PointerExited += OnRowPointerReleased;
         PointerEntered += OnRowPointerEntered;
         PointerExited += OnRowPointerExited;
+    }
+
+    // Album art is only shown in the songs hub list. Other lists keep the row compact.
+    public static readonly DependencyProperty ShowArtProperty = DependencyProperty.Register(
+        nameof(ShowArt), typeof(bool), typeof(SongRowControl), new PropertyMetadata(false, OnShowArtChanged));
+
+    public bool ShowArt
+    {
+        get => (bool)GetValue(ShowArtProperty);
+        set => SetValue(ShowArtProperty, value);
+    }
+
+    private static void OnShowArtChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not SongRowControl row) return;
+        bool show = (bool)e.NewValue;
+        row.ArtSlot.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        row.IndicatorColumn.Width = show ? new GridLength(32) : new GridLength(0);
+        if (row.entry is not null) _ = row.LoadArtAsync(row.entry);
     }
 
     public LibraryHubEntry? Entry
@@ -67,6 +90,18 @@ public sealed partial class SongRowControl : UserControl
         AlbumText.Text = entry.Album;
         GenreText.Text = entry.Genre;
         DurationText.Text = entry.LengthText;
+        _ = LoadArtAsync(entry);
+    }
+
+    private async System.Threading.Tasks.Task LoadArtAsync(LibraryHubEntry source)
+    {
+        ArtImage.Source = null;
+        ArtPlaceholder.Visibility = Visibility.Visible;
+        if (!ShowArt || source.Paths.Count == 0) return;
+        var uri = await AlbumCardArtwork.LoadForPathAsync(source.Paths[0]);
+        if (uri is null || !ReferenceEquals(entry, source)) return;
+        ArtImage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri) { DecodePixelWidth = 56 };
+        ArtPlaceholder.Visibility = Visibility.Collapsed;
     }
 
     // Screenbox nudges the row on press through RootGridTranslateTransform.
@@ -74,17 +109,29 @@ public sealed partial class SongRowControl : UserControl
 
     private void OnRowPointerReleased(object sender, PointerRoutedEventArgs e) => RootGridTranslateTransform.Y = 0;
 
-    // The play glyph replaces the track number on hover, as in Screenbox's indicator column.
+    // Hovering shows the play glyph over the art, replacing the art itself.
     private void OnRowPointerEntered(object sender, PointerRoutedEventArgs e)
     {
+        ArtImage.Opacity = 0;
+        ArtPlaceholder.Opacity = 0;
         PlayIndicatorIcon.Visibility = Visibility.Visible;
-        TrackNumberText.Visibility = Visibility.Collapsed;
     }
 
     private void OnRowPointerExited(object sender, PointerRoutedEventArgs e)
     {
+        ArtImage.Opacity = 1;
+        ArtPlaceholder.Opacity = 1;
         PlayIndicatorIcon.Visibility = Visibility.Collapsed;
-        TrackNumberText.Visibility = Visibility.Visible;
+    }
+
+    private void OnArtistClick(object sender, RoutedEventArgs e)
+    {
+        if (entry is not null) ArtistRequested?.Invoke(this, entry);
+    }
+
+    private void OnAlbumClick(object sender, RoutedEventArgs e)
+    {
+        if (entry is not null) AlbumRequested?.Invoke(this, entry);
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)

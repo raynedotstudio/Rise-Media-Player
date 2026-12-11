@@ -254,7 +254,7 @@ internal static class ArtistCardArtwork
             if (!match.Success) continue;
 
             using var document = JsonDocument.Parse(match.Groups[1].Value);
-            var master = FindVideoUrl(document.RootElement);
+            var master = PlayerSettings.LoadAnimatedArt() ? FindVideoUrl(document.RootElement) : null;
             var video = master is null ? null : await ResolveBestVariantAsync(master).ConfigureAwait(false) ?? master;
             var palette = FindPalette(document.RootElement);
             if (video is not null || palette is not null) return new ArtistHeroMedia(video, palette?.Background, palette?.Text);
@@ -267,7 +267,7 @@ internal static class ArtistCardArtwork
     // then its embedded data is read for the same video artwork key used by artist pages. Returns null when none exists.
     internal static async Task<Uri?> LoadAlbumHeroVideoAsync(string albumTitle, string artistName)
     {
-        if (!PlayerSettings.LoadInternetArtistArt() || string.IsNullOrWhiteSpace(albumTitle)) return null;
+        if (!PlayerSettings.LoadInternetArtistArt() || !PlayerSettings.LoadAnimatedArt() || string.IsNullOrWhiteSpace(albumTitle)) return null;
 
         var term = Uri.EscapeDataString($"{artistName} {albumTitle}".Trim());
         var search = await GetJsonAsync($"https://itunes.apple.com/search?term={term}&entity=album&limit=5").ConfigureAwait(false);
@@ -649,6 +649,7 @@ internal static class ArtistCardArtwork
 
     private static async Task<byte[]?> SendAsync(Uri url)
     {
+        if (!NetworkStatus.HasInternetAccess()) return null;
         await Concurrency.WaitAsync().ConfigureAwait(false);
         try
         {

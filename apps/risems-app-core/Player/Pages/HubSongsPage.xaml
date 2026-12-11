@@ -9,7 +9,7 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="SongRowTemplate" x:DataType="local:LibraryHubEntry">
-            <local:SongRowControl Entry="{x:Bind}" />
+            <local:SongRowControl Entry="{x:Bind}" ShowArt="True" />
         </DataTemplate>
 
     </UserControl.Resources>
@@ -74,8 +74,8 @@
             <SemanticZoom.ZoomedInView>
                 <ListView
                     x:Name="ZoomedInList"
-                    Margin="-52,0"
-Padding="52,0"
+                    Margin="-52,0,-52,0"
+                    Padding="52,0"
                     ScrollViewer.IsVerticalScrollChainingEnabled="False"
                     local:ListViewExtensions.AlternateBackground="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     local:ListViewExtensions.AlternateBorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -83,6 +83,7 @@ Padding="52,0"
                     extensions:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
                     IsItemClickEnabled="True"
                     ItemClick="OnItemClick"
+                    RightTapped="OnItemRightTapped"
                     ItemTemplate="{StaticResource SongRowTemplate}"
                     SelectionMode="None"
                     Style="{StaticResource MediaListViewStyle}">

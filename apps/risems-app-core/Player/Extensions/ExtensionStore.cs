@@ -307,6 +307,7 @@ internal static class ExtensionStore
     {
         var result = new List<CatalogEntry>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!NetworkStatus.HasInternetAccess()) return result;
         try
         {
             using var http = new System.Net.Http.HttpClient();

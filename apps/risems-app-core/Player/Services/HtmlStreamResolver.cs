@@ -83,6 +83,10 @@ internal static partial class HtmlStreamResolver
         {
             return new ResolvedStream(url, null, $"Unable to reach '{uri.Host}': {ex.Message}");
         }
+        catch (IOException ex)
+        {
+            return new ResolvedStream(url, null, $"Connection to '{uri.Host}' was interrupted: {ex.Message}");
+        }
         catch (TaskCanceledException)
         {
             return new ResolvedStream(url, null, $"Timed out connecting to '{uri.Host}'.");
@@ -117,6 +121,10 @@ internal static partial class HtmlStreamResolver
         {
             return new ResolvedStream(uri.AbsoluteUri, null, $"Unable to reach '{uri.Host}': {ex.Message}");
         }
+        catch (IOException ex)
+        {
+            return new ResolvedStream(uri.AbsoluteUri, null, $"Connection to '{uri.Host}' was interrupted: {ex.Message}");
+        }
         catch (TaskCanceledException)
         {
             return new ResolvedStream(uri.AbsoluteUri, null, $"Timed out connecting to '{uri.Host}'.");
@@ -142,6 +150,10 @@ internal static partial class HtmlStreamResolver
         catch (HttpRequestException ex)
         {
             return $"Unable to reach '{uri.Host}': {ex.Message}";
+        }
+        catch (IOException ex)
+        {
+            return $"Connection to '{uri.Host}' was interrupted: {ex.Message}";
         }
         catch (TaskCanceledException)
         {

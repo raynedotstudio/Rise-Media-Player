@@ -40,6 +40,11 @@ public sealed partial class SettingsView : UserControl
         };
         playbackPage = new SettingsPlaybackPage { ViewModel = viewModel, Settings = settings };
         personalisePage = new SettingsPersonalisePage { ViewModel = viewModel, Settings = settings };
+        personalisePage.ThemeChanged += theme =>
+        {
+            RootGrid.RequestedTheme = theme;
+            onThemeChanged(theme);
+        };
         personalisePage.SubtitleOptionsRequested += () => ShowSubtitleOptions(1, () => playbackPage.ScrollToSubtitles());
         playbackPage.SubtitleOptionsRequested += () => ShowSubtitleOptions(2, () => personalisePage.ScrollToSubtitles());
         libraryPage = new SettingsLibraryPage { ViewModel = viewModel, Settings = settings };

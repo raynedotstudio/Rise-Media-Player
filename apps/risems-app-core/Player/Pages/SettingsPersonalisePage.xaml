@@ -65,6 +65,29 @@
                 </ComboBox>
             </controls:SettingsCard>
 
+            <controls:SettingsCard x:Uid="Settings_HubMaterial">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="HubMaterialCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnHubMaterialSelectionChanged">
+                    <ComboBoxItem x:Uid="Settings_HubMaterial_Tabbed" Tag="Tabbed" />
+                    <ComboBoxItem x:Uid="Settings_HubMaterial_Mica" Tag="Mica" />
+                    <ComboBoxItem x:Uid="Settings_HubMaterial_Acrylic" Tag="Acrylic" />
+                </ComboBox>
+            </controls:SettingsCard>
+
+            <controls:SettingsExpander x:Uid="Settings_WindowGlaze">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <ToggleSwitch x:Name="WindowGlazeToggle" x:FieldModifier="internal" Toggled="OnWindowGlazeToggled" />
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Uid="Settings_WindowGlazeIntensity" ContentAlignment="Left">
+                        <Slider x:Name="WindowGlazeSlider" x:FieldModifier="internal" Width="240" Minimum="0" Maximum="75" StepFrequency="1" ValueChanged="OnWindowGlazeSliderChanged" />
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+
             <controls:SettingsCard x:Uid="Settings_NoticePosition">
                 <controls:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE8A0;" />
@@ -237,6 +260,12 @@
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Name="SidebarDevicesCard" x:FieldModifier="internal" x:Uid="Settings_SidebarItem_Devices">
                         <ToggleSwitch x:Name="SidebarDevicesToggle" x:FieldModifier="internal" Toggled="OnSidebarItemToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Name="SidebarNetworkCard" x:FieldModifier="internal" x:Uid="Settings_SidebarItem_Network">
+                        <ToggleSwitch x:Name="SidebarNetworkToggle" x:FieldModifier="internal" Toggled="OnSidebarItemToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Name="SidebarAudioCdCard" x:FieldModifier="internal" x:Uid="Settings_SidebarItem_AudioCd">
+                        <ToggleSwitch x:Name="SidebarAudioCdToggle" x:FieldModifier="internal" Toggled="OnSidebarItemToggled" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>

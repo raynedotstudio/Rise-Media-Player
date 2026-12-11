@@ -39,6 +39,10 @@ public sealed partial class SettingsPersonalisePage : UserControl
         try
         {
             SelectByTag(ThemeCombo, PlayerSettings.LoadTheme().ToString());
+            SelectByTag(HubMaterialCombo, PlayerSettings.LoadHubMaterial());
+            WindowGlazeToggle.IsOn = PlayerSettings.LoadWindowGlazeEnabled();
+            WindowGlazeSlider.Value = PlayerSettings.LoadWindowGlazeOpacity();
+            WindowGlazeSlider.IsEnabled = WindowGlazeToggle.IsOn;
             SelectByTag(BackdropCombo, PlayerSettings.LoadNowPlayingBackdrop());
             SelectByTag(NoticePositionCombo, PlayerSettings.LoadNoticeAtBottom() ? "Bottom" : "Top");
             NoticeTimeoutBox.Value = PlayerSettings.LoadNoticeTimeoutSeconds();
@@ -84,7 +88,9 @@ public sealed partial class SettingsPersonalisePage : UserControl
         SetSidebarSection(layout, SidebarLayout.SectionGeneral, SidebarGeneralToggle, SidebarGeneralExpander, null,
             (SidebarHomeToggle, SidebarHomeCard, "home"),
             (SidebarPlaylistsToggle, SidebarPlaylistsCard, "playlists"),
-            (SidebarDevicesToggle, SidebarDevicesCard, "devices"));
+            (SidebarDevicesToggle, SidebarDevicesCard, "devices"),
+            (SidebarNetworkToggle, SidebarNetworkCard, "network"),
+            (SidebarAudioCdToggle, SidebarAudioCdCard, "cd"));
         SetSidebarSection(layout, SidebarLayout.SectionMusic, SidebarMusicToggle, SidebarMusicExpander, SidebarMusicHeaderToggle,
             (SidebarSongsToggle, SidebarSongsCard, "songs"),
             (SidebarAlbumsToggle, SidebarAlbumsCard, "albums"),
@@ -148,6 +154,8 @@ public sealed partial class SettingsPersonalisePage : UserControl
         "home" => SidebarHomeToggle,
         "playlists" => SidebarPlaylistsToggle,
         "devices" => SidebarDevicesToggle,
+        "network" => SidebarNetworkToggle,
+        "cd" => SidebarAudioCdToggle,
         "songs" => SidebarSongsToggle,
         "albums" => SidebarAlbumsToggle,
         "artists" => SidebarArtistsToggle,
@@ -263,6 +271,27 @@ public sealed partial class SettingsPersonalisePage : UserControl
     }
 
     internal event Action<ElementTheme>? ThemeChanged;
+
+    private void OnHubMaterialSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || HubMaterialCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (string.IsNullOrEmpty(tag)) return;
+        PlayerSettings.SaveHubMaterial(tag);
+    }
+
+    private void OnWindowGlazeToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveWindowGlazeEnabled(WindowGlazeToggle.IsOn);
+        WindowGlazeSlider.IsEnabled = WindowGlazeToggle.IsOn;
+    }
+
+    private void OnWindowGlazeSliderChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveWindowGlazeOpacity((int)Math.Round(e.NewValue));
+    }
 
     private void OnBackdropSelectionChanged(object sender, SelectionChangedEventArgs e)
     {

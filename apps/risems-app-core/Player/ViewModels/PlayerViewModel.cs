@@ -1297,6 +1297,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<string> VideoLibraryFolders { get; } = new(PlayerSettings.LoadVideoLibraryFolders());
 
+    // Summary shown on the single library locations expander: folders, then songs and videos in the index.
+    public string LibrarySummary
+    {
+        get
+        {
+            var locations = MusicLibraryFolders.Concat(VideoLibraryFolders).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            var items = LibraryIndexer.Items;
+            var videos = items.Count(LibraryHubEntries.IsVideo);
+            var songs = items.Count - videos;
+            return LibraryFolderHelper.GetLocationSummary(locations, songs, videos);
+        }
+    }
+
     private LibraryIndexer? libraryIndexer;
 
     public LibraryIndexer LibraryIndexer => libraryIndexer ??= new LibraryIndexer(

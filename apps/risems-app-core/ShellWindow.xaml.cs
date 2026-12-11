@@ -76,6 +76,7 @@ public sealed partial class ShellWindow : Window
             ViewModel.TransportStateChanged += (_, _) => UpdateMediaControls();
         }
         WindowLayout.RequestedTheme = PlayerSettings.LoadTheme();
+        PlayerSettings.AppThemeChanged += OnAppThemeChanged;
         WindowLayout.ActualThemeChanged += OnWindowActualThemeChanged;
         AppWindow.Changed += OnAppWindowChanged;
         AppWindow.Closing += OnAppWindowClosing;
@@ -727,6 +728,8 @@ public sealed partial class ShellWindow : Window
     private bool ActualThemeIsLight() => WindowLayout.ActualTheme == ElementTheme.Light;
 
     private void OnWindowActualThemeChanged(FrameworkElement sender, object args) => UpdateTitleBarVisibility();
+
+    private void OnAppThemeChanged(ElementTheme theme) => WindowLayout.RequestedTheme = theme;
 
     private void OnFullScreenRequested(object? sender, System.EventArgs args) => SetFullScreen(!ViewModel.IsFullScreen);
 

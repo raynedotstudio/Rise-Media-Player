@@ -17,12 +17,12 @@
             PaneDisplayMode="Top"
             SelectionChanged="OnSettingsNavSelectionChanged">
             <NavigationView.Resources>
-                <!-- Override NavigationView content background to enable Mica -->
-                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                 <!-- Remove NavigationView content border -->
                 <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0,0,0,0</Thickness>
                 <!-- Remove TopNavGrid side margins -->
                 <Thickness x:Key="TopNavigationViewTopNavGridMargin">0,0</Thickness>
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
             </NavigationView.Resources>
             <NavigationView.PaneHeader>
                 <TextBlock x:Name="SettingsTitle" Margin="0,0,0,0" FontSize="32" FontWeight="SemiBold" OpticalMarginAlignment="TrimSideBearings" x:Uid="Settings_Title" />

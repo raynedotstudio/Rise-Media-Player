@@ -53,6 +53,7 @@ internal sealed partial class UpdateViewModel : ObservableObject
     {
         if (checkStarted) return;
         checkStarted = true;
+        if (!NetworkStatus.HasInternetAccess()) return;
         _ = CheckForAppUpdateAsync();
         _ = CheckForExtensionUpdatesAsync();
     }
