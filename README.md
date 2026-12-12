@@ -12,7 +12,14 @@
       <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20dark.svg">
       <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
     </picture>
-</a>
+            </a>
+        <a href="https://github.com/raynedotstudio/rise-media-player/releases/latest" target="_self" >
+            <picture>
+      <source media="(prefers-color-scheme: light)" srcset="https://github.com/raynedotstudio/github-resources/blob/main/general/github_light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="https://github.com/raynedotstudio/github-resources/blob/main/general/github_dark.svg">
+      <img src="https://github.com/raynedotstudio/github-resources/blob/main/general/github_dark.svg" width="200"/>
+    </picture>
+        </a>
         <div align="center">
     <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/screenshot_banner.png"
         title="Rise Media Player" alt="Rise Media Player logo" width="512" />
