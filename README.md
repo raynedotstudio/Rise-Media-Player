@@ -1,9 +1,9 @@
 <div align="center">
     <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icon_player_windows.png"
-        title="Rise Media Player" alt="Rise Media Player logo" width="128" />
-    <h1>Rise Media Player</h1>
+        title="Rise Player" alt="Rise Player logo" width="128" />
+    <h1>Rise Player for Windows</h1>
     <p>
-        <b>Bring your media to a whole new level. Beta 2 out now.</b>
+        <b>Brings all your media to a new level. Beta 2 out now.</b>
         <br/>
         <br/>
         <a href="https://get.microsoft.com/installer/download/9NXL1CPCH64H?referrer=appbadge" target="_self" >
@@ -50,30 +50,5 @@
 
 ### Apps
 #### Available now
-- [Rise Media Player - risems_core (current repo)](https://github.com/raynedotstudio/rise-media-player)
-- [Equaliser - risems_app_equaliser](https://github.com/raynedotstudio/risems-equaliser)
-
-#### Coming very soon
-- [Content hub - add full media organisation to RiseMP](https://github.com/raynedotstudio/risems_app_contenthub)
-
-### Extensions (.risex)
-.risex extensions are installable addons that provide additional functionality to Rise Media apps. These can include online functionality, support for legacy media types and devices and so on. These are only currently available from ourselves, but developers will soon be able to create their own .risex extensions.
-
-These can be installed from supported apps, or imported manually from local storage.
-
-#### Available now
-Extensions are currently paused for Beta 2 while we build the new extensions API. All functionality extensions provide is built into Beta 2.
-
-**More coming soon.**
-
-## Credits
-
-### MPV Media Player and libmpv
-[libmpv](https://github.com/mpv-player/mpv) is used for the base of Rise Media Player, and helps provide all our support for as many codecs and file extensions as possible. 
-### VLC Media Player and libvlc
-[vlc](https://github.com/videolan/vlc) is vital for our Advanced Metadata Manager and conversion backend. Really important.
-
-
-### LRCLIB - Open source LRC library*
-[lrclib](https://github.com/tranxuanthang/lrclib) acts as a secondary option for pulling LRC files using our lyrics extension.
-[unison - betterlyrics](https://github.com/better-lyrics/unison) acts as the first choice for live tracked lyrics.
+- [Rise Player - rise-player-windows (current repo)](https://github.com/raynedotstudio/rise-playwr-windows)
+- [Equaliser - rise-q-windows](https://github.com/raynedotstudio/risems-equaliser)
