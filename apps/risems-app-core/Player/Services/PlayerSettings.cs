@@ -27,6 +27,7 @@ internal static class PlayerSettings
     private const string KeyContentHubSidebarWidth = "Player.ContentHubSidebarWidth";
     private const string KeyEmbedExternalSubtitles = "Player.Subtitles.EmbedExternal";
     private const string KeyCrossfadeEnabled = "Player.Crossfade.Enabled";
+    private const string KeyAdaptiveAppTheme = "Player.AdaptiveAppTheme";
     private const string KeyCrossfadeSeconds = "Player.Crossfade.Seconds";
     private const string KeyWindowWidth = "Window.Width";
     private const string KeyWindowHeight = "Window.Height";
@@ -256,6 +257,17 @@ internal static class PlayerSettings
     {
         Write(KeyAppTheme, theme.ToString());
         AppThemeChanged?.Invoke(theme);
+    }
+
+    // When on, artist and album pages switch the whole app theme to match their artwork colour, instead of only recolouring the page.
+    internal static bool LoadAdaptiveAppTheme() => Read(KeyAdaptiveAppTheme, false);
+
+    internal static event Action<bool>? AdaptiveAppThemeChanged;
+
+    internal static void SaveAdaptiveAppTheme(bool enabled)
+    {
+        Write(KeyAdaptiveAppTheme, enabled);
+        AdaptiveAppThemeChanged?.Invoke(enabled);
     }
 
     // Language tags: "en-GB" (default), "en-US", "es-ES". Empty means follow the system language.

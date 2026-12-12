@@ -39,6 +39,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
         try
         {
             SelectByTag(ThemeCombo, PlayerSettings.LoadTheme().ToString());
+            AdaptiveAppThemeToggle.IsOn = PlayerSettings.LoadAdaptiveAppTheme();
             SelectByTag(HubMaterialCombo, PlayerSettings.LoadHubMaterial());
             WindowGlazeToggle.IsOn = PlayerSettings.LoadWindowGlazeEnabled();
             WindowGlazeSlider.Value = PlayerSettings.LoadWindowGlazeOpacity();
@@ -360,6 +361,12 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         if (initializing) return;
         ViewModel.VisualiserMode = VisualiserModeToggle.IsOn;
+    }
+
+    private void OnAdaptiveAppThemeToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        PlayerSettings.SaveAdaptiveAppTheme(AdaptiveAppThemeToggle.IsOn);
     }
 
     private void OnVisualiserColourSourceChanged(object sender, SelectionChangedEventArgs e)

@@ -88,7 +88,8 @@
                     AutomationProperties.HeadingLevel="Level1" />
                     <Grid>
                         <Grid x:Name="HomeContent" Padding="{StaticResource HubContentPadding}" Visibility="Visible" ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}" ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}">
-                            <StackPanel Margin="0,60,0,0" Spacing="8">
+                            <ContentControl x:Name="HomeHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            <StackPanel x:Name="ComingSoonContent" Margin="0,60,0,0" Spacing="8" Visibility="Collapsed">
                                 <TextBlock x:Uid="ContentHub_ComingSoon" TextWrapping="Wrap" Opacity="0.7" />
                             </StackPanel>
                         </Grid>

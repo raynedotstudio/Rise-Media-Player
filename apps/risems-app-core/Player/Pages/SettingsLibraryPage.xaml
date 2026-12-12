@@ -35,11 +35,6 @@
                     </StackPanel>
                 </Button>
             </controls:SettingsExpander>
-        </StackPanel>
-        <!-- Indexing -->
-        <StackPanel x:Name="IndexingSection" Spacing="2">
-            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionIndexing" />
-
             <controls:SettingsExpander x:Name="IndexingSettingsExpander" x:Uid="Settings_IndexingSettings">
                 <controls:SettingsExpander.HeaderIcon>
                     <FontIcon Glyph="&#xE721;" />
@@ -140,30 +135,36 @@
                         </controls:SettingsCard.HeaderIcon>
                         <Button x:Name="ClearArtistArtCacheButton" x:Uid="Settings_ClearArtistArtCacheButton" Click="OnClearArtistArtCacheClick" />
                     </controls:SettingsCard>
-                    <controls:SettingsCard x:Name="InternetInfoExpander" x:Uid="Settings_InternetInfo">
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+
+            <controls:SettingsExpander x:Name="InternetInfoExpander" x:Uid="Settings_InternetInfo">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE946;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Uid="Settings_ArtistInfo">
                         <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE946;" />
+                            <FontIcon Glyph="&#xE77B;" />
                         </controls:SettingsCard.HeaderIcon>
-                        <StackPanel Spacing="8">
-                            <controls:SettingsCard x:Uid="Settings_ArtistInfo">
-                                <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xE77B;" />
-                                </controls:SettingsCard.HeaderIcon>
-                                <ToggleSwitch x:Name="ArtistInfoToggle" x:FieldModifier="internal" Toggled="OnArtistInfoToggled" />
-                            </controls:SettingsCard>
-                            <controls:SettingsCard x:Uid="Settings_SimilarArtists">
-                                <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xE8FD;" />
-                                </controls:SettingsCard.HeaderIcon>
-                                <ToggleSwitch x:Name="SimilarArtistsToggle" x:FieldModifier="internal" Toggled="OnSimilarArtistsToggled" />
-                            </controls:SettingsCard>
-                            <controls:SettingsCard x:Uid="Settings_ArtistMusicVideos">
-                                <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xE8B2;" />
-                                </controls:SettingsCard.HeaderIcon>
-                                <ToggleSwitch x:Name="ArtistMusicVideosToggle" x:FieldModifier="internal" Toggled="OnArtistMusicVideosToggled" />
-                            </controls:SettingsCard>
-                        </StackPanel>
+                        <ToggleSwitch x:Name="ArtistInfoToggle" x:FieldModifier="internal" Toggled="OnArtistInfoToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_SimilarArtists">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8FD;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="SimilarArtistsToggle" x:FieldModifier="internal" Toggled="OnSimilarArtistsToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_ArtistMusicVideos">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8B2;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="ArtistMusicVideosToggle" x:FieldModifier="internal" Toggled="OnArtistMusicVideosToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Name="ArtistMusicVideosNote" x:Uid="Settings_ArtistMusicVideosNote" Visibility="Collapsed">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE783;" />
+                        </controls:SettingsCard.HeaderIcon>
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>

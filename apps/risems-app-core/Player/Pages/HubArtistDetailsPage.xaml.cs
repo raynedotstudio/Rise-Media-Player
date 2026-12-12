@@ -27,7 +27,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
     private readonly IReadOnlyList<LibraryHubEntry> songs;
     private readonly List<LibraryHubEntry> displayedSongs;
     private readonly List<IndexedMediaItem> libraryMusic;
-    private Windows.UI.Color? logoTextColor;
+    private Windows.UI.Color? sourceColor;
 
     // Raised when a related artist is clicked, so the hub can open that artist's page.
     public event EventHandler<string>? ArtistOpened;
@@ -38,6 +38,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
 
     // Raised with the artist colour pulled from Apple Music, so the hub can tint the window behind the navigation.
     public event EventHandler<Windows.UI.Color>? TintRequested;
+    public event EventHandler<ElementTheme>? AppThemeRequested;
 
     private bool scrollToInfoOnLoad;
     private List<LibraryHubEntry> relatedArtists = new();
@@ -99,13 +100,16 @@ public sealed partial class HubArtistDetailsPage : UserControl
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        ActualThemeChanged += OnPageThemeChanged;
+        PlayerSettings.AdaptiveAppThemeChanged += OnAdaptiveSettingChanged;
+        Unloaded += (_, _) => PlayerSettings.AdaptiveAppThemeChanged -= OnAdaptiveSettingChanged;
         ApplyDefaultTextColor();
         await LoadHeroAsync();
         await LoadAlbumCoversAsync();
         _ = LoadRelatedArtistsAsync();
         _ = LoadArtistInfoAsync();
-        _ = LoadMusicVideosAsync();
         if (scrollToInfoOnLoad) ScrollToArtistInfo();
+        _ = LoadMusicVideosAsync();
     }
 
     // Loads the Apple biography into the Info flyout. Skipped, and the button hidden, when artist info is off.
@@ -186,15 +190,32 @@ public sealed partial class HubArtistDetailsPage : UserControl
         RelatedArtistsList.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    // Music videos come from Apple Music in album track order. The section stays hidden when the option is off or none exist.
+    // Music videos come from the artist's YouTube channel. The section stays hidden without yt-dlp, when the option is off, or when none exist.
     private async Task LoadMusicVideosAsync()
     {
+        MusicVideosSection.Visibility = Visibility.Collapsed;
+        MusicVideosProgress.IsActive = false;
+        MusicVideosProgress.Visibility = Visibility.Collapsed;
+        if (!YtDlp.IsInstalled()) return;
+
+        // The header and ring show during the search. The section stays hidden when nothing is found.
+        MusicVideosSection.Visibility = Visibility.Visible;
+        MusicVideosProgress.Visibility = Visibility.Visible;
+        MusicVideosProgress.IsActive = true;
+        MusicVideosList.ItemsSource = null;
+
         var videos = await ArtistCardArtwork.LoadMusicVideosAsync(artistName);
-        if (videos.Count == 0) return;
+        MusicVideosProgress.IsActive = false;
+        MusicVideosProgress.Visibility = Visibility.Collapsed;
+        if (videos.Count == 0)
+        {
+            MusicVideosSection.Visibility = Visibility.Collapsed;
+            return;
+        }
 
         var entries = videos.Select(v => new LibraryHubEntry
         {
-            Title = v.Title,
+            Title = ArtistCardArtwork.CleanMusicVideoTitle(v.Title, artistName),
             Album = v.Album,
             Artist = artistName,
             TrackNumber = v.TrackNumber,
@@ -209,12 +230,10 @@ public sealed partial class HubArtistDetailsPage : UserControl
             entry.PlayCommand = new RelayCommand(() => _ = PlayMusicVideoAsync(entry));
         }
 
-        // Thumbnails are Apple's artwork for each video.
+        // Thumbnails are the YouTube video frames.
         for (var i = 0; i < entries.Count; i++)
         {
-            // Apple's artwork URLs end in a size like /100x100bb.jpg; ask for a larger render for the card.
-            var art = videos[i].ArtworkUrl?.Replace("100x100bb", "464x464bb", StringComparison.Ordinal);
-            if (!Uri.TryCreate(art, UriKind.Absolute, out var uri)) continue;
+            if (!Uri.TryCreate(videos[i].ArtworkUrl, UriKind.Absolute, out var uri)) continue;
             entries[i].Card.Cover = new BitmapImage(uri);
             entries[i].Card.PlaceholderVisibility = Visibility.Collapsed;
         }
@@ -228,10 +247,10 @@ public sealed partial class HubArtistDetailsPage : UserControl
         if (e.ClickedItem is LibraryHubEntry entry) _ = PlayMusicVideoAsync(entry);
     }
 
-    // Resolve the search to a regular YouTube watch URL, then play it through the normal stream path.
+    // Music videos are stored as YouTube watch URLs, so they play through the normal stream path.
     private async Task PlayMusicVideoAsync(LibraryHubEntry entry)
     {
-        var watchUrl = await YtDlp.ResolveSearchAsync(MediaSource.YtdlSearchQuery(entry.Paths[0]));
+        var watchUrl = MediaSource.YtdlSearchQuery(entry.Paths[0]);
         if (watchUrl is null)
         {
             viewModel.Error = "Could not find this music video on YouTube. Check that yt-dlp is installed.";
@@ -305,11 +324,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         // The photo and the Apple page are fetched together, so the photo shows without waiting for the video lookup.
         var photoTask = ArtistCardArtwork.LoadAsync(artistName, ArtistArtKind.Photo);
         var media = await ArtistCardArtwork.LoadHeroMediaAsync(artistName);
-        if (media?.BackgroundColor is { } background)
-        {
-            SetPageBackground(background, media.TextColor);
-            TintRequested?.Invoke(this, background);
-        }
+        if (media?.BackgroundColor is { } background) SetPageBackground(background);
         _ = LoadHeroLogoAsync();
 
         var photo = await photoTask;
@@ -318,7 +333,11 @@ public sealed partial class HubArtistDetailsPage : UserControl
             HeroImage.Source = new BitmapImage(photo);
             HeroImage.Visibility = Visibility.Visible;
             FadeInHero();
-            if (media?.BackgroundColor is null) SetPageBackground(await ArtistArtColor.DominantAsync(photo), media?.TextColor);
+            if (media?.BackgroundColor is null)
+            {
+                var dominant = await ArtistArtColor.DominantAsync(photo);
+                SetPageBackground(dominant);
+            }
         }
 
         if (media?.Video is { } video) StartHeroVideo(video);
@@ -350,26 +369,41 @@ public sealed partial class HubArtistDetailsPage : UserControl
     // Without an Apple text colour, text follows the app theme so it stays readable in light and dark mode.
     private void ApplyDefaultTextColor()
     {
-        if (logoTextColor is not null) return;
+        if (sourceColor is not null) return;
         if (Application.Current.Resources.TryGetValue("TextFillColorPrimaryBrush", out var resource) && resource is SolidColorBrush brush)
             TextBrush.Color = brush.Color;
         else
             TextBrush.Color = ActualTheme == ElementTheme.Light ? Windows.UI.Color.FromArgb(255, 0x1A, 0x1A, 0x1A) : Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
     }
 
-    // The hero fades from transparent at the top into the artist colour, which is also the page backdrop.
-    // Apple's text colour, when supplied, styles the hero name, the Albums heading and the logo.
-    private void SetPageBackground(Windows.UI.Color color, Windows.UI.Color? textColor)
+    // The source colour is Apple's background, or the photo's dominant colour when Apple has none.
+    private void SetPageBackground(Windows.UI.Color source)
     {
-        FadeInBackground(color);
-        HeroFadeBottom.Color = color;
-        if (textColor is { } text)
-        {
-            // Apple's text colour is applied to every text element through the shared brush.
-            TextBrush.Color = text;
-            ArtistName.Foreground = new SolidColorBrush(text);
-            logoTextColor = text;
-        }
+        sourceColor = source;
+        ApplyPageColours();
+    }
+
+    // The page shows a light tint with black text in light theme, and a deep shade with white text in dark theme.
+    // The hero fades into that background, and the window tint follows it.
+    private void ApplyPageColours()
+    {
+        if (sourceColor is not { } source) return;
+        var (background, text) = ArtistArtColor.ForTheme(source, ActualTheme == ElementTheme.Light);
+        FadeInBackground(background);
+        HeroFadeBottom.Color = background;
+        TextBrush.Color = text;
+        // Adaptive theme uses Apple's own colour for the window, so the generated variant never reaches the chrome.
+        TintRequested?.Invoke(this, PlayerSettings.LoadAdaptiveAppTheme() ? source : background);
+        AppThemeRequested?.Invoke(this, ArtistArtColor.IsLight(source) ? ElementTheme.Light : ElementTheme.Dark);
+    }
+
+    private void OnAdaptiveSettingChanged(bool enabled) => ApplyPageColours();
+
+    private void OnPageThemeChanged(FrameworkElement sender, object args)
+    {
+        if (sourceColor is null) ApplyDefaultTextColor();
+        else ApplyPageColours();
+        _ = LoadHeroLogoAsync();
     }
 
     // The logo stands in for the name text, so the name is only hidden once a logo has loaded.
@@ -378,7 +412,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         var logo = await ArtistCardArtwork.LoadAsync(artistName, ArtistArtKind.Logo);
         if (logo is null) return;
 
-        var tinted = await ArtistLogoTint.ForThemeAsync(logo, ActualTheme == ElementTheme.Light, logoTextColor);
+        var tinted = await ArtistLogoTint.ForThemeAsync(logo, ActualTheme == ElementTheme.Light);
         ArtistLogo.Source = new BitmapImage(tinted);
         ArtistLogo.Visibility = Visibility.Visible;
         ArtistName.Visibility = Visibility.Collapsed;
@@ -386,17 +420,18 @@ public sealed partial class HubArtistDetailsPage : UserControl
 
     private async Task LoadAlbumCoversAsync()
     {
-        foreach (var album in albums)
+        var loads = albums.Select(async album =>
         {
             album.PlayCommand ??= new RelayCommand(() => _ = viewModel.OpenAsync(album.Paths, scanFolder: false));
             album.OpenCommand ??= new RelayCommand(() => AlbumOpened?.Invoke(this, album));
 
             var uri = await AlbumCardArtwork.LoadAsync(album);
-            if (uri is null) continue;
+            if (uri is null) return;
 
             album.Card.Cover = new BitmapImage(uri);
             album.Card.PlaceholderVisibility = Visibility.Collapsed;
-        }
+        });
+        await Task.WhenAll(loads);
     }
 
     // The whole hero (photo, video and fade) moves together, so the gradient stays aligned with the artwork.

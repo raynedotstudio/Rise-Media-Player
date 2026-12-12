@@ -21,12 +21,9 @@ internal enum ArtistArtKind
 }
 
 // Hero media for an artist page: a streamed header video and/or Apple's background colour.
-internal sealed record ArtistHeroMedia(Uri? Video, Color? BackgroundColor, Color? TextColor);
+internal sealed record ArtistHeroMedia(Uri? Video, Color? BackgroundColor);
 
 internal sealed record MusicVideoItem(string Title, string Album, uint TrackNumber, TimeSpan Duration, string Stream, string? ArtworkUrl);
-
-// Apple's palette for one artwork: the background colour and the matching primary text colour.
-internal sealed record ArtistPalette(Color Background, Color? Text);
 
 // Fetches artist photos from the Apple Music artist page (mzstatic CDN) when the Internet artist art setting is on.
 // Results are cached to disk and returned as a URI, following the AlbumCardArtwork pattern.
@@ -259,54 +256,117 @@ internal static class ArtistCardArtwork
             using var document = JsonDocument.Parse(match.Groups[1].Value);
             var master = PlayerSettings.LoadAnimatedArt() ? FindVideoUrl(document.RootElement) : null;
             var video = master is null ? null : await ResolveBestVariantAsync(master).ConfigureAwait(false) ?? master;
-            var palette = FindPalette(document.RootElement);
-            if (video is not null || palette is not null) return new ArtistHeroMedia(video, palette?.Background, palette?.Text);
+            var background = FindBackground(document.RootElement);
+            if (video is not null || background is not null) return new ArtistHeroMedia(video, background);
         }
 
         return null;
     }
 
-    // Apple's music videos for an artist, ordered by album then track number so they follow the album order.
-    // Apple only supplies 30-second previews, so each track becomes a YouTube search that yt-dlp resolves to the full video when played.
-    internal static async Task<IReadOnlyList<MusicVideoItem>> LoadMusicVideosAsync(string artistName)
+    // Music videos come from the artist's own YouTube channel. The channel is found first, then its uploads are listed.
+    // Only titles containing "Official Music Video" are kept. Empty when yt-dlp is missing or the option is off.
+    internal static Task<IReadOnlyList<MusicVideoItem>> LoadMusicVideosAsync(string artistName)
     {
-        if (!PlayerSettings.LoadInternetArtistArt() || !PlayerSettings.LoadArtistMusicVideos() || string.IsNullOrWhiteSpace(artistName)) return Array.Empty<MusicVideoItem>();
+        if (!PlayerSettings.LoadInternetArtistArt() || !PlayerSettings.LoadArtistMusicVideos() || !YtDlp.IsInstalled() || string.IsNullOrWhiteSpace(artistName)) return Task.FromResult<IReadOnlyList<MusicVideoItem>>(Array.Empty<MusicVideoItem>());
 
-        var term = Uri.EscapeDataString(artistName.Trim());
-        var search = await GetJsonAsync($"https://itunes.apple.com/search?term={term}&entity=musicVideo&attribute=artistTerm&limit=50").ConfigureAwait(false);
-        if (search is null || !search.Value.TryGetProperty("results", out var results)) return Array.Empty<MusicVideoItem>();
+        var artist = artistName.Trim();
+        return MusicVideoCache.GetOrAdd(artist, FetchArtistMusicVideosAsync);
+    }
 
-        var videos = new List<MusicVideoItem>();
-        foreach (var video in results.EnumerateArray())
+    // Shared per artist for the session, so the album and artist pages reuse one channel lookup and one listing.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<IReadOnlyList<MusicVideoItem>>> MusicVideoCache = new(StringComparer.OrdinalIgnoreCase);
+
+    // Searches each track on the album by name, so older albums are not limited to the channel's newest uploads.
+    // Display only: drops "Official Music Video" with its brackets, and the artist name, from a video title. Stream URLs are unchanged.
+    internal static string CleanMusicVideoTitle(string title, string artist)
+    {
+        var text = Regex.Replace(title, @"\s*[\(\[\{]?\s*official\s+music\s+video\s*[\)\]\}]?", " ", RegexOptions.IgnoreCase);
+        if (!string.IsNullOrWhiteSpace(artist)) text = Regex.Replace(text, Regex.Escape(artist.Trim()), " ", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"\s{2,}", " ");
+        return text.Trim(' ', '-', '|', ':', '\u2013', '\u2014');
+    }
+
+    // Searches each track by name. A hit must have "Official Music Video" and the track name in its title. When the album
+    // year is known, the best hit per track must also have been uploaded within one year of it. Years are looked up in one batch.
+    internal static async Task<IReadOnlyList<MusicVideoItem>> FindAlbumMusicVideosAsync(string artistName, IReadOnlyList<string> trackTitles, uint albumYear)
+    {
+        if (!PlayerSettings.LoadInternetArtistArt() || !PlayerSettings.LoadArtistMusicVideos() || !YtDlp.IsInstalled() || string.IsNullOrWhiteSpace(artistName)) return Array.Empty<MusicVideoItem>();
+
+        var artist = artistName.Trim();
+        var searches = trackTitles
+            .Select(t => t.Trim())
+            .Where(t => t.Length >= 4)
+            .Select(async track =>
+            {
+                var hits = await YtDlp.SearchVideosAsync($"{artist} {track} official music video", 10);
+                return hits
+                    .Where(v => v.Duration >= TimeSpan.FromSeconds(90))
+                    .Where(v => v.Title.Contains("official music video", StringComparison.OrdinalIgnoreCase) && v.Title.Contains(track, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(v => ScoreTitle(v.Title, artist))
+                    .Take(8)
+                    .ToList();
+            })
+            .ToArray();
+
+        var candidates = (await Task.WhenAll(searches)).SelectMany(c => c).GroupBy(v => v.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
+        if (albumYear != 0)
         {
-            if (!video.TryGetProperty("artistName", out var artist) ||
-                !string.Equals(artist.GetString(), artistName.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-            if (!video.TryGetProperty("trackName", out var title) || title.GetString() is not { Length: > 0 } trackName) continue;
-            var album = video.TryGetProperty("collectionName", out var collection) ? collection.GetString() ?? string.Empty : string.Empty;
-            var trackNumber = video.TryGetProperty("trackNumber", out var number) && number.TryGetUInt32(out var parsed) ? parsed : 0u;
-            var artwork = video.TryGetProperty("artworkUrl100", out var art) ? art.GetString() : null;
-            var duration = video.TryGetProperty("trackTimeMillis", out var millis) && millis.TryGetInt64(out var ms)
-                ? TimeSpan.FromMilliseconds(ms)
-                : TimeSpan.Zero;
-
-            var query = $"{artistName.Trim()} {trackName} official video";
-            videos.Add(new MusicVideoItem(trackName, album, trackNumber, duration, MediaSource.YtdlSearch(query), artwork));
+            var years = await YtDlp.UploadYearsAsync(candidates.Select(c => c.Id).ToList());
+            candidates = candidates.Where(c => years.TryGetValue(c.Id, out var y) && y != 0 && Math.Abs(y - (int)albumYear) <= 1).ToList();
         }
 
-        // Videos with no album sort after albums; within an album, track number decides the order.
-        return videos
-            .OrderBy(v => string.IsNullOrEmpty(v.Album) ? 1 : 0)
-            .ThenBy(v => v.Album, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(v => v.TrackNumber)
-            .ThenBy(v => v.Title, StringComparer.CurrentCultureIgnoreCase)
+        return candidates
+            .Select(v => new MusicVideoItem(v.Title, string.Empty, 0u, v.Duration, MediaSource.YtdlSearch($"https://www.youtube.com/watch?v={v.Id}"), $"https://i.ytimg.com/vi/{v.Id}/hqdefault.jpg"))
             .ToList();
     }
 
-    // Streams Apple's animated album art for an album. The album page is found through the iTunes search,
-    // then its embedded data is read for the same video artwork key used by artist pages. Returns null when none exists.
-    internal static async Task<Uri?> LoadAlbumHeroVideoAsync(string albumTitle, string artistName)
+    private static async Task<IReadOnlyList<MusicVideoItem>> FetchArtistMusicVideosAsync(string artist)
     {
-        if (!PlayerSettings.LoadInternetArtistArt() || !PlayerSettings.LoadAnimatedArt() || string.IsNullOrWhiteSpace(albumTitle)) return null;
+        var channelId = await FindArtistChannelIdAsync(artist);
+        if (channelId is null) return Array.Empty<MusicVideoItem>();
+
+        var uploads = await YtDlp.ListChannelVideosAsync(channelId, 60);
+        return uploads
+            .Where(v => v.Duration >= TimeSpan.FromSeconds(90))
+            .Where(v => v.Title.Contains("official music video", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(v => ScoreTitle(v.Title, artist))
+            .Take(8)
+            .Select(v => new MusicVideoItem(v.Title, string.Empty, 0u, v.Duration, MediaSource.YtdlSearch($"https://www.youtube.com/watch?v={v.Id}"), $"https://i.ytimg.com/vi/{v.Id}/hqdefault.jpg"))
+            .ToList();
+    }
+
+    // Finds the artist's channel from search hits. Only a channel named after the artist counts, and the most frequent one wins.
+    private static async Task<string?> FindArtistChannelIdAsync(string artist)
+    {
+        var hits = await YtDlp.SearchVideosAsync($"{artist} official music video", 15);
+        return hits
+            .Where(h => !string.IsNullOrEmpty(h.ChannelId) && IsArtistChannel(h.Channel, artist))
+            .GroupBy(h => h.ChannelId, StringComparer.Ordinal)
+            .OrderByDescending(g => g.Count())
+            .Select(g => g.Key)
+            .FirstOrDefault();
+    }
+
+    private static bool IsArtistChannel(string channel, string artist)
+    {
+        var name = channel.Trim();
+        return string.Equals(name, artist, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(name, artist + " - Topic", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(name, artist + "VEVO", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int ScoreTitle(string title, string artist)
+    {
+        var score = 0;
+        if (title.Contains(artist, StringComparison.OrdinalIgnoreCase)) score += 2;
+        if (title.Contains("official", StringComparison.OrdinalIgnoreCase)) score += 1;
+        if (title.Contains("video", StringComparison.OrdinalIgnoreCase)) score += 1;
+        return score;
+    }
+    // Reads Apple's album page for the animated album art and the album's background colour. Returns null when neither exists.
+    internal static async Task<ArtistHeroMedia?> LoadAlbumHeroMediaAsync(string albumTitle, string artistName)
+    {
+        if (!PlayerSettings.LoadInternetArtistArt() || string.IsNullOrWhiteSpace(albumTitle)) return null;
 
         var term = Uri.EscapeDataString($"{artistName} {albumTitle}".Trim());
         var search = await GetJsonAsync($"https://itunes.apple.com/search?term={term}&entity=album&limit=5").ConfigureAwait(false);
@@ -325,65 +385,28 @@ internal static class ArtistCardArtwork
             if (!match.Success) continue;
 
             using var document = JsonDocument.Parse(match.Groups[1].Value);
-            var master = FindVideoUrl(document.RootElement);
-            if (master is null) continue;
-            return await ResolveBestVariantAsync(master).ConfigureAwait(false) ?? master;
+            var master = PlayerSettings.LoadAnimatedArt() ? FindVideoUrl(document.RootElement) : null;
+            var video = master is null ? null : await ResolveBestVariantAsync(master).ConfigureAwait(false) ?? master;
+            var background = FindBackground(document.RootElement);
+            if (video is not null || background is not null) return new ArtistHeroMedia(video, background);
         }
 
         return null;
     }
 
-    // Prefers the wide video preview frame palette (matches the header video), then colorBackdropArtwork.
-    private static ArtistPalette? FindPalette(JsonElement element)
-    {
-        var palette = FindPaletteUnder(element, "wideVideoArtwork") ?? FindPaletteUnder(element, "colorBackdropArtwork");
-        if (palette is null) return null;
+    // Prefers the wide video preview frame's background (matches the header video), then colorBackdropArtwork.
+    private static Color? FindBackground(JsonElement element) =>
+        FindPaletteUnder(element, "wideVideoArtwork") ?? FindPaletteUnder(element, "colorBackdropArtwork");
 
-        // Text colours can sit in a different frame from the chosen background, so search the whole header.
-        var candidates = new List<Color>();
-        CollectTextColors(element, candidates);
-        var text = PickText(palette.Background, candidates) ?? FallbackText(palette.Background);
-        return palette with { Text = text };
-    }
-
-    // Near-white on dark backgrounds, near-black on light ones.
-    private static Color FallbackText(Color background)
-    {
-        return IsDarkBackground(background) ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 0, 0, 0);
-    }
-
-    private static bool IsDarkBackground(Color background) => RelativeLuminance(background) < 0.4;
-
-    // Takes the readable candidate on the opposite side of the background's brightness, highest contrast first.
-    private static Color? PickText(Color background, IReadOnlyList<Color> candidates)
-    {
-        var darkBackground = IsDarkBackground(background);
-        var backgroundLuminance = RelativeLuminance(background);
-        Color? best = null;
-        var bestRatio = 3.0;
-        foreach (var candidate in candidates)
-        {
-            var lighter = RelativeLuminance(candidate) > backgroundLuminance;
-            if (lighter != darkBackground) continue;
-            var ratio = ContrastRatio(background, candidate);
-            if (ratio >= bestRatio)
-            {
-                bestRatio = ratio;
-                best = candidate;
-            }
-        }
-        return best;
-    }
-
-    // Reads the first bgColor (and its textColor1) beneath the named artwork key.
-    private static ArtistPalette? FindPaletteUnder(JsonElement element, string key)
+    // Reads the first bgColor beneath the named artwork key.
+    private static Color? FindPaletteUnder(JsonElement element, string key)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
             if (element.TryGetProperty(key, out var artwork) && artwork.ValueKind == JsonValueKind.Object)
             {
-                var palette = FindPaletteIn(artwork);
-                if (palette is not null) return palette;
+                var background = FindPaletteIn(artwork);
+                if (background is not null) return background;
             }
 
             foreach (var property in element.EnumerateObject())
@@ -404,16 +427,15 @@ internal static class ArtistCardArtwork
         return null;
     }
 
-    // Finds the first bgColor beneath the element. The text colour is the Apple text colour with the best contrast
-    // against that background, because textColor1 is not always paired with the same frame's background.
-    private static ArtistPalette? FindPaletteIn(JsonElement element)
+    // Finds the first bgColor beneath the element.
+    private static Color? FindPaletteIn(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
             if (element.TryGetProperty("bgColor", out var bg) &&
                 ParseHex(bg.GetString()) is { } background)
             {
-                return new ArtistPalette(background, null);
+                return background;
             }
 
             foreach (var property in element.EnumerateObject())
@@ -434,23 +456,6 @@ internal static class ArtistCardArtwork
         return null;
     }
 
-    // Gathers textColor1 to textColor4 from the element and any nested frames.
-    private static void CollectTextColors(JsonElement element, List<Color> colours)
-    {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            foreach (var key in new[] { "textColor1", "textColor2", "textColor3", "textColor4" })
-            {
-                if (element.TryGetProperty(key, out var value) && ParseHex(value.GetString()) is { } colour) colours.Add(colour);
-            }
-            foreach (var property in element.EnumerateObject()) CollectTextColors(property.Value, colours);
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in element.EnumerateArray()) CollectTextColors(item, colours);
-        }
-    }
-
     // Parses Apple's 6-digit hex colour (no #).
     private static Color? ParseHex(string? hex)
     {
@@ -458,39 +463,6 @@ internal static class ArtistCardArtwork
         return Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     }
 
-    // Returns the candidate with the highest contrast against the background, or null when none reaches 4.5:1.
-    private static Color? BestContrast(Color background, IReadOnlyList<Color> candidates)
-    {
-        Color? best = null;
-        double bestRatio = 4.5;
-        foreach (var candidate in candidates)
-        {
-            var ratio = ContrastRatio(background, candidate);
-            if (ratio >= bestRatio)
-            {
-                bestRatio = ratio;
-                best = candidate;
-            }
-        }
-        return best;
-    }
-
-    private static double ContrastRatio(Color a, Color b)
-    {
-        var la = RelativeLuminance(a);
-        var lb = RelativeLuminance(b);
-        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
-    }
-
-    private static double RelativeLuminance(Color c)
-    {
-        static double Linear(byte channel)
-        {
-            var v = channel / 255.0;
-            return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        }
-        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
-    }
 
     // Picks the header video: the wide 16:9 artwork first (the hero is landscape), then any videoArtwork.
     private static Uri? FindVideoUrl(JsonElement element)

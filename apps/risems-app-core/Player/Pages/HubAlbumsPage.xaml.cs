@@ -43,7 +43,6 @@ public sealed partial class HubAlbumsPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            PageTitle,
             EmptyView);
         hub.EntriesRefreshed += OnEntriesRefreshed;
         ZoomedInList.ContainerContentChanging += OnAlbumContainerContentChanging;

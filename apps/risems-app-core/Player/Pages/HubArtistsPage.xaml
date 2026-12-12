@@ -7,7 +7,7 @@
     HorizontalAlignment="Stretch"
     VerticalAlignment="Stretch">
 
-    <Grid RowSpacing="8">
+    <Grid RowSpacing="8" Margin="0,48,0,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -15,9 +15,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="PageTitle" Text="Artists" Style="{ThemeResource TitleTextBlockStyle}" Margin="12,0,0,0" />
-
-        <Grid x:Name="CommandBar" Grid.Row="1" Margin="12,0,0,0">
+        <Grid x:Name="CommandBar" Grid.Row="1" Margin="0,0,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />

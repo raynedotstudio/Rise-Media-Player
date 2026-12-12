@@ -103,7 +103,10 @@ public sealed partial class SettingsLibraryPage : UserControl
             CacheVideoThumbnailsToggle.IsOn = PlayerSettings.LoadCacheVideoThumbnails();
             ArtistInfoToggle.IsOn = PlayerSettings.LoadArtistInfo();
             SimilarArtistsToggle.IsOn = PlayerSettings.LoadSimilarArtists();
-            ArtistMusicVideosToggle.IsOn = PlayerSettings.LoadArtistMusicVideos();
+            var ytDlpInstalled = YtDlp.IsInstalled();
+            ArtistMusicVideosToggle.IsEnabled = ytDlpInstalled;
+            ArtistMusicVideosToggle.IsOn = ytDlpInstalled && PlayerSettings.LoadArtistMusicVideos();
+            ArtistMusicVideosNote.Visibility = ytDlpInstalled ? Visibility.Collapsed : Visibility.Visible;
         }
         finally
         {

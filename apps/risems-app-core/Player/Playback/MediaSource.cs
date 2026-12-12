@@ -11,7 +11,7 @@ internal static class MediaSource
         && (uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
             || uri.Host.EndsWith("youtube.com", StringComparison.OrdinalIgnoreCase)));
 
-    // A music video is stored as a search query and resolved to a watch URL by YtDlp.ResolveSearchAsync when played.
+    // Music videos are stored with this prefix. The rest is a YouTube watch URL found by yt-dlp on the artist's channel, or a search query.
     internal const string YtdlSearchPrefix = "ytdl://ytsearch1:";
 
     internal static bool IsYtdlSearch(string source) =>

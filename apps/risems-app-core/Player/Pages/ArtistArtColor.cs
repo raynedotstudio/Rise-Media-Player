@@ -13,6 +13,24 @@ internal static class ArtistArtColor
     private const int AlphaThreshold = 128;
     private const int MinSaturation = 20;
     private const double MaxBrightness = 0.45;
+    private const double LightTintAmount = 0.8;
+    private const double DarkShadeAmount = 0.6;
+
+    // Light theme gets a pale tint of the colour with black text; dark theme gets a deep shade with white text.
+    public static (Color Background, Color Text) ForTheme(Color source, bool lightTheme) =>
+        lightTheme
+            ? (Mix(source, Microsoft.UI.Colors.White, LightTintAmount), Microsoft.UI.Colors.Black)
+            : (Mix(source, Microsoft.UI.Colors.Black, DarkShadeAmount), Microsoft.UI.Colors.White);
+
+    // Perceived brightness of the colour, used to decide whether the artwork reads as light or dark.
+    public static bool IsLight(Color color) =>
+        0.299 * color.R + 0.587 * color.G + 0.114 * color.B >= 128;
+
+    private static Color Mix(Color from, Color to, double amount) => Color.FromArgb(
+        255,
+        (byte)(from.R + (to.R - from.R) * amount),
+        (byte)(from.G + (to.G - from.G) * amount),
+        (byte)(from.B + (to.B - from.B) * amount));
 
     public static async Task<Color> DominantAsync(Uri image)
     {

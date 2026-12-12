@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Windows.Graphics.Imaging;
-using Windows.UI;
 
 namespace Rise.App.Player;
 
@@ -17,16 +16,12 @@ internal static class ArtistLogoTint
     private const double LightAverage = 0.6;
     private const double DarkAverage = 0.4;
 
-    // When an Apple text colour is supplied, monochrome logos take that colour instead of plain black or white.
-    public static async Task<Uri> ForThemeAsync(Uri logo, bool lightTheme, Color? textColor = null)
+    public static async Task<Uri> ForThemeAsync(Uri logo, bool lightTheme)
     {
         try
         {
             var sourcePath = logo.LocalPath;
-            var suffix = textColor is { } tc
-                ? $".{tc.R:X2}{tc.G:X2}{tc.B:X2}.png"
-                : lightTheme ? ".black.png" : ".white.png";
-            var variantPath = sourcePath + suffix;
+            var variantPath = sourcePath + (lightTheme ? ".black.png" : ".white.png");
             if (File.Exists(variantPath)) return new Uri(variantPath);
 
             using var input = File.OpenRead(sourcePath).AsRandomAccessStream();
@@ -45,16 +40,7 @@ internal static class ArtistLogoTint
             for (var i = 0; i < pixels.Length; i += 4)
             {
                 if (pixels[i + 3] == 0) continue;
-                if (textColor is { } c)
-                {
-                    pixels[i] = c.B;
-                    pixels[i + 1] = c.G;
-                    pixels[i + 2] = c.R;
-                }
-                else
-                {
-                    pixels[i] = pixels[i + 1] = pixels[i + 2] = target!.Value;
-                }
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = target.Value;
             }
 
             var tempPath = variantPath + "." + Guid.NewGuid().ToString("N") + ".tmp";

@@ -104,6 +104,7 @@ public static class ListViewExtensions
             listViewBase.ContainerContentChanging -= ItemMinHeightOnContainerContentChanging;
             listViewBase.ContainerContentChanging -= ItemIsFocusEngagementEnabledOnContainerContentChanging;
             listViewBase.ContainerContentChanging -= AlternatingOnContainerContentChanging;
+            listViewBase.ActualThemeChanged -= AlternatingOnActualThemeChanged;
             listViewBase.Unloaded -= OnListViewBaseUnloaded;
         }
     }
@@ -158,13 +159,37 @@ public static class ListViewExtensions
         if (sender is ListViewBase listViewBase)
         {
             listViewBase.ContainerContentChanging -= AlternatingOnContainerContentChanging;
+            listViewBase.ActualThemeChanged -= AlternatingOnActualThemeChanged;
             listViewBase.Unloaded -= OnListViewBaseUnloaded;
 
             if (GetAlternateBackground(listViewBase) != null)
             {
                 listViewBase.ContainerContentChanging += AlternatingOnContainerContentChanging;
+                listViewBase.ActualThemeChanged += AlternatingOnActualThemeChanged;
                 listViewBase.Unloaded += OnListViewBaseUnloaded;
+                ApplyAlternatingToRealizedRows(listViewBase);
             }
+        }
+    }
+
+    // Theme changes don't regenerate rows, so the alternating brushes are re-applied to the rows already on screen.
+    private static void AlternatingOnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (sender is ListViewBase listViewBase) ApplyAlternatingToRealizedRows(listViewBase);
+    }
+
+    private static void ApplyAlternatingToRealizedRows(ListViewBase listViewBase)
+    {
+        if (GetAlternateBackground(listViewBase) is not { } evenBackground) return;
+        // The theme-bound brush is re-read from the current theme so the new values apply to rows already on screen.
+        var index = 0;
+        foreach (var item in listViewBase.Items)
+        {
+            if (listViewBase.ContainerFromIndex(index) is SelectorItem container)
+            {
+                ApplyAlternating(listViewBase, container, index % 2 == 0, evenBackground);
+            }
+            index++;
         }
     }
 
@@ -172,10 +197,13 @@ public static class ListViewExtensions
     private static void AlternatingOnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.Phase > 0 || args.InRecycleQueue || GetAlternateBackground(sender) is not { } evenBackground) return;
+        ApplyAlternating(sender, args.ItemContainer, args.ItemIndex % 2 == 0, evenBackground);
+    }
 
-        var isEven = args.ItemIndex % 2 == 0;
-        args.ItemContainer.Background = isEven ? evenBackground : null;
-        var border = FindDescendant<Border>(args.ItemContainer);
+    private static void ApplyAlternating(ListViewBase sender, SelectorItem container, bool isEven, Brush evenBackground)
+    {
+        container.Background = isEven ? evenBackground : null;
+        var border = FindDescendant<Border>(container);
         if (border == null) return;
 
         if (isEven)

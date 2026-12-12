@@ -30,7 +30,6 @@ public sealed partial class HubGenresPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            PageTitle,
             EmptyView);
         hub.EntriesRefreshed += OnEntriesRefreshed;
         SortButton.Flyout = hub.BuildSortMenu(

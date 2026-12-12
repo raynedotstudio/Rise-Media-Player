@@ -387,7 +387,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid Height="160">
-                <Grid x:Name="ArtRoot" Width="160" Height="160" CornerRadius="99" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                <Grid x:Name="ArtRoot" Width="160" Height="160" CornerRadius="99" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" Visibility="{Binding Card.ArtContainerVisibility}">
                     <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
                     <FontIcon Glyph="&#xE77B;" FontSize="56" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
                 </Grid>
@@ -415,7 +415,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Grid Width="80" Height="80" CornerRadius="99" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+            <Grid Width="80" Height="80" CornerRadius="99" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" Visibility="{Binding Card.ArtContainerVisibility}">
                 <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
                 <FontIcon Glyph="&#xE77B;" FontSize="32" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
                 <Button x:Name="PlayButton" Width="32" Height="32" Margin="4" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}">

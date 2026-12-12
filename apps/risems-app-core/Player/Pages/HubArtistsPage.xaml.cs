@@ -44,8 +44,7 @@ public sealed partial class HubArtistsPage : UserControl
             ZoomedOutList,
             CommandBar,
             IndexingRing,
-            SortByText,
-            PageTitle,
+            SortByText, 
             EmptyView);
         hub.EntriesRefreshed += OnEntriesRefreshed;
         ZoomedInList.ContainerContentChanging += OnArtistContainerContentChanging;
@@ -138,7 +137,9 @@ public sealed partial class HubArtistsPage : UserControl
     {
         // The logo takes the place of the name text when it's on and the artist has one.
         var logoShown = showLogo && entry.Card.Logo is not null;
+        var artShown = showArt && PlayerSettings.LoadInternetArtistArt();
         entry.Card.ArtVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.ArtContainerVisibility = artShown ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.LogoVisibility = logoShown ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TitleVisibility = showTitle && !logoShown ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TrackCountVisibility = showTrackCount ? Visibility.Visible : Visibility.Collapsed;
@@ -162,6 +163,7 @@ public sealed partial class HubArtistsPage : UserControl
     {
         if (args.Phase != 0 || args.Item is not LibraryHubEntry entry) return;
         AttachCommands(entry);
+        ApplyCardState(entry);
         if (args.ItemContainer is { Tag: null } container)
         {
             container.Tag = true;
@@ -185,6 +187,8 @@ public sealed partial class HubArtistsPage : UserControl
                 }
                 return;
             }
+
+            foreach (var entry in hub.Entries) ApplyCardState(entry);
 
             _ = Task.WhenAll(hub.Entries.ToList().Select(LoadArtistArtAsync));
         });

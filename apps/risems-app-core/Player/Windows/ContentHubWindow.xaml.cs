@@ -32,7 +32,11 @@ public sealed partial class ContentHubWindow : Window
     private LibraryDebugPage? libraryDebugPage;
     private HubSongsPage? hubSongsPage;
     private HubAlbumsPage? hubAlbumsPage;
+    private HubHomePage? hubHomePage;
     private HubArtistsPage? hubArtistsPage;
+    private ElementTheme userTheme = ElementTheme.Default;
+    private ElementTheme requestedArtworkTheme = ElementTheme.Default;
+    private bool adaptiveThemeRequested;
     private readonly Stack<UserControl> hubBackStack = new();
     private HubGenresPage? hubGenresPage;
     private HubVideosPage? hubVideosPage;
@@ -68,9 +72,12 @@ public sealed partial class ContentHubWindow : Window
             presenter.PreferredMinimumHeight = (int)Math.Round(440 * scale);
         }
 
-        RootGrid.RequestedTheme = PlayerSettings.LoadTheme();
+        userTheme = PlayerSettings.LoadTheme();
+        RootGrid.RequestedTheme = userTheme;
         PlayerSettings.AppThemeChanged += OnAppThemeChanged;
         Closed += (_, _) => PlayerSettings.AppThemeChanged -= OnAppThemeChanged;
+        PlayerSettings.AdaptiveAppThemeChanged += OnAdaptiveAppThemeSettingChanged;
+        Closed += (_, _) => PlayerSettings.AdaptiveAppThemeChanged -= OnAdaptiveAppThemeSettingChanged;
         ApplyHubMaterial(PlayerSettings.LoadHubMaterial());
         PlayerSettings.HubMaterialChanged += OnHubMaterialChanged;
         Closed += (_, _) => PlayerSettings.HubMaterialChanged -= OnHubMaterialChanged;
@@ -137,7 +144,30 @@ public sealed partial class ContentHubWindow : Window
 
     private void OnSidebarLayoutChanged() => RebuildSidebar();
 
-    private void OnAppThemeChanged(ElementTheme theme) => RootGrid.RequestedTheme = theme;
+    private void OnAppThemeChanged(ElementTheme theme)
+    {
+        userTheme = theme;
+        if (!PlayerSettings.LoadAdaptiveAppTheme() || !adaptiveThemeRequested) RootGrid.RequestedTheme = theme;
+    }
+
+    // The artist or album page asks for a theme matching its artwork. It is only applied when adaptive theme is on.
+    private void OnAdaptiveAppThemeRequested(ElementTheme theme)
+    {
+        adaptiveThemeRequested = true;
+        requestedArtworkTheme = theme;
+        if (PlayerSettings.LoadAdaptiveAppTheme()) RootGrid.RequestedTheme = theme;
+    }
+
+    private void ClearAdaptiveTheme()
+    {
+        adaptiveThemeRequested = false;
+        RootGrid.RequestedTheme = userTheme;
+    }
+
+    private void OnAdaptiveAppThemeSettingChanged(bool enabled)
+    {
+        RootGrid.RequestedTheme = enabled && adaptiveThemeRequested ? requestedArtworkTheme : userTheme;
+    }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -458,7 +488,12 @@ public sealed partial class ContentHubWindow : Window
     {
         hubBackStack.Clear();
         ClearArtistTint();
+        ClearAdaptiveTheme();
         HubNav.IsBackEnabled = false;
+        hubHomePage ??= CreateHomePage();
+        hubHomePage.Refresh();
+        HomeHost.Content = hubHomePage;
+        ComingSoonContent.Visibility = Visibility.Collapsed;
         HomeContent.Visibility = Visibility.Visible;
         HubFrame.Visibility = Visibility.Collapsed;
         HubTitle.Visibility = Visibility.Visible;
@@ -495,6 +530,7 @@ public sealed partial class ContentHubWindow : Window
         details.AlbumOpened += (_, album) => OpenAlbumPage(album);
         details.AlbumNameOpened += (_, album) => OpenAlbumByName(album);
         details.TintRequested += (_, color) => SetArtistTint(color);
+        details.AppThemeRequested += (_, theme) => OnAdaptiveAppThemeRequested(theme);
         if (scrollToInfo) details.ScrollToArtistInfoOnLoad();
         ShowHubContent(details, pushCurrent: true);
     }
@@ -505,6 +541,11 @@ public sealed partial class ContentHubWindow : Window
         page.AlbumNameOpened += (_, album) => OpenAlbumByName(album);
         page.ArtistNameOpened += (_, name) => OpenArtistPage(name);
         return page;
+    }
+
+    private HubHomePage CreateHomePage()
+    {
+        return new HubHomePage(viewModel);
     }
 
     private HubAlbumsPage CreateAlbumsPage()
@@ -519,6 +560,8 @@ public sealed partial class ContentHubWindow : Window
     {
         var details = new AlbumDetailsPage(viewModel, album, viewModel.LibraryIndexer.Items);
         details.ArtistOpened += (_, name) => OpenArtistPage(name);
+        details.TintRequested += (_, color) => SetArtistTint(color);
+        details.AppThemeRequested += (_, theme) => OnAdaptiveAppThemeRequested(theme);
         ShowHubContent(details, pushCurrent: true);
     }
 
@@ -552,10 +595,11 @@ public sealed partial class ContentHubWindow : Window
             hubBackStack.Push(current);
         HubFrame.Content = content;
         if (content is not HubArtistDetailsPage) ClearArtistTint();
+        if (content is not (HubArtistDetailsPage or AlbumDetailsPage)) ClearAdaptiveTheme();
         HubNav.IsBackEnabled = hubBackStack.Count > 0;
         HomeContent.Visibility = Visibility.Collapsed;
         HubFrame.Visibility = Visibility.Visible;
-        HubTitle.Visibility = Visibility.Collapsed;
+        HubTitle.Visibility = Visibility.Visible;
         PlayPageTransition(content, forward);
     }
 
@@ -587,7 +631,18 @@ public sealed partial class ContentHubWindow : Window
         return animation;
     }
 
-    private void ShowComingSoon() => ShowHome();
+    private void ShowComingSoon()
+    {
+        hubBackStack.Clear();
+        ClearArtistTint();
+        ClearAdaptiveTheme();
+        HubNav.IsBackEnabled = false;
+        HomeHost.Content = null;
+        ComingSoonContent.Visibility = Visibility.Visible;
+        HomeContent.Visibility = Visibility.Visible;
+        HubFrame.Visibility = Visibility.Collapsed;
+        HubTitle.Visibility = Visibility.Visible;
+    }
 
     // Fades the artist colour in behind the navigation view at the window glaze opacity.
     private void SetArtistTint(Windows.UI.Color color)

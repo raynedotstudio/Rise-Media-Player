@@ -25,7 +25,6 @@ public sealed partial class HubSongsPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            PageTitle,
             EmptyView);
         SortButton.Flyout = hub.BuildSortMenu(
             ("Title", LibrarySortField.Title),

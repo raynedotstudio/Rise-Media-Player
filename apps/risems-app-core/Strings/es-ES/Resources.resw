@@ -1,38 +1,123 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
-	<xsd:element name="root" msdata:IsDataSet="true">
-	  <xsd:complexType>
-		<xsd:choice maxOccurs="unbounded">
-		  <xsd:element name="data">
-			<xsd:complexType>
-			  <xsd:sequence>
-				<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
-				<xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
-			  </xsd:sequence>
-			  <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
-			  <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
-			  <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
-			  <xsd:attribute ref="xml:space" />
-			</xsd:complexType>
-		  </xsd:element>
-		  <xsd:element name="resheader">
-			<xsd:complexType>
-			  <xsd:sequence>
-				<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
-			  </xsd:sequence>
-			  <xsd:attribute name="name" type="xsd:string" use="required" />
-			</xsd:complexType>
-		  </xsd:element>
-		</xsd:choice>
-	  </xsd:complexType>
-	</xsd:element>
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
   </xsd:schema>
-  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
-  <resheader name="version"><value>2.0</value></resheader>
-  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-    <data name="Common_Cancel" xml:space="preserve">
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common_Cancel" xml:space="preserve">
     <value>Cancelar</value>
   </data>
   <data name="Common_Save" xml:space="preserve">
@@ -58,6 +143,12 @@
   </data>
   <data name="Settings_Theme_Dark.Content" xml:space="preserve">
     <value>Oscuro</value>
+  </data>
+  <data name="Settings_AdaptiveTheme.Header" xml:space="preserve">
+    <value>Tema de la aplicación adaptativo</value>
+  </data>
+  <data name="Settings_AdaptiveTheme.Description" xml:space="preserve">
+    <value>Ajusta el tema de la aplicación al color de la portada en las páginas de artistas y álbumes</value>
   </data>
   <data name="Settings_LanguageCommand.Label" xml:space="preserve">
     <value>Idioma</value>
@@ -89,6 +180,9 @@
   <data name="Settings_Backdrop_Mica.Content" xml:space="preserve">
     <value>Mica</value>
   </data>
+  <data name="Settings_Backdrop_Tabbed.Content" xml:space="preserve">
+    <value>Con pestañas</value>
+  </data>
   <data name="Settings_NoticePosition.Header" xml:space="preserve">
     <value>Notice position</value>
   </data>
@@ -115,10 +209,6 @@
   </data>
   <data name="Lyrics_Font_Reset.Text" xml:space="preserve">
     <value>Restablecer</value>
-  </data>
-
-  <data name="Settings_Backdrop_Tabbed.Content" xml:space="preserve">
-    <value>Con pestañas</value>
   </data>
   <data name="Settings_SectionPlayback.Text" xml:space="preserve">
     <value>Reproducción</value>
@@ -361,7 +451,7 @@
     <value>Instala extensiones .rmpx para añadir letras, Advanced Metadata Manager y más</value>
   </data>
   <data name="Settings_InstallExtensionCommand.Label" xml:space="preserve">
-    <value>Instalar extensi&#243;n</value>
+    <value>Instalar extensión</value>
   </data>
   <data name="Settings_FeedbackCommand.Label" xml:space="preserve">
     <value>Enviar comentarios</value>
@@ -379,10 +469,10 @@
     <value>Cancelar</value>
   </data>
   <data name="Settings_InstallExtensionConfirm.Title" xml:space="preserve">
-    <value>&#191;Instalar extensi&#243;n?</value>
+    <value>¿Instalar extensión?</value>
   </data>
   <data name="Settings_InstallExtensionConfirm.Content" xml:space="preserve">
-    <value>&#191;Instalar {0} {1}? Las extensiones se ejecutan dentro del reproductor con sus permisos.</value>
+    <value>¿Instalar {0} {1}? Las extensiones se ejecutan dentro del reproductor con sus permisos.</value>
   </data>
   <data name="Settings_InstallExtensionConfirm.PrimaryButtonText" xml:space="preserve">
     <value>Instalar</value>
@@ -391,7 +481,7 @@
     <value>Cancelar</value>
   </data>
   <data name="Settings_InvalidPackage.Text" xml:space="preserve">
-    <value>El paquete no es una extensi&#243;n .rmpx v&#225;lida.</value>
+    <value>El paquete no es una extensión .rmpx válida.</value>
   </data>
   <data name="Settings_RemoveExtension.Content" xml:space="preserve">
     <value>Quitar</value>
@@ -454,7 +544,7 @@
     <value>Rise Media Player</value>
   </data>
   <data name="Settings_About.Description" xml:space="preserve">
-    <value>Versi&#243;n 1.0.0.0</value>
+    <value>Versión 1.0.0.0</value>
   </data>
   <data name="Settings_Credits_Rayne.Header" xml:space="preserve">
     <value>Created by rayne.studio</value>
@@ -502,10 +592,10 @@
     <value>Reproduciendo ahora</value>
   </data>
   <data name="Settings_MoreSubtitleOptionsPersonalise.Content" xml:space="preserve">
-    <value>M&#225;s opciones de subt&#237;tulos en Personalizar</value>
+    <value>Más opciones de subtítulos en Personalizar</value>
   </data>
   <data name="Settings_MoreSubtitleOptions.Content" xml:space="preserve">
-    <value>M&#225;s opciones de subt&#237;tulos en Reproducci&#243;n</value>
+    <value>Más opciones de subtítulos en Reproducción</value>
   </data>
   <data name="Settings_Segment_Playback.Content" xml:space="preserve">
     <value>Reproducción</value>
@@ -577,7 +667,7 @@
     <value>Bienvenido a Rise Media Player</value>
   </data>
   <data name="Welcome_Subtitle.Text" xml:space="preserve">
-    <value>Reproduce tu mÚsica, vídeos y streams en un solo lugar.</value>
+    <value>Bring your media to a whole new level.</value>
   </data>
   <data name="Welcome_GetStarted.Content" xml:space="preserve">
     <value>Empezar</value>
@@ -829,7 +919,7 @@
     <value>Inicio</value>
   </data>
   <data name="ContentHub_Playlists.Content" xml:space="preserve">
-    <value>Listas de reproducci&#243;n</value>
+    <value>Listas de reproducción</value>
   </data>
   <data name="ContentHub_Devices.Content" xml:space="preserve">
     <value>Dispositivos</value>
@@ -841,25 +931,25 @@
     <value>CD de audio</value>
   </data>
   <data name="ContentHub_Music.Content" xml:space="preserve">
-    <value>M&#250;sica</value>
+    <value>Música</value>
   </data>
   <data name="ContentHub_Songs.Content" xml:space="preserve">
     <value>Canciones</value>
   </data>
   <data name="ContentHub_Albums.Content" xml:space="preserve">
-    <value>&#193;lbumes</value>
+    <value>Álbumes</value>
   </data>
   <data name="ContentHub_Artists.Content" xml:space="preserve">
     <value>Artistas</value>
   </data>
   <data name="ContentHub_Genres.Content" xml:space="preserve">
-    <value>G&#233;neros</value>
+    <value>Géneros</value>
   </data>
   <data name="ContentHub_Videos.Content" xml:space="preserve">
-    <value>V&#237;deos</value>
+    <value>Vídeos</value>
   </data>
   <data name="ContentHub_AllVideos.Content" xml:space="preserve">
-    <value>Todos los v&#237;deos</value>
+    <value>Todos los vídeos</value>
   </data>
   <data name="ContentHub_ShuffleAndPlay.Content" xml:space="preserve">
     <value>Reproducir aleatoriamente</value>
@@ -886,49 +976,91 @@
     <value>Ordenar por</value>
   </data>
   <data name="ContentHub_SortTitle.Text" xml:space="preserve">
-    <value>T&#237;tulo</value>
+    <value>Título</value>
   </data>
   <data name="ContentHub_SortArtist.Text" xml:space="preserve">
     <value>Artista</value>
   </data>
   <data name="ContentHub_SortYear.Text" xml:space="preserve">
-    <value>A&#241;o de lanzamiento</value>
+    <value>Año de lanzamiento</value>
   </data>
   <data name="ContentHub_SortDate.Text" xml:space="preserve">
-    <value>Fecha de incorporaci&#243;n</value>
+    <value>Fecha de incorporación</value>
   </data>
   <data name="ContentHub_Open.Content" xml:space="preserve">
     <value>Abrir</value>
   </data>
   <data name="ContentHub_AddFolders.Content" xml:space="preserve">
-    <value>A&#241;adir carpetas multimedia</value>
+    <value>Añadir carpetas multimedia</value>
   </data>
   <data name="ContentHub_Settings.Content" xml:space="preserve">
-    <value>Configuraci&#243;n</value>
+    <value>Configuración</value>
   </data>
-  <data name="SidebarMenu_MoveTop.Text" xml:space="preserve"><value>Mover arriba del todo</value></data>
-  <data name="SidebarMenu_MoveUp.Text" xml:space="preserve"><value>Subir</value></data>
-  <data name="SidebarMenu_MoveDown.Text" xml:space="preserve"><value>Bajar</value></data>
-  <data name="SidebarMenu_MoveBottom.Text" xml:space="preserve"><value>Mover abajo del todo</value></data>
-  <data name="SidebarMenu_Unpin.Text" xml:space="preserve"><value>Desanclar de la barra lateral</value></data>
-  <data name="SidebarMenu_RemoveSection.Text" xml:space="preserve"><value>Quitar sección completa</value></data>
-  <data name="Settings_SectionSidebar.Text" xml:space="preserve"><value>Elementos de la barra lateral</value></data>
-  <data name="Settings_SidebarGeneral.Header" xml:space="preserve"><value>General</value></data>
-  <data name="Settings_SidebarMusic.Header" xml:space="preserve"><value>M&#250;sica</value></data>
-  <data name="Settings_SidebarVideos.Header" xml:space="preserve"><value>V&#237;deos</value></data>
-  <data name="Settings_SidebarShowHeader.Header" xml:space="preserve"><value>Mostrar encabezado</value></data>
-  <data name="Settings_SidebarItem_Home.Header" xml:space="preserve"><value>Inicio</value></data>
-  <data name="Settings_SidebarItem_Playlists.Header" xml:space="preserve"><value>Listas de reproducci&#243;n</value></data>
-  <data name="Settings_SidebarItem_Devices.Header" xml:space="preserve"><value>Dispositivos</value></data>
-  <data name="Settings_SidebarItem_Network.Header" xml:space="preserve"><value>Red</value></data>
-  <data name="Settings_SidebarItem_AudioCd.Header" xml:space="preserve"><value>CD de audio</value></data>
-  <data name="Settings_SidebarItem_Songs.Header" xml:space="preserve"><value>Canciones</value></data>
-  <data name="Settings_SidebarItem_Albums.Header" xml:space="preserve"><value>&#193;lbumes</value></data>
-  <data name="Settings_SidebarItem_Artists.Header" xml:space="preserve"><value>Artistas</value></data>
-  <data name="Settings_SidebarItem_Genres.Header" xml:space="preserve"><value>G&#233;neros</value></data>
-  <data name="Settings_SidebarItem_AllVideos.Header" xml:space="preserve"><value>Tu biblioteca</value></data>
+  <data name="SidebarMenu_MoveTop.Text" xml:space="preserve">
+    <value>Mover arriba del todo</value>
+  </data>
+  <data name="SidebarMenu_MoveUp.Text" xml:space="preserve">
+    <value>Subir</value>
+  </data>
+  <data name="SidebarMenu_MoveDown.Text" xml:space="preserve">
+    <value>Bajar</value>
+  </data>
+  <data name="SidebarMenu_MoveBottom.Text" xml:space="preserve">
+    <value>Mover abajo del todo</value>
+  </data>
+  <data name="SidebarMenu_Unpin.Text" xml:space="preserve">
+    <value>Desanclar de la barra lateral</value>
+  </data>
+  <data name="SidebarMenu_RemoveSection.Text" xml:space="preserve">
+    <value>Quitar sección completa</value>
+  </data>
+  <data name="Settings_SectionSidebar.Text" xml:space="preserve">
+    <value>Elementos de la barra lateral</value>
+  </data>
+  <data name="Settings_SidebarGeneral.Header" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="Settings_SidebarMusic.Header" xml:space="preserve">
+    <value>Música</value>
+  </data>
+  <data name="Settings_SidebarVideos.Header" xml:space="preserve">
+    <value>Vídeos</value>
+  </data>
+  <data name="Settings_SidebarShowHeader.Header" xml:space="preserve">
+    <value>Mostrar encabezado</value>
+  </data>
+  <data name="Settings_SidebarItem_Home.Header" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="Settings_SidebarItem_Playlists.Header" xml:space="preserve">
+    <value>Listas de reproducción</value>
+  </data>
+  <data name="Settings_SidebarItem_Devices.Header" xml:space="preserve">
+    <value>Dispositivos</value>
+  </data>
+  <data name="Settings_SidebarItem_Network.Header" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Settings_SidebarItem_AudioCd.Header" xml:space="preserve">
+    <value>CD de audio</value>
+  </data>
+  <data name="Settings_SidebarItem_Songs.Header" xml:space="preserve">
+    <value>Canciones</value>
+  </data>
+  <data name="Settings_SidebarItem_Albums.Header" xml:space="preserve">
+    <value>Álbumes</value>
+  </data>
+  <data name="Settings_SidebarItem_Artists.Header" xml:space="preserve">
+    <value>Artistas</value>
+  </data>
+  <data name="Settings_SidebarItem_Genres.Header" xml:space="preserve">
+    <value>Géneros</value>
+  </data>
+  <data name="Settings_SidebarItem_AllVideos.Header" xml:space="preserve">
+    <value>Tu biblioteca</value>
+  </data>
   <data name="ContentHub_ComingSoon.Text" xml:space="preserve">
-    <value>La exploraci&#243;n de la biblioteca llegar&#225; pronto.</value>
+    <value>La exploración de la biblioteca llegará pronto.</value>
   </data>
   <data name="ContentHub_Search.PlaceholderText" xml:space="preserve">
     <value>Buscar</value>
@@ -937,34 +1069,52 @@
     <value>Bibliotecas</value>
   </data>
   <data name="HubSongs_Empty.Title" xml:space="preserve">
-    <value>No encontramos ninguna m&#250;sica</value>
+    <value>No encontramos ninguna música</value>
   </data>
   <data name="HubSongs_Empty.Message" xml:space="preserve">
-    <value>Tu biblioteca de m&#250;sica no contiene contenido musical.</value>
+    <value>Tu biblioteca de música no contiene contenido musical.</value>
   </data>
   <data name="HubVideos_Empty.Title" xml:space="preserve">
-    <value>No encontramos ning&#250;n v&#237;deo</value>
+    <value>No encontramos ningún vídeo</value>
   </data>
   <data name="HubVideos_Empty.Message" xml:space="preserve">
-    <value>Tu biblioteca de v&#237;deos no contiene contenido de v&#237;deo.</value>
+    <value>Tu biblioteca de vídeos no contiene contenido de vídeo.</value>
   </data>
   <data name="HubAlbums_Empty.Title" xml:space="preserve">
-    <value>No encontramos ning&#250;n &#225;lbum</value>
+    <value>No encontramos ningún álbum</value>
   </data>
   <data name="HubAlbums_Empty.Message" xml:space="preserve">
-    <value>Tu biblioteca de m&#250;sica no contiene &#225;lbumes.</value>
+    <value>Tu biblioteca de música no contiene álbumes.</value>
+  </data>
+  <data name="HubHome_RecentlyPlayed.Text" xml:space="preserve">
+    <value>Reproducido recientemente</value>
+  </data>
+  <data name="HubHome_Open.Text" xml:space="preserve">
+    <value>Abrir</value>
+  </data>
+  <data name="HubHome_ClearRecent.Text" xml:space="preserve">
+    <value>Borrar recientes</value>
+  </data>
+  <data name="HubHome_SortBy.Text" xml:space="preserve">
+    <value>Ordenar por: </value>
+  </data>
+  <data name="HubHome_Empty.Title" xml:space="preserve">
+    <value>Todavía no has reproducido nada</value>
+  </data>
+  <data name="HubHome_Empty.Message" xml:space="preserve">
+    <value>Aquí aparecen la música y los vídeos reproducidos recientemente cuando Mostrar medios recientes está activado.</value>
   </data>
   <data name="HubArtists_Empty.Title" xml:space="preserve">
-    <value>No encontramos ning&#250;n artista</value>
+    <value>No encontramos ningún artista</value>
   </data>
   <data name="HubArtists_Empty.Message" xml:space="preserve">
-    <value>Tu biblioteca de m&#250;sica no contiene artistas.</value>
+    <value>Tu biblioteca de música no contiene artistas.</value>
   </data>
   <data name="HubGenres_Empty.Title" xml:space="preserve">
-    <value>No encontramos ning&#250;n g&#233;nero</value>
+    <value>No encontramos ningún género</value>
   </data>
   <data name="HubGenres_Empty.Message" xml:space="preserve">
-    <value>Tu biblioteca de m&#250;sica no contiene g&#233;neros.</value>
+    <value>Tu biblioteca de música no contiene géneros.</value>
   </data>
   <data name="HubEmpty_AddFolder.Content" xml:space="preserve">
     <value>Agregar carpeta</value>
@@ -973,7 +1123,7 @@
     <value>Funciones de Internet habilitadas</value>
   </data>
   <data name="Settings_SectionIndexing.Text" xml:space="preserve">
-    <value>Indexaci&#243;n</value>
+    <value>Indexación</value>
   </data>
   <data name="Settings_IndexingSettings.Header" xml:space="preserve">
     <value>Configuración de indexación</value>
@@ -1003,52 +1153,55 @@
     <value>Mostrar videos musicales de artistas</value>
   </data>
   <data name="Settings_ArtistMusicVideos.Description" xml:space="preserve">
-    <value>Busca videos musicales completos en YouTube para las canciones del artista. Requiere yt-dlp.</value>
+    <value>Busca videos musicales en el canal de YouTube del artista. Requiere yt-dlp.</value>
+  </data>
+  <data name="Settings_ArtistMusicVideosNote.Header" xml:space="preserve">
+    <value>No se encontró yt-dlp. Insálalo y reinicia Rise Media Player para usar los videos musicales.</value>
   </data>
   <data name="Settings_InternetArtistArt.Header" xml:space="preserve">
-    <value>Obtener im&#225;genes de artistas desde Internet</value>
+    <value>Obtener imágenes de artistas desde Internet</value>
   </data>
   <data name="Settings_InternetArtistArt.Description" xml:space="preserve">
-    <value>Descarga im&#225;genes de artistas desde fuentes en l&#237;nea cuando no hay im&#225;genes locales disponibles. Los nombres de los artistas se env&#237;an al servicio en l&#237;nea.</value>
+    <value>Descarga imágenes de artistas desde fuentes en línea cuando no hay imágenes locales disponibles. Los nombres de los artistas se envían al servicio en línea.</value>
   </data>
   <data name="Settings_CacheArtistArt.Header" xml:space="preserve">
-    <value>Almacenar en cach&#233; las im&#225;genes y logotipos de artistas</value>
+    <value>Almacenar en caché las imágenes y logotipos de artistas</value>
   </data>
   <data name="Settings_CacheArtistArt.Description" xml:space="preserve">
-    <value>Guarda en disco las im&#225;genes de artistas descargadas para no volver a descargarlas.</value>
+    <value>Guarda en disco las imágenes de artistas descargadas para no volver a descargarlas.</value>
   </data>
   <data name="Settings_AnimatedArt.Header" xml:space="preserve">
     <value>Portadas y arte de artistas animados</value>
   </data>
   <data name="Settings_AnimatedArt.Description" xml:space="preserve">
-    <value>Reproduce portadas animadas y v&#237;deos de cabecera de artistas de Apple Music cuando est&#233;n disponibles.</value>
+    <value>Reproduce portadas animadas y vídeos de cabecera de artistas de Apple Music cuando estén disponibles.</value>
   </data>
   <data name="Settings_ClearArtistArtCache.Header" xml:space="preserve">
-    <value>Borrar la cach&#233; de im&#225;genes de artistas</value>
+    <value>Borrar la caché de imágenes de artistas</value>
   </data>
   <data name="Settings_ClearArtistArtCacheButton.Content" xml:space="preserve">
     <value>Borrar</value>
   </data>
   <data name="Settings_CacheAlbumArt.Header" xml:space="preserve">
-    <value>Almacenar en cach&#233; las car&#225;tulas de &#225;lbum</value>
+    <value>Almacenar en caché las carátulas de álbum</value>
   </data>
   <data name="Settings_CacheAlbumArt.Description" xml:space="preserve">
-    <value>Guarda en disco las car&#225;tulas extra&#237;das de los archivos para no volver a leerlas.</value>
+    <value>Guarda en disco las carátulas extraídas de los archivos para no volver a leerlas.</value>
   </data>
   <data name="Settings_ClearAlbumArtCache.Header" xml:space="preserve">
-    <value>Borrar la cach&#233; de car&#225;tulas</value>
+    <value>Borrar la caché de carátulas</value>
   </data>
   <data name="Settings_ClearAlbumArtCacheButton.Content" xml:space="preserve">
     <value>Borrar</value>
   </data>
   <data name="Settings_CacheVideoThumbnails.Header" xml:space="preserve">
-    <value>Almacenar en cach&#233; las miniaturas de v&#237;deo</value>
+    <value>Almacenar en caché las miniaturas de vídeo</value>
   </data>
   <data name="Settings_CacheVideoThumbnails.Description" xml:space="preserve">
-    <value>Guarda en disco las miniaturas de v&#237;deo para no volver a generarlas.</value>
+    <value>Guarda en disco las miniaturas de vídeo para no volver a generarlas.</value>
   </data>
   <data name="Settings_ClearVideoThumbnailsCache.Header" xml:space="preserve">
-    <value>Borrar la cach&#233; de miniaturas de v&#237;deo</value>
+    <value>Borrar la caché de miniaturas de vídeo</value>
   </data>
   <data name="Settings_ClearVideoThumbnailsCacheButton.Content" xml:space="preserve">
     <value>Borrar</value>
@@ -1093,29 +1246,29 @@ n de reproducci
 ó
 n del dispositivo</value>
   </data>
-  <data name="Settings_ClearPlaybackPositionHistoryButton.Content" xml:space="preserve">
-    <value>Borrar</value>
-  </data>
   <data name="Settings_AlwaysResume.Header" xml:space="preserve">
     <value>Reanudar siempre la sesión anterior</value>
   </data>
   <data name="Settings_AlwaysResume.Description" xml:space="preserve">
     <value>Reanudar automáticamente la reproducción del medio desde la última posición detenida al abrirlo</value>
   </data>
+  <data name="Settings_ClearPlaybackPositionHistoryButton.Content" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
   <data name="Settings_MusicLibraryLocations.Header" xml:space="preserve">
-    <value>Ubicaciones de la biblioteca de m&#250;sica</value>
+    <value>Ubicaciones de la biblioteca de música</value>
   </data>
   <data name="Settings_VideoLibraryLocations.Header" xml:space="preserve">
-    <value>Ubicaciones de la biblioteca de v&#237;deo</value>
+    <value>Ubicaciones de la biblioteca de vídeo</value>
   </data>
   <data name="Settings_AddMusicFolder.Content" xml:space="preserve">
-    <value>A&#241;adir carpeta de m&#250;sica</value>
+    <value>Añadir carpeta de música</value>
+  </data>
+  <data name="Settings_AddVideoFolder.Content" xml:space="preserve">
+    <value>Añadir carpeta de vídeo</value>
   </data>
   <data name="Settings_AddFolderText.Text" xml:space="preserve">
     <value>Añadir carpeta</value>
-  </data>
-  <data name="Settings_AddVideoFolder.Content" xml:space="preserve">
-    <value>A&#241;adir carpeta de v&#237;deo</value>
   </data>
   <data name="Home_RecentPlay.Text" xml:space="preserve">
     <value>Reproducir</value>
@@ -1243,8 +1396,12 @@ n del dispositivo</value>
   <data name="Common_Copy.Content" xml:space="preserve">
     <value>Copiar</value>
   </data>
-  <data name="SettingsWindow.Title" xml:space="preserve"><value>Configuración</value></data>
-  <data name="SettingsWindow_Heading.Text" xml:space="preserve"><value>Configuración</value></data>
+  <data name="SettingsWindow.Title" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
+  <data name="SettingsWindow_Heading.Text" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
   <data name="Vm_Play.Text" xml:space="preserve">
     <value>Reproducir</value>
   </data>
@@ -1345,7 +1502,7 @@ n del dispositivo</value>
     <value>Subtítulo cargado: {0}</value>
   </data>
   <data name="Vm_No_Longer_At_Location.Text" xml:space="preserve">
-    <value>&apos;{0}&apos; ya no está en su ubicación guardada.</value>
+    <value>'{0}' ya no está en su ubicación guardada.</value>
   </data>
   <data name="Vm_Unknown_Video_Fit.Text" xml:space="preserve">
     <value>Ajuste de vídeo desconocido: {0}</value>
@@ -1398,6 +1555,9 @@ n del dispositivo</value>
   <data name="Ui_Resume_Button.Text" xml:space="preserve">
     <value>Reanudar</value>
   </data>
+  <data name="Ui_Error_Title.Text" xml:space="preserve">
+    <value>Algo salió mal</value>
+  </data>
   <data name="Ui_Update_Title.Text" xml:space="preserve">
     <value>Hay actualizaciones de extensiones disponibles</value>
   </data>
@@ -1411,22 +1571,19 @@ n del dispositivo</value>
     <value>Actualizar</value>
   </data>
   <data name="Ui_Update_Later.Text" xml:space="preserve">
-    <value>Recordar m&#225;s tarde</value>
+    <value>Recordar más tarde</value>
   </data>
   <data name="Ui_Update_Version.Text" xml:space="preserve">
-    <value>Versi&#243;n {0} disponible</value>
+    <value>Versión {0} disponible</value>
   </data>
   <data name="Ui_AppUpdate_Title.Text" xml:space="preserve">
-    <value>Nueva versi&#243;n de Rise Media Player</value>
+    <value>Nueva versión de Rise Media Player</value>
   </data>
   <data name="Ui_AppUpdate_Body.Text" xml:space="preserve">
-    <value>La versi&#243;n {0} de Rise Media Player est&#225; disponible. Abre la p&#225;gina de la versi&#243;n para descargarla.</value>
+    <value>La versión {0} de Rise Media Player está disponible. Abre la página de la versión para descargarla.</value>
   </data>
   <data name="Ui_AppUpdate_Open.Text" xml:space="preserve">
-    <value>Abrir p&#225;gina de la versi&#243;n</value>
-  </data>
-  <data name="Ui_Error_Title.Text" xml:space="preserve">
-    <value>Algo salió mal</value>
+    <value>Abrir página de la versión</value>
   </data>
   <data name="Ui_Snapshot_Copied.Text" xml:space="preserve">
     <value>Captura copiada al portapapeles.</value>
@@ -1653,14 +1810,11 @@ n del dispositivo</value>
   <data name="Menu_Back.Text" xml:space="preserve">
     <value>Atrás</value>
   </data>
-  <data name="Player_Skip_Intro.Text" xml:space="preserve">
-    <value>Saltar introducciÃ³n</value>
+  <data name="Menu_Subtitle_Options.Text" xml:space="preserve">
+    <value>Opciones de subtÃ­tulos</value>
   </data>
   <data name="Menu_Secondary_Subtitles.Text" xml:space="preserve">
     <value>Subtítulos secundarios</value>
-  </data>
-  <data name="Menu_Subtitle_Options.Text" xml:space="preserve">
-    <value>Opciones de subtÃ­tulos</value>
   </data>
   <data name="Menu_Audio_Track_Options.Text" xml:space="preserve">
     <value>Opciones de pistas de audio</value>
@@ -1670,6 +1824,9 @@ n del dispositivo</value>
   </data>
   <data name="Menu_Timing_Ms.Text" xml:space="preserve">
     <value>{0} ms</value>
+  </data>
+  <data name="Player_Skip_Intro.Text" xml:space="preserve">
+    <value>Saltar introducciÃ³n</value>
   </data>
   <data name="Menu_Group_Tracks.Text" xml:space="preserve">
     <value>Pistas y capítulos</value>
@@ -1866,14 +2023,14 @@ n del dispositivo</value>
   <data name="Action_Aspect_4_3.Text" xml:space="preserve">
     <value>4:3</value>
   </data>
+  <data name="Action_Aspect_21_9.Text" xml:space="preserve">
+    <value>21:9</value>
+  </data>
   <data name="Action_Aspect_1_85_1.Text" xml:space="preserve">
     <value>1.85:1</value>
   </data>
   <data name="Action_Aspect_1_1.Text" xml:space="preserve">
     <value>1:1</value>
-  </data>
-  <data name="Action_Aspect_21_9.Text" xml:space="preserve">
-    <value>21:9</value>
   </data>
   <data name="Action_Reset_Video.Text" xml:space="preserve">
     <value>Restablecer ajustes de vídeo</value>
@@ -1947,7 +2104,9 @@ n del dispositivo</value>
   <data name="Picker_Unknown_App.Text" xml:space="preserve">
     <value>Desconocido</value>
   </data>
-  <data name="Settings_SearchBox.PlaceholderText" xml:space="preserve"><value>Buscar ajustes</value></data>
+  <data name="Settings_SearchBox.PlaceholderText" xml:space="preserve">
+    <value>Buscar ajustes</value>
+  </data>
   <data name="Settings_OnScreenControlsHeader.Text" xml:space="preserve">
     <value>Controles en pantalla</value>
   </data>
@@ -2032,7 +2191,7 @@ n del dispositivo</value>
   <data name="Settings_ControlsPreset.Description" xml:space="preserve">
     <value>El predeterminado es el diseño integrado. Personalizado conserva tus cambios a medida que los haces.</value>
   </data>
-    <data name="Settings_VolumeBoost.Header" xml:space="preserve">
+  <data name="Settings_VolumeBoost.Header" xml:space="preserve">
     <value>Amplificación del volumen</value>
   </data>
   <data name="Settings_VolumeBoost.Description" xml:space="preserve">

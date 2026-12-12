@@ -65,6 +65,13 @@
                 </ComboBox>
             </controls:SettingsCard>
 
+            <controls:SettingsCard x:Uid="Settings_AdaptiveTheme">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="AdaptiveAppThemeToggle" x:FieldModifier="internal" Toggled="OnAdaptiveAppThemeToggled" />
+            </controls:SettingsCard>
+
             <controls:SettingsCard x:Uid="Settings_HubMaterial">
                 <controls:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE790;" />

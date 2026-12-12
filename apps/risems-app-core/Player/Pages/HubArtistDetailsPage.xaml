@@ -146,6 +146,7 @@
             <!-- Music videos for this artist from Apple Music, in album track order. Uses the Videos hub card. -->
             <StackPanel x:Name="MusicVideosSection" Margin="56,0,56,0" Spacing="12" Visibility="Collapsed">
                 <TextBlock Text="Music videos" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+                <ProgressRing x:Name="MusicVideosProgress" IsActive="False" Visibility="Collapsed" HorizontalAlignment="Left" />
                 <GridView
                     x:Name="MusicVideosList"
                     Margin="-52,0,-52,0"

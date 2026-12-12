@@ -28,7 +28,6 @@ public sealed partial class HubVideosPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            PageTitle,
             EmptyView);
         SortButton.Flyout = hub.BuildSortMenu(
             ("Name", LibrarySortField.Title),

@@ -12,6 +12,7 @@ public sealed class LibraryCardState : INotifyPropertyChanged
     private ImageSource? logo;
     private Visibility artVisibility = Visibility.Visible;
     private Visibility placeholderVisibility = Visibility.Visible;
+    private Visibility artContainerVisibility = Visibility.Visible;
     private Visibility titleVisibility = Visibility.Visible;
     private Visibility logoVisibility = Visibility.Collapsed;
     private Visibility trackCountVisibility = Visibility.Collapsed;
@@ -44,6 +45,13 @@ public sealed class LibraryCardState : INotifyPropertyChanged
     {
         get => placeholderVisibility;
         set => Set(ref placeholderVisibility, value);
+    }
+
+    // Hides the whole art container, not just its contents.
+    public Visibility ArtContainerVisibility
+    {
+        get => artContainerVisibility;
+        set => Set(ref artContainerVisibility, value);
     }
 
     public Visibility TitleVisibility

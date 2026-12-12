@@ -23,17 +23,6 @@ public sealed partial class WelcomePage : UserControl
     internal void Initialize(PlayerViewModel model)
     {
         catalog = new ExtensionCatalogViewModel(model);
-        RefreshExtensions();
-    }
-
-
-    private void RefreshExtensions()
-    {
-        var items = ExtensionStore.ListInstalled()
-            .Select(m => new ExtensionItem(m))
-            .ToList();
-        ExtensionList.ItemsSource = items;
-        NoExtensionsText.Visibility = (items.Count == 0).ToVisibility();
     }
 
     private void OnGetStartedClick(object sender, RoutedEventArgs e)
