@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace Rise.Lyrics;
+
+internal static class LyricFileReader
+{
+    private static readonly string[] EmbeddableExtensions = { ".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".m4b", ".mp4" };
+
+    // Reads a sidecar .elrc/.lrc file first, then the embedded lyrics tag.
+    internal static IReadOnlyList<LyricLine> Load(string mediaPath)
+    {
+        foreach (var ext in new[] { ".elrc", ".lrc" })
+        {
+            try
+            {
+                var lrcPath = Path.ChangeExtension(mediaPath, ext);
+                if (!string.IsNullOrWhiteSpace(lrcPath) && File.Exists(lrcPath))
+                    return LrcParser.Parse(File.ReadAllText(lrcPath));
+            }
+            catch { }
+        }
+
+        try
+        {
+            using var tagFile = TagLib.File.Create(mediaPath);
+            var embedded = tagFile.Tag?.Lyrics;
+            if (!string.IsNullOrWhiteSpace(embedded))
+                return LrcParser.Parse(embedded);
+        }
+        catch { }
+
+        return Array.Empty<LyricLine>();
+    }
+
+    internal static IReadOnlyList<string> ReadComposers(string path)
+    {
+        try
+        {
+            using var tagFile = TagLib.File.Create(path);
+            return tagFile.Tag.Composers?.Where(w => !string.IsNullOrWhiteSpace(w)).ToArray() ?? Array.Empty<string>();
+        }
+        catch { return Array.Empty<string>(); }
+    }
+
+    internal static int GetDurationSeconds(string path)
+    {
+        try
+        {
+            using var file = TagLib.File.Create(path);
+            return (int)Math.Round(file.Properties?.Duration.TotalSeconds ?? 0);
+        }
+        catch { return 0; }
+    }
+
+    // Writes line-level LRC into the file's lyrics tag. Only runs when the file has no lyrics yet.
+    internal static void TryEmbed(string path, string syncedText)
+    {
+        try
+        {
+            if (!EmbeddableExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()) || string.IsNullOrWhiteSpace(syncedText)) return;
+            var info = new FileInfo(path);
+            if (!info.Exists || info.IsReadOnly) return;
+
+            using var file = TagLib.File.Create(path);
+            if (!string.IsNullOrWhiteSpace(file.Tag.Lyrics)) return;
+            file.Tag.Lyrics = syncedText;
+            file.Save();
+        }
+        catch { }
+    }
+}

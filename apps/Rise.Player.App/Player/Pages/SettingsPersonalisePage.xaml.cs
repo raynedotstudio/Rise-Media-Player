@@ -1,0 +1,633 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
+using CommunityToolkit.WinUI.Controls;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.UI;
+using Rise.App.Player.Extensions;
+using Rise.App.Player.Services;
+
+namespace Rise.App.Player;
+
+public sealed partial class SettingsPersonalisePage : UserControl
+{
+    private bool initializing;
+
+    private readonly Dictionary<TransportSection, ObservableCollection<TransportChip>> layoutItems = new();
+    private TransportControl? draggedLayoutControl;
+
+    public SettingsPersonalisePage()
+    {
+        InitializeComponent();
+        InitializeNowPlayingSettings();
+    }
+
+    public PlayerViewModel ViewModel { get; set; } = null!;
+
+    internal SettingsViewModel Settings { get; set; } = null!;
+
+    internal IPlayerSettings Preferences { get; set; } = null!;
+
+    internal void SetInitializing(bool value) => initializing = value;
+
+    internal void SyncFromState()
+    {
+        initializing = true;
+        try
+        {
+            SelectByTag(ThemeCombo, Preferences.Theme.ToString());
+            AdaptiveAppThemeToggle.IsOn = Preferences.AdaptiveAppTheme;
+            SelectByTag(HubMaterialCombo, Preferences.HubMaterial);
+            WindowGlazeToggle.IsOn = Preferences.WindowGlazeEnabled;
+            WindowGlazeSlider.Value = Preferences.WindowGlazeOpacity;
+            WindowGlazeSlider.IsEnabled = WindowGlazeToggle.IsOn;
+            SelectByTag(BackdropCombo, Preferences.NowPlayingBackdrop);
+            SelectByTag(NoticePositionCombo, Preferences.NoticeAtBottom ? "Bottom" : "Top");
+            NoticeTimeoutBox.Value = Preferences.NoticeTimeoutSeconds;
+            ShowControlsWhenPausedToggle.IsOn = Preferences.ControlsShowWhenPaused;
+            StartInContentHubToggle.IsOn = Preferences.StartInContentHub;
+            SelectByTag(DismissControlsCombo, Preferences.ControlsDismissSeconds.ToString());
+            SelectByTag(VisualisationCombo, ViewModel.Visualisation.ToString());
+            VisualiserModeToggle.IsOn = ViewModel.VisualiserMode;
+            SelectByTag(VisualiserColourSourceCombo, Preferences.VisualiserColourSource);
+            RebuildCustomColourSwatches();
+            SyncSubtitleControls(Settings.SubtitleStyle);
+            SyncSidebarToggles();
+            RefreshNowPlayingSettings();
+            ViewModel.TransportLayoutChanged -= OnTransportLayoutChanged;
+            ViewModel.TransportLayoutChanged += OnTransportLayoutChanged;
+        }
+        finally
+        {
+            initializing = false;
+        }
+    }
+
+    private void OnTransportLayoutChanged(object? sender, EventArgs e) => RefreshNowPlayingSettings();
+
+    private bool syncingSidebar;
+
+    private void SyncSidebarToggles()
+    {
+        syncingSidebar = true;
+        try
+        {
+            SyncSidebarTogglesCore();
+        }
+        finally
+        {
+            syncingSidebar = false;
+        }
+    }
+
+    private void SyncSidebarTogglesCore()
+    {
+        var layout = Preferences.SidebarLayout;
+        SetSidebarSection(layout, SidebarLayout.SectionGeneral, SidebarGeneralToggle, SidebarGeneralExpander, null,
+            (SidebarHomeToggle, SidebarHomeCard, "home"),
+            (SidebarPlaylistsToggle, SidebarPlaylistsCard, "playlists"),
+            (SidebarDevicesToggle, SidebarDevicesCard, "devices"),
+            (SidebarNetworkToggle, SidebarNetworkCard, "network"),
+            (SidebarAudioCdToggle, SidebarAudioCdCard, "cd"));
+        SetSidebarSection(layout, SidebarLayout.SectionMusic, SidebarMusicToggle, SidebarMusicExpander, SidebarMusicHeaderToggle,
+            (SidebarSongsToggle, SidebarSongsCard, "songs"),
+            (SidebarAlbumsToggle, SidebarAlbumsCard, "albums"),
+            (SidebarArtistsToggle, SidebarArtistsCard, "artists"),
+            (SidebarGenresToggle, SidebarGenresCard, "genres"));
+        SetSidebarSection(layout, SidebarLayout.SectionVideos, SidebarVideosToggle, SidebarVideosExpander, SidebarVideosHeaderToggle,
+            (SidebarAllVideosToggle, SidebarAllVideosCard, "videos"));
+    }
+
+    private static void SetSidebarSection(
+        List<SidebarSection> layout, string sectionId, ToggleSwitch sectionToggle, SettingsExpander expander,
+        ToggleSwitch? headerToggle, params (ToggleSwitch Toggle, SettingsCard Card, string ItemId)[] items)
+    {
+        var section = layout.First(s => s.Id == sectionId);
+        sectionToggle.IsOn = section.Visible;
+        if (headerToggle is not null) headerToggle.IsOn = section.ShowHeader;
+        foreach (var (toggle, card, itemId) in items)
+        {
+            var entry = section.Items.First(i => i.Id == itemId);
+            toggle.IsOn = entry.Visible;
+            card.IsEnabled = section.Visible;
+        }
+    }
+
+    private void OnSidebarSectionToggled(object sender, RoutedEventArgs e)
+    {
+        if (syncingSidebar) return;
+        var toggle = (ToggleSwitch)sender;
+        var sectionId = toggle == SidebarGeneralToggle ? SidebarLayout.SectionGeneral
+            : toggle == SidebarMusicToggle ? SidebarLayout.SectionMusic
+            : SidebarLayout.SectionVideos;
+        var layout = Preferences.SidebarLayout;
+        layout.First(s => s.Id == sectionId).Visible = toggle.IsOn;
+        Preferences.SidebarLayout = layout;
+        SyncSidebarToggles();
+    }
+
+    private void OnSidebarHeaderToggled(object sender, RoutedEventArgs e)
+    {
+        if (syncingSidebar) return;
+        var toggle = (ToggleSwitch)sender;
+        var sectionId = toggle == SidebarMusicHeaderToggle ? SidebarLayout.SectionMusic : SidebarLayout.SectionVideos;
+        var layout = Preferences.SidebarLayout;
+        layout.First(s => s.Id == sectionId).ShowHeader = toggle.IsOn;
+        Preferences.SidebarLayout = layout;
+    }
+
+    private void OnSidebarItemToggled(object sender, RoutedEventArgs e)
+    {
+        if (syncingSidebar) return;
+        var toggle = (ToggleSwitch)sender;
+        var layout = Preferences.SidebarLayout;
+        var entry = layout.SelectMany(s => s.Items).FirstOrDefault(i => ItemToggle(i.Id) == toggle);
+        if (entry is null) return;
+        entry.Visible = toggle.IsOn;
+        Preferences.SidebarLayout = layout;
+    }
+
+    private ToggleSwitch? ItemToggle(string itemId) => itemId switch
+    {
+        "home" => SidebarHomeToggle,
+        "playlists" => SidebarPlaylistsToggle,
+        "devices" => SidebarDevicesToggle,
+        "network" => SidebarNetworkToggle,
+        "cd" => SidebarAudioCdToggle,
+        "songs" => SidebarSongsToggle,
+        "albums" => SidebarAlbumsToggle,
+        "artists" => SidebarArtistsToggle,
+        "genres" => SidebarGenresToggle,
+        "videos" => SidebarAllVideosToggle,
+        _ => null,
+    };
+
+    // One drag-enabled grid per section. The grids only show the layout; every move goes through the view model.
+    private void InitializeNowPlayingSettings()
+    {
+        var grids = new Dictionary<TransportSection, GridView>
+        {
+            [TransportSection.Left] = LeftLayoutGrid,
+            [TransportSection.Center] = CentreLayoutGrid,
+            [TransportSection.Right] = RightLayoutGrid,
+            [TransportSection.Overflow] = OverflowLayoutGrid
+        };
+        foreach (var (section, grid) in grids)
+        {
+            var items = new ObservableCollection<TransportChip>();
+            layoutItems[section] = items;
+            grid.ItemsSource = items;
+            grid.SizeChanged += (_, _) => StretchChips(grid);
+            grid.DragItemsStarting += (_, args) =>
+            {
+                draggedLayoutControl = ((TransportChip)args.Items[0]).Control;
+                args.Data.RequestedOperation = DataPackageOperation.Move;
+            };
+            grid.DragItemsCompleted += (_, _) => draggedLayoutControl = null;
+            grid.DragOver += (_, args) => args.AcceptedOperation = DataPackageOperation.Move;
+            grid.Drop += (_, args) =>
+            {
+                if (draggedLayoutControl is not { } control) return;
+                ViewModel.MoveTransportItem(control, section, InsertIndex(grid, control, args.GetPosition(grid)));
+                args.Handled = true;
+            };
+        }
+        PresetPicker.ItemsSource = Enum.GetValues<TransportLayoutPreset>();
+    }
+
+    private const double MinChipWidth = 112;
+
+    // Spreads a row's chips across its full width, in as many columns as fit the minimum chip width.
+    private static void StretchChips(GridView grid)
+    {
+        if (grid.ItemsPanelRoot is not ItemsWrapGrid wrap || grid.ActualWidth <= 0) return;
+        var columns = Math.Max(1, Math.Floor(grid.ActualWidth / MinChipWidth));
+        wrap.ItemWidth = grid.ActualWidth / columns;
+    }
+
+    private void RefreshNowPlayingSettings()
+    {
+        foreach (var (section, items) in layoutItems)
+        {
+            items.Clear();
+            foreach (var control in ViewModel.TransportLayout.Items(section))
+                if (control != TransportControl.Time || !ViewModel.TimeOnSeekBar) items.Add(TransportChip.For(control));
+        }
+        PresetPicker.SelectedItem = ViewModel.TransportPreset;
+        TimeOnSeekBarCheck.IsChecked = ViewModel.TimeOnSeekBar;
+        ShuffleRepeatInQueueCheck.IsChecked = ViewModel.ShuffleRepeatInQueue;
+    }
+
+    // The position, among the other chips in reading order, that the pointer is in front of.
+    private static int InsertIndex(GridView grid, TransportControl dragged, Windows.Foundation.Point pointer)
+    {
+        var index = 0;
+        for (var i = 0; i < grid.Items.Count; i++)
+        {
+            if (((TransportChip)grid.Items[i]).Control == dragged) continue;
+            if (grid.ContainerFromIndex(i) is not FrameworkElement chip) continue;
+            var centre = chip.TransformToVisual(grid).TransformPoint(new Windows.Foundation.Point(chip.ActualWidth / 2, chip.ActualHeight / 2));
+            var sameRow = Math.Abs(pointer.Y - centre.Y) <= chip.ActualHeight / 2;
+            if (pointer.Y < centre.Y - chip.ActualHeight / 2 || (sameRow && pointer.X < centre.X)) return index;
+            index++;
+        }
+        return index;
+    }
+
+    private void OnPresetPickerChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (PresetPicker.SelectedItem is TransportLayoutPreset preset) ViewModel.SelectTransportPreset(preset);
+    }
+
+    private void OnTimeOnSeekBarClick(object sender, RoutedEventArgs e) =>
+        ViewModel.SetTimeOnSeekBar(TimeOnSeekBarCheck.IsChecked == true);
+
+    private void OnShuffleRepeatInQueueClick(object sender, RoutedEventArgs e) =>
+        ViewModel.SetShuffleRepeatInQueue(ShuffleRepeatInQueueCheck.IsChecked == true);
+
+    internal event Action? SubtitleOptionsRequested;
+
+    internal void ScrollToSubtitles() => SubtitlesHeader.StartBringIntoView();
+
+    private void OnMoreSubtitleOptionsClick(object sender, RoutedEventArgs e) =>
+        SubtitleOptionsRequested?.Invoke();
+
+    // Shows the visualiser's controls only when the visualiser extension is installed.
+    internal void ApplyComponentStates(bool visualiserInstalled)
+    {
+        VisualiserSection.IsEnabled = visualiserInstalled;
+        VisualiserSection.Opacity = visualiserInstalled ? 1 : 0.4;
+    }
+
+    private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || ThemeCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (string.IsNullOrEmpty(tag) || !Enum.TryParse<ElementTheme>(tag, out var theme)) return;
+        Preferences.Theme = theme;
+        ThemeChanged?.Invoke(theme);
+    }
+
+    internal event Action<ElementTheme>? ThemeChanged;
+
+    private void OnHubMaterialSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || HubMaterialCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (string.IsNullOrEmpty(tag)) return;
+        Preferences.HubMaterial = tag;
+    }
+
+    private void OnWindowGlazeToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        Preferences.WindowGlazeEnabled = WindowGlazeToggle.IsOn;
+        WindowGlazeSlider.IsEnabled = WindowGlazeToggle.IsOn;
+    }
+
+    private void OnWindowGlazeSliderChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (initializing) return;
+        Preferences.WindowGlazeOpacity = (int)Math.Round(e.NewValue);
+    }
+
+    private void OnBackdropSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || BackdropCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (!string.IsNullOrEmpty(tag))
+        {
+            Preferences.NowPlayingBackdrop = tag;
+            ViewModel.NotifyBackdropChanged();
+        }
+    }
+
+    private void OnNoticePositionSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || NoticePositionCombo.SelectedItem is not ComboBoxItem item) return;
+        Preferences.NoticeAtBottom = item.Tag?.ToString() == "Bottom";
+    }
+
+    private void OnNoticeTimeoutChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (initializing || double.IsNaN(args.NewValue)) return;
+        Preferences.NoticeTimeoutSeconds = (int)Math.Round(args.NewValue);
+    }
+
+    private void OnStartInContentHubToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        Preferences.StartInContentHub = StartInContentHubToggle.IsOn;
+    }
+
+    private void OnShowControlsWhenPausedToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        Preferences.ControlsShowWhenPaused = ShowControlsWhenPausedToggle.IsOn;
+        ViewModel.NotifyControlsVisibilityChanged();
+    }
+
+    private void OnDismissControlsSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || DismissControlsCombo.SelectedItem is not ComboBoxItem item) return;
+        if (int.TryParse(item.Tag?.ToString(), out var seconds))
+        {
+            Preferences.ControlsDismissSeconds = seconds;
+            ViewModel.NotifyControlsVisibilityChanged();
+        }
+    }
+
+    private void OnCustomiseControlsClick(object sender, RoutedEventArgs e) =>
+        _ = ErrorDialog.Guard(XamlRoot, ShowCustomiseControlsAsync);
+
+    private async Task ShowCustomiseControlsAsync()
+    {
+        CustomiseControlsDialog.XamlRoot = XamlRoot;
+        await CustomiseControlsDialog.ShowAsync();
+    }
+
+    private void OnVisualisationSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        ViewModel.Run(ChangeVisualisationFromSelectionAsync);
+
+    private Task ChangeVisualisationFromSelectionAsync()
+    {
+        if (initializing || VisualisationCombo.SelectedItem is not ComboBoxItem item) return Task.CompletedTask;
+        var tag = item.Tag?.ToString();
+        return string.IsNullOrEmpty(tag) ? Task.CompletedTask : ViewModel.ChangeVisualisationCommand.ExecuteAsync(tag);
+    }
+
+    private void OnVisualiserModeToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        ViewModel.VisualiserMode = VisualiserModeToggle.IsOn;
+    }
+
+    private void OnAdaptiveAppThemeToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        Preferences.AdaptiveAppTheme = AdaptiveAppThemeToggle.IsOn;
+    }
+
+    private void OnVisualiserColourSourceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || VisualiserColourSourceCombo.SelectedItem is not ComboBoxItem item) return;
+        var source = item.Tag?.ToString() ?? "AlbumArt";
+        Preferences.VisualiserColourSource = source;
+        CustomColoursCard.Visibility = (source == "Custom").ToVisibility();
+        ViewModel.RefreshVisualiserPalette();
+    }
+
+    private void OnAddCustomColourClick(object sender, RoutedEventArgs e)
+    {
+        var list = Preferences.CustomVisualiserColours;
+        if (list.Count >= 8) return;
+        list.Add("#FF3B30");
+        Preferences.CustomVisualiserColours = list.ToList();
+        RebuildCustomColourSwatches();
+        ViewModel.RefreshVisualiserPalette();
+    }
+
+    internal void RebuildCustomColourSwatches()
+    {
+        CustomColourSwatches.Children.Clear();
+        var colours = Preferences.CustomVisualiserColours;
+        CustomColoursCard.Visibility = (Preferences.VisualiserColourSource == "Custom").ToVisibility();
+        AddCustomColourButton.IsEnabled = colours.Count < 8;
+        for (var i = 0; i < colours.Count; i++)
+        {
+            var index = i;
+            var colour = new SolidColorBrush(ParseHexColor(colours[i]));
+            var swatch = new Button
+            {
+                Padding = new Thickness(0),
+                Width = 36,
+                Height = 36,
+                CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x80, 0x80, 0x80)),
+                Background = colour,
+                Content = null,
+            };
+            swatch.Click += (_, _) => OpenCustomColourPicker(index, swatch);
+
+            var removeItem = new MenuFlyoutItem { Text = "Remove", Icon = new FontIcon { Glyph = "\uE74D" }, IsEnabled = colours.Count > 1 };
+            removeItem.Click += (_, _) => RemoveCustomColour(index);
+            swatch.ContextFlyout = new MenuFlyout { Items = { removeItem } };
+
+            var remove = new Button
+            {
+                Content = new FontIcon { Glyph = "\uE711", FontSize = 10 },
+                Width = 20,
+                Height = 20,
+                Padding = new Thickness(0),
+                MinWidth = 0,
+                MinHeight = 0,
+                CornerRadius = new CornerRadius(10),
+                Margin = new Thickness(0, -6, -6, 0),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsEnabled = colours.Count > 1,
+            };
+            remove.Click += (_, _) => RemoveCustomColour(index);
+
+            var cell = new Grid { Width = 36, Height = 36 };
+            cell.Children.Add(swatch);
+            cell.Children.Add(remove);
+            CustomColourSwatches.Children.Add(cell);
+        }
+    }
+
+    private void RemoveCustomColour(int index)
+    {
+        var list = Preferences.CustomVisualiserColours;
+        if (list.Count <= 1 || index < 0 || index >= list.Count) return;
+        list.RemoveAt(index);
+        Preferences.CustomVisualiserColours = list.ToList();
+        RebuildCustomColourSwatches();
+        ViewModel.RefreshVisualiserPalette();
+    }
+
+    private void OpenCustomColourPicker(int index, Button anchor)
+    {
+        var colours = Preferences.CustomVisualiserColours;
+        var picker = new ColorPicker
+        {
+            IsAlphaEnabled = false,
+            IsColorChannelTextInputVisible = false,
+            IsHexInputVisible = true,
+            Color = ParseHexColor(colours[index]),
+        };
+        var flyout = new Flyout { Content = picker };
+        picker.ColorChanged += (_, args) =>
+        {
+            var list = Preferences.CustomVisualiserColours;
+            list[index] = $"#{args.NewColor.R:X2}{args.NewColor.G:X2}{args.NewColor.B:X2}";
+            Preferences.CustomVisualiserColours = list.ToList();
+            RebuildCustomColourSwatches();
+            ViewModel.RefreshVisualiserPalette();
+        };
+        flyout.ShowAt(anchor);
+    }
+
+    private static Color ParseHexColor(string hex)
+    {
+        var text = hex.TrimStart('#');
+        return Color.FromArgb(0xFF,
+            Convert.ToByte(text[..2], 16),
+            Convert.ToByte(text[2..4], 16),
+            Convert.ToByte(text[4..6], 16));
+    }
+
+    internal static void SelectByTag(ComboBox combo, string tag)
+    {
+        foreach (var item in combo.Items.OfType<ComboBoxItem>())
+        {
+            if (item.Tag?.ToString() == tag)
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+    }
+
+    private static readonly (string Name, string Hex)[] SubtitleColours =
+    [
+        ("White", "#FFFFFF"),
+        ("Yellow", "#FFFF00"),
+        ("Black", "#000000"),
+        ("Grey", "#808080"),
+        ("Red", "#FF0000"),
+        ("Blue", "#0000FF"),
+    ];
+
+    internal void SetSubtitleStyleFromSettings() => SyncSubtitleControls(Settings.SubtitleStyle);
+
+    // Subtitle font and colour controls must be filled before any change event can save the style.
+    private void SyncSubtitleControls(PlayerSettings.SubtitleStyle style)
+    {
+        SubtitleSizeSlider.Value = style.FontSize;
+        SubtitleShadowSlider.Value = style.ShadowDepth;
+        SubtitleBackgroundOpacitySlider.Value = style.BackgroundOpacity;
+        SubtitleBottomMarginSlider.Value = style.BottomMargin;
+        SubtitlePaddingSlider.Value = style.Padding;
+        SubtitleCornerRadiusSlider.Value = style.CornerRadius;
+        SubtitleBlurSlider.Value = style.BlurRadius;
+        FillFontCombo(style.FontFamily);
+        SubtitleOutlineToggle.IsOn = style.Outline;
+        SubtitleBackgroundToggle.IsOn = style.Background;
+        UpdateSubtitleDependentControls();
+        FillColourCombo(SubtitleTextColourCombo, style.TextColour);
+        FillColourCombo(SubtitleOutlineColourCombo, style.OutlineColour);
+        FillColourCombo(SubtitleBackgroundColourCombo, style.BackgroundColour);
+        RefreshSubtitlePreview(style);
+    }
+
+    // Outline and background options only apply while their toggle is on.
+    private void UpdateSubtitleDependentControls()
+    {
+        SubtitleOutlineColourCombo.IsEnabled = SubtitleOutlineToggle.IsOn;
+        SubtitleBackgroundColourCombo.IsEnabled = SubtitleBackgroundToggle.IsOn;
+        SubtitleBackgroundOpacitySlider.IsEnabled = SubtitleBackgroundToggle.IsOn;
+    }
+
+    // Font names come from the installed-font registry table; the empty entry means the default font.
+    private void FillFontCombo(string selected)
+    {
+        SubtitleFontCombo.Items.Clear();
+        SubtitleFontCombo.Items.Add(new ComboBoxItem { Content = Strings.Get("Settings_SubtitleFont_Default.Text"), Tag = "" });
+        foreach (var family in InstalledFontFamilies())
+            SubtitleFontCombo.Items.Add(new ComboBoxItem { Content = family, Tag = family });
+        var index = 0;
+        for (var i = 0; i < SubtitleFontCombo.Items.Count; i++)
+        {
+            if (string.Equals((SubtitleFontCombo.Items[i] as ComboBoxItem)?.Tag?.ToString(), selected, StringComparison.OrdinalIgnoreCase))
+            {
+                index = i;
+                break;
+            }
+        }
+        SubtitleFontCombo.SelectedIndex = index;
+    }
+
+    private static IEnumerable<string> InstalledFontFamilies()
+    {
+        var names = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
+        try
+        {
+            using var fonts = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");
+            if (fonts is null) return names;
+            foreach (var value in fonts.GetValueNames())
+            {
+                // Entries look like "Segoe UI Bold (TrueType)"; keep the family part only.
+                var name = value;
+                var open = name.IndexOf(" (", StringComparison.Ordinal);
+                if (open > 0) name = name[..open];
+                foreach (var style in new[] { " Bold", " Italic", " Light", " Semibold", " Black" })
+                    if (name.EndsWith(style, StringComparison.Ordinal)) name = name[..^style.Length];
+                if (name.Length > 0) names.Add(name);
+            }
+        }
+        catch { }
+        return names;
+    }
+
+    private static void FillColourCombo(ComboBox combo, string hex)
+    {
+        combo.Items.Clear();
+        foreach (var (name, value) in SubtitleColours) combo.Items.Add(new ComboBoxItem { Content = name, Tag = value });
+        ComboBoxTagHelper.SelectByTag(combo, hex);
+    }
+
+    private void OnSubtitleStyleChanged(object sender, RangeBaseValueChangedEventArgs e) => SaveSubtitleFromControls();
+
+    private void OnSubtitleStyleToggled(object sender, RoutedEventArgs e)
+    {
+        UpdateSubtitleDependentControls();
+        SaveSubtitleFromControls();
+    }
+
+    private void OnSubtitleStyleComboChanged(object sender, SelectionChangedEventArgs e) => SaveSubtitleFromControls();
+
+    private void SaveSubtitleFromControls()
+    {
+        if (initializing || ViewModel is null) return;
+        var text = SubtitleTextColourCombo?.SelectedItem as ComboBoxItem;
+        var outline = SubtitleOutlineColourCombo?.SelectedItem as ComboBoxItem;
+        var background = SubtitleBackgroundColourCombo?.SelectedItem as ComboBoxItem;
+        if (text is null || outline is null || background is null || SubtitleSizeSlider is null) return;
+        var style = new PlayerSettings.SubtitleStyle(
+            FontSize: (int)SubtitleSizeSlider.Value,
+            TextColour: (string)text.Tag,
+            Outline: SubtitleOutlineToggle.IsOn,
+            OutlineColour: (string)outline.Tag,
+            OutlineSize: PlayerSettings.SubtitleStyle.Default.OutlineSize,
+            ShadowDepth: (int)SubtitleShadowSlider.Value,
+            Background: SubtitleBackgroundToggle.IsOn,
+            BackgroundColour: (string)background.Tag,
+            BackgroundOpacity: (int)SubtitleBackgroundOpacitySlider.Value,
+            BottomMargin: (int)SubtitleBottomMarginSlider.Value,
+            Padding: (int)SubtitlePaddingSlider.Value,
+            CornerRadius: (int)SubtitleCornerRadiusSlider.Value,
+            BlurRadius: (int)SubtitleBlurSlider.Value,
+            FontFamily: (SubtitleFontCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty);
+        Settings.SubtitleStyle = style;
+        RefreshSubtitlePreview(style);
+    }
+
+    // Mirrors PlayerPage.ApplySubtitleOverlayStyle so the preview matches the rendered overlay.
+    private void RefreshSubtitlePreview(PlayerSettings.SubtitleStyle style)
+    {
+        if (SubtitlePreviewText is null) return;
+        SubtitleStyling.ApplyText(SubtitlePreviewText, SubtitlePreviewShadow, SubtitlePreviewShadowOffset, style);
+        SubtitleStyling.ApplyDropShadow(SubtitlePreviewText, style);
+        SubtitlePreviewBox.Padding = new Thickness(style.Padding);
+        SubtitlePreviewBox.CornerRadius = new CornerRadius(style.CornerRadius);
+        SubtitlePreviewBox.Background = SubtitleStyling.BoxBackground(style);
+    }
+}

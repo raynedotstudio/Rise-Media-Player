@@ -1,0 +1,12 @@
+{
+  "items": [
+    { "id": "home", "label": "Nav_Home", "glyph": "\uE80F", "kind": "page", "pinned": true },
+    { "id": "playlists", "label": "Nav_Playlists", "glyph": "\uE8FD", "kind": "page", "pinned": true },
+    { "id": "devices", "label": "Nav_Devices", "glyph": "\uE7F4", "kind": "page", "pinned": true },
+    { "id": "music", "label": "Nav_Music", "glyph": "\uE8D6", "kind": "page", "pinned": true },
+    { "id": "videos", "label": "Nav_Videos", "glyph": "\uE8B2", "kind": "page", "pinned": true },
+    { "id": "openMedia", "label": "Footer_OpenMedia", "glyph": "\uE8E5", "kind": "action", "service": "player.openMedia", "pinned": true, "footer": true },
+    { "id": "addFolders", "label": "Footer_AddFolders", "glyph": "\uE8B7", "kind": "action", "service": "player.addMediaFolders", "pinned": true, "footer": true },
+    { "id": "settings", "label": "Footer_Settings", "glyph": "\uE713", "kind": "settings", "pinned": true, "footer": true }
+  ]
+}

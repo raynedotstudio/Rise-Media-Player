@@ -1,0 +1,181 @@
+<UserControl
+    x:Class="Rise.App.Player.HubArtistDetailsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Rise.App.Player"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:extensions="using:CommunityToolkit.WinUI"
+    HorizontalAlignment="Stretch"
+    VerticalAlignment="Stretch">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Name="TextBrush" />
+        <DataTemplate x:Key="ArtistSongRowTemplate" x:DataType="local:LibraryHubEntry">
+            <local:SongRowControl Entry="{x:Bind}" TextBrush="{StaticResource TextBrush}" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid x:Name="Root" Margin="-56,-56,-56,0">
+        <Grid.Background>
+            <SolidColorBrush x:Name="PageTint" Color="Transparent" />
+        </Grid.Background>
+
+    <ScrollViewer x:Name="PageScroll" ViewChanged="OnPageScrollChanged">
+        <StackPanel Spacing="16">
+            <!-- Hero: streamed header video when Apple Music has one, otherwise the artist photo with a parallax offset. -->
+            <Grid x:Name="Hero" Height="240" SizeChanged="OnHeroSizeChanged">
+                <Grid x:Name="HeroMedia" VerticalAlignment="Top" Opacity="0">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="HeroImageOffset" />
+                    </Grid.RenderTransform>
+                    <Image x:Name="HeroImage" Stretch="UniformToFill" VerticalAlignment="Top" Visibility="Collapsed" />
+                    <MediaPlayerElement x:Name="HeroVideo" AreTransportControlsEnabled="False" Stretch="UniformToFill" Visibility="Collapsed" />
+                    <Rectangle x:Name="HeroFade">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="Transparent" Offset="0" />
+                                <GradientStop x:Name="HeroFadeBottom" Color="Transparent" Offset="0.7" />
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                </Grid>
+                <StackPanel VerticalAlignment="Bottom" Margin="56,0" Spacing="12">
+                    <Image x:Name="ArtistLogo" MaxHeight="84" MaxWidth="480" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed" />
+                    <TextBlock x:Name="ArtistName" Style="{ThemeResource DisplayTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock x:Name="StatsText" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+                    <StackPanel x:Name="CommandBar" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="HeroPlayButton" Style="{StaticResource AccentButtonStyle}" Click="OnPlayClick">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE768;" />
+                                <TextBlock x:Uid="Hub_Play" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="HeroShuffleButton" Click="OnShuffleClick">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="16" Glyph="&#xE8B1;" />
+                                <TextBlock x:Uid="Hub_Shuffle" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="HeroInfoButton" Click="OnInfoClick" x:Uid="Hub_ArtistInfo" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="16" Glyph="&#xE946;" />
+                                <TextBlock x:Uid="Hub_Info" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout x:Name="ArtistInfoFlyout" Placement="Bottom">
+                                    <ScrollViewer MaxWidth="420" MaxHeight="360">
+                                        <RichTextBlock x:Name="ArtistInfoText" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+                                    </ScrollViewer>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <DropDownButton x:Name="AddToButton">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="16" Glyph="&#xE710;" />
+                                <TextBlock x:Uid="Hub_AddTo" />
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Click="OnAddToQueueClick" x:Uid="Hub_Queue">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8FD;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Uid="Hub_NewPlaylist" IsEnabled="False">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE93C;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Albums by this artist (one flat grid, no grouping) or the artist's songs, picked with the segmented control. -->
+            <StackPanel x:Name="DiscographySection" Margin="56,32,56,0" Spacing="12">
+                <TextBlock x:Uid="Hub_Discography" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+                <controls:Segmented x:Name="ContentSwitch" SelectedIndex="0" HorizontalAlignment="Left" Foreground="{StaticResource TextBrush}">
+                    <controls:SegmentedItem x:Name="AlbumsSegment" x:Uid="Hub_Albums" Tag="Albums" Foreground="{StaticResource TextBrush}" />
+                    <controls:SegmentedItem x:Name="SongsSegment" x:Uid="Hub_Songs" Tag="Songs" Foreground="{StaticResource TextBrush}" />
+                </controls:Segmented>
+                <GridView
+                    x:Name="AlbumsList"
+                    SelectionMode="None"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnAlbumClick"
+                    RightTapped="OnAlbumRightTapped"
+                    ContainerContentChanging="OnCardContainerContentChanging"
+                    ItemTemplate="{StaticResource SharedAlbumCardTemplate}" />
+                <SemanticZoom x:Name="SongsZoom" Visibility="Collapsed">
+                    <SemanticZoom.ZoomedInView>
+                        <ListView
+                            x:Name="SongsList"
+                            Margin="-52,0,-52,0"
+                            Padding="52,0"
+                            ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                            local:ListViewExtensions.AlternateBackground="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            local:ListViewExtensions.AlternateBorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            local:ListViewExtensions.AlternateBorderThickness="1"
+                            extensions:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
+                            IsItemClickEnabled="True"
+                            ItemClick="OnSongClick"
+                            RightTapped="OnSongRightTapped"
+                            ItemTemplate="{StaticResource ArtistSongRowTemplate}"
+                            SelectionMode="None"
+                            Style="{StaticResource MediaListViewStyle}">
+                            <ListView.GroupStyle>
+                                <GroupStyle HeaderContainerStyle="{StaticResource LibraryHubListViewHeaderItemStyle}" HeaderTemplate="{StaticResource LibraryHubGroupHeaderTemplate}" HidesIfEmpty="True" />
+                            </ListView.GroupStyle>
+                        </ListView>
+                    </SemanticZoom.ZoomedInView>
+                    <SemanticZoom.ZoomedOutView>
+                        <GridView x:Name="SongsZoomedOutList" ItemTemplate="{StaticResource LibraryHubLetterTemplate}" Padding="56,12" HorizontalAlignment="Center" VerticalAlignment="Center" SelectionMode="None">
+                            <GridView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsWrapGrid MaximumRowsOrColumns="8" Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </GridView.ItemsPanel>
+                        </GridView>
+                    </SemanticZoom.ZoomedOutView>
+                </SemanticZoom>
+            </StackPanel>
+
+            <!-- Music videos for this artist from Apple Music, in album track order. Uses the Videos hub card. -->
+            <StackPanel x:Name="MusicVideosSection" Margin="56,0,56,0" Spacing="12" Visibility="Collapsed">
+                <TextBlock x:Uid="Hub_MusicVideos" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+                <ProgressRing x:Name="MusicVideosProgress" IsActive="False" Visibility="Collapsed" HorizontalAlignment="Left" />
+                <GridView
+                    x:Name="MusicVideosList"
+                    Margin="-52,0,-52,0"
+                    Padding="52,0"
+                    SelectionMode="None"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnMusicVideoClick"
+                    ContainerContentChanging="OnCardContainerContentChanging"
+                    ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                    ItemTemplate="{StaticResource SharedWideVideoCardTemplate}" />
+            </StackPanel>
+
+            <!-- Artists sharing the main genre, plus artists Apple lists as similar, split by whether they are in the library. -->
+            <StackPanel Margin="56,0" Spacing="12">
+                <TextBlock x:Uid="Hub_RelatedArtists" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+                <controls:Segmented x:Name="RelatedSwitch" SelectedIndex="0" HorizontalAlignment="Left" Foreground="{StaticResource TextBrush}" SelectionChanged="OnRelatedSwitchChanged">
+                    <controls:SegmentedItem x:Uid="Hub_InLibrary" Tag="InLibrary" Foreground="{StaticResource TextBrush}" />
+                    <controls:SegmentedItem x:Uid="Hub_NotInLibrary" Tag="NotInLibrary" Foreground="{StaticResource TextBrush}" />
+                </controls:Segmented>
+                <GridView
+                    x:Name="RelatedArtistsList"
+                    SelectionMode="None"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnRelatedArtistClick"
+                    Visibility="Collapsed"
+                    ContainerContentChanging="OnCardContainerContentChanging"
+                    ItemTemplate="{StaticResource SharedArtistCardTemplate}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+    </Grid>
+</UserControl>

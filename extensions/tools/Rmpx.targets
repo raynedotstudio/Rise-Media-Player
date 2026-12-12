@@ -1,0 +1,42 @@
+<Project>
+  <!--
+    Packages an extension as a signed .rmpx that loads on x86, x64 and ARM64 hosts.
+    Each architecture's DLLs go under arch\<rid>\. Shared extras go at the package root.
+
+    The importing project sets:
+      RmpxPackageName  the .rmpx file name without extension
+      RmpxAssemblies   the extension's own assembly names (without .dll), shipped per architecture
+      RmpxExtras       optional root-level files from the x64 output (for example TagLibSharp.dll)
+
+    The x64 Release build drives packaging and builds the x86 and ARM64 outputs itself.
+  -->
+  <PropertyGroup>
+    <RmpxStaging>$(MSBuildProjectDirectory)\obj\rmpx-staging\</RmpxStaging>
+    <RmpxFile>$(MSBuildProjectDirectory)\dist\$(RmpxPackageName).rmpx</RmpxFile>
+    <RmpxBuilding Condition="'$(RmpxBuilding)' == ''">false</RmpxBuilding>
+  </PropertyGroup>
+
+  <Target Name="PackageRisex" AfterTargets="Build" Condition="'$(Configuration)' == 'Release' AND '$(Platform)' == 'x64' AND '$(RmpxBuilding)' != 'true'">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Build" Properties="Configuration=Release;Platform=x86;RmpxBuilding=true" />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Build" Properties="Configuration=Release;Platform=ARM64;RmpxBuilding=true" />
+
+    <RemoveDir Directories="$(RmpxStaging)" />
+
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\x86\Release\$(TargetFramework)\win-x86\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\x86\Release\$(TargetFramework)\win-x86\Rise.Extensibility.dll" DestinationFolder="$(RmpxStaging)arch\win-x86" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\Rise.Extensibility.dll" DestinationFolder="$(RmpxStaging)arch\win-x64" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\Rise.Extensibility.dll" DestinationFolder="$(RmpxStaging)arch\win-arm64" SkipUnchangedFiles="true" />
+
+    <ItemGroup>
+      <RmpxExtraFile Include="$(RmpxExtras)" Condition="'$(RmpxExtras)' != ''" />
+      <RmpxIconFile Include="Assets\*.ico" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RmpxExtraFile->'$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\rmpx\%(Identity)')" DestinationFolder="$(RmpxStaging)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RmpxIconFile)" DestinationFolder="$(RmpxStaging)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="manifest.json" DestinationFolder="$(RmpxStaging)" />
+
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Sign-Rmpx.ps1&quot; -StagingDirectory &quot;$(RmpxStaging.TrimEnd('\'))&quot;" />
+    <MakeDir Directories="$(MSBuildProjectDirectory)\dist" />
+    <Delete Files="$(RmpxFile)" />
+    <ZipDirectory SourceDirectory="$(RmpxStaging)" DestinationFile="$(RmpxFile)" />
+  </Target>
+</Project>

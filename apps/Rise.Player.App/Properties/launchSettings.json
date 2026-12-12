@@ -1,0 +1,7 @@
+{
+  "profiles": {
+    "Rise.Player.App (Package)": {
+      "commandName": "MsixPackage"
+    }
+  }
+}

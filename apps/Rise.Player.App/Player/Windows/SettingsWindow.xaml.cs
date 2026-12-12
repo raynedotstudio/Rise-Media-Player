@@ -1,0 +1,49 @@
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using System;
+using System.IO;
+using Rise.App.Player.Services;
+
+namespace Rise.App.Player;
+
+public sealed partial class SettingsWindow : Window
+{
+    private const int BaseWidth = 840;
+    private const int BaseHeight = 720;
+
+    private readonly SettingsView settingsView;
+
+    public SettingsWindow(Func<IntPtr, PlayerViewModel> createViewModel, Action<ElementTheme> onThemeChanged)
+    {
+        InitializeComponent();
+
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        var viewModel = createViewModel(handle);
+        ExtendsContentIntoTitleBar = true;
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        SetTitleBar(SettingsTitleBar);
+
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
+        if (File.Exists(iconPath))
+            AppWindow.SetIcon(iconPath);
+
+        var scale = WindowDpi.ResizeScaled(AppWindow, handle, BaseWidth, BaseHeight);
+
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = WindowDpi.Scaled(520, scale);
+            presenter.PreferredMinimumHeight = WindowDpi.Scaled(480, scale);
+        }
+
+        RootGrid.RequestedTheme = PlayerSettingsStore.Instance.LoadTheme();
+        settingsView = new SettingsView(viewModel, theme =>
+        {
+            RootGrid.RequestedTheme = theme;
+            onThemeChanged(theme);
+        });
+        SettingsHost.Content = settingsView;
+    }
+
+    internal System.Threading.Tasks.Task RunSettingsSelfTestAsync(Action<string> log) =>
+        settingsView.RunSettingsSelfTestAsync(log);
+}

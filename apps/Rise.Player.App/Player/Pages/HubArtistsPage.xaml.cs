@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Rise.Library;
+using Rise.App.Player.Hub;
+using Rise.App.Player.Services;
+
+namespace Rise.App.Player;
+
+public sealed partial class HubArtistsPage : UserControl
+{
+    // Raised when an artist card is clicked or its play button is pressed; the host opens the artist page.
+    public event EventHandler<LibraryHubEntry>? ArtistOpened;
+
+    // Raised by the right-click menu's Artist info item, so the hub opens that artist scrolled to its info section.
+    public event EventHandler<string>? ArtistInfoRequested;
+
+    private readonly LibraryHubController hub;
+    private readonly IContentHubHost viewModel;
+    private readonly IPlayerSettings settings;
+    private bool showArt = true;
+    private bool showLogo;
+    private bool showTitle = true;
+    private bool showTrackCount;
+    private bool horizontalCards;
+
+    internal HubArtistsPage(IContentHubHost viewModel, IPlayerSettings settings)
+    {
+        InitializeComponent();
+        this.viewModel = viewModel;
+        this.settings = settings;
+        hub = new LibraryHubController(
+            viewModel,
+            LibraryHubKind.Artists,
+            LibrarySortField.Title,
+            this,
+            Zoom,
+            ZoomedInList,
+            ZoomedOutList,
+            CommandBar,
+            IndexingRing,
+            SortByText, 
+            EmptyView);
+        hub.EntriesRefreshed += OnEntriesRefreshed;
+        ZoomedInList.ContainerContentChanging += OnArtistContainerContentChanging;
+        settings.InternetArtistArtChanged += OnInternetArtistArtChanged;
+        ActualThemeChanged += OnActualThemeChanged;
+        Unloaded += (_, _) =>
+        {
+            settings.InternetArtistArtChanged -= OnInternetArtistArtChanged;
+            ActualThemeChanged -= OnActualThemeChanged;
+        };
+        SortButton.Flyout = hub.BuildSortMenu(
+            (Strings.Get("Hub_Sort_Name"), LibrarySortField.Title),
+            (Strings.Get("Hub_Sort_NumberOfTracks"), LibrarySortField.TrackCount));
+        ViewButton.Flyout = BuildViewMenu();
+    }
+
+    private MenuFlyout BuildViewMenu()
+    {
+        var flyout = new MenuFlyout();
+
+        var art = LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_ArtistArt"), showArt, value => showArt = value, ApplyAllCards, () => showTitle);
+        var title = LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_Title"), showTitle, value => showTitle = value, ApplyAllCards, () => showArt);
+        var logo = LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_ArtistLogo"), showLogo, value => showLogo = value, ApplyAllCards);
+        flyout.Items.Add(art);
+        flyout.Items.Add(title);
+        flyout.Items.Add(logo);
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var tracks = LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_NumberOfTracks"), showTrackCount, value => showTrackCount = value, ApplyAllCards);
+        flyout.Items.Add(tracks);
+
+        return flyout;
+    }
+
+    private void SetHorizontalCards(bool value)
+    {
+        horizontalCards = value;
+        ZoomedInList.ItemTemplate = (DataTemplate)Application.Current.Resources[value ? "SharedHorizontalArtistCardTemplate" : "SharedArtistCardTemplate"];
+    }
+
+    // The segmented control raises SelectionChanged while it is loading, so ignore calls before the list exists.
+    private void OnCardStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ZoomedInList is null) return;
+        SetHorizontalCards(CardStyleSwitch.SelectedIndex == 1);
+    }
+
+    private void ApplyAllCards()
+    {
+        foreach (var entry in hub.Entries) ApplyCardState(entry);
+    }
+
+    private void ApplyCardState(LibraryHubEntry entry)
+    {
+        // The logo takes the place of the name text when it's on and the artist has one.
+        var logoShown = showLogo && entry.Card.Logo is not null;
+        var artShown = showArt && settings.InternetArtistArt;
+        entry.Card.ArtVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.ArtContainerVisibility = artShown ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.LogoVisibility = logoShown ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.TitleVisibility = showTitle && !logoShown ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.TrackCountVisibility = showTrackCount ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.PlaceholderVisibility = showArt && entry.Card.Cover is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnEntriesRefreshed(object? sender, System.EventArgs e)
+    {
+        foreach (var entry in hub.Entries) Attach(entry);
+        ApplyAllCards();
+    }
+
+    private void Attach(LibraryHubEntry entry) =>
+        LibraryHubController.AttachCommands(entry, e => ArtistOpened?.Invoke(this, e), e => ArtistOpened?.Invoke(this, e));
+
+    // Artist images come from Apple Music (iTunes Search) only when the Internet artist art setting is on.
+    private void OnArtistContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!LibraryHubController.PrepareCard(args) || args.Item is not LibraryHubEntry entry) return;
+        Attach(entry);
+        ApplyCardState(entry);
+        _ = LoadArtistArtAsync(entry);
+    }
+
+    private void OnInternetArtistArtChanged()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!settings.InternetArtistArt)
+            {
+                foreach (var entry in hub.Entries)
+                {
+                    entry.Card.Cover = null;
+                    entry.Card.Logo = null;
+                    ApplyCardState(entry);
+                }
+                return;
+            }
+
+            foreach (var entry in hub.Entries) ApplyCardState(entry);
+            ReloadArtistArt();
+        });
+    }
+
+    // LoadArtistArtAsync reports its own failures, so the discarded task cannot fault.
+    private void ReloadArtistArt() => _ = Task.WhenAll(hub.Entries.ToList().Select(LoadArtistArtAsync));
+
+    private async Task LoadArtistArtAsync(LibraryHubEntry entry)
+    {
+        try
+        {
+            var photoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Photo, settings);
+            var logoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Logo, settings);
+            var photo = await photoTask;
+            var logo = await logoTask;
+            if (!settings.InternetArtistArt) return;
+
+            if (photo is not null) LibraryHubController.ApplyCover(entry.Card, photo);
+            if (logo is not null)
+            {
+                var tinted = await ArtistLogoTint.ForThemeAsync(logo, IsLightTheme());
+                entry.Card.Logo = LibraryHubController.ToBitmap(tinted);
+            }
+            ApplyCardState(entry);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
+    }
+
+    // Logos are tinted per theme, so they are reloaded when the theme changes.
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (!settings.InternetArtistArt) return;
+        ReloadArtistArt();
+    }
+
+    private bool IsLightTheme() => ActualTheme == ElementTheme.Light;
+
+    private void OnShuffleClick(object sender, RoutedEventArgs e) => hub.ShuffleAll();
+
+    private void OnPlayAllClick(object sender, RoutedEventArgs e) => hub.PlayAll();
+
+    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddMusicFolderCommand.Execute(null);
+
+    private void OnItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is LibraryHubEntry entry) ArtistOpened?.Invoke(this, entry);
+    }
+
+    private void OnItemRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        hub.ShowContextMenu(e.OriginalSource, ZoomedInList, e.GetPosition(ZoomedInList), LibraryHubKind.Artists, null, name => ArtistInfoRequested?.Invoke(this, name));
+    }
+
+}

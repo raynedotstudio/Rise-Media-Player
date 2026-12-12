@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<TargetFramework>net10.0</TargetFramework>
+	<RootNamespace>Rise.App.Player</RootNamespace>
+	<AssemblyName>Rise.Player.Core</AssemblyName>
+	<Nullable>enable</Nullable>
+	<ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rise.Player.Core.Tests" />
+    <InternalsVisibleTo Include="Rise Media Player" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\Directory.Build.props" />
+  <PropertyGroup>
+	<OutputType>WinExe</OutputType>
+	<RootNamespace>Rise.ContentHub</RootNamespace>
+	<AssemblyName>Rise Content Hub</AssemblyName>
+	<ApplicationManifest>app.manifest</ApplicationManifest>
+	<EnableMsixTooling>true</EnableMsixTooling>
+	<GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
+	<PackageCertificateKeyFile>RiseContentHub_TemporaryKey.pfx</PackageCertificateKeyFile>
+	<AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
+	<AppxBundle>Always</AppxBundle>
+	<AppxBundlePlatforms>x86|x64|arm64</AppxBundlePlatforms>
+	<EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+	<OutputPath>bin\Hub\$(Platform)\$(Configuration)\</OutputPath>
+	<GenerateAppInstallerFile>False</GenerateAppInstallerFile>
+	<AppxAutoIncrementPackageRevision>True</AppxAutoIncrementPackageRevision>
+	<GenerateTestArtifacts>False</GenerateTestArtifacts>
+	<HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+  </PropertyGroup>
+  <ItemGroup>
+	<Compile Include="App.xaml.cs;ContentHubWindow.cs;ResourceStrings.cs;Sidebar\**\*.cs" />
+	<Compile Include="..\shared\EmbeddedResw.cs" Link="Shared\EmbeddedResw.cs" />
+	<EmbeddedResource Include="Strings\en-US\Resources.resw" LogicalName="RiseContentHub.Strings.en-US.Resources.resw" />
+	<EmbeddedResource Include="Sidebar\default-sidebar.json" LogicalName="RiseContentHub.Sidebar.default-sidebar.json" />
+	<Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+	<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+  </ItemGroup>
+</Project>

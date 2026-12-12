@@ -111,9 +111,10 @@ public sealed class LibraryIndexer
         {
             // A newer change arrived before the delay ended, so that one will refresh instead.
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // A failed background rescan keeps the last good index.
+            // The last good index is kept; the failure is reported so the user can see it.
+            IndexingFailed?.Invoke(this, ex);
         }
     }
 
@@ -131,6 +132,9 @@ public sealed class LibraryIndexer
 
     // Raised when a refresh completes, whether or not any file changed.
     public event EventHandler? IndexingFinished;
+
+    // Raised when a background rescan fails. The last good index is kept.
+    public event EventHandler<Exception>? IndexingFailed;
 
     /// <summary>
     /// Loads the previously cached index, if one exists.
@@ -292,9 +296,15 @@ public sealed class LibraryIndexer
         var directory = Path.GetDirectoryName(_cachePath);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
+        // Write to a temp file first, so an interrupted save never leaves a truncated cache behind.
+        var tempPath = _cachePath + ".tmp";
         var cache = new IndexCache(LastIndexed, Items);
-        await using var stream = File.Create(_cachePath);
-        await JsonSerializer.SerializeAsync(stream, cache, JsonOptions, cancellationToken);
+        await using (var stream = File.Create(tempPath))
+        {
+            await JsonSerializer.SerializeAsync(stream, cache, JsonOptions, cancellationToken);
+        }
+
+        File.Move(tempPath, _cachePath, overwrite: true);
     }
 
     private sealed record IndexCache(DateTimeOffset? LastIndexed, IReadOnlyList<IndexedMediaItem> Items);

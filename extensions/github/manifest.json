@@ -1,0 +1,8 @@
+{
+  "id": "risems-ex-github",
+  "name": "GitHub",
+  "version": "0.2.0.4",
+  "apiVersion": 2,
+  "entry": "risems_ex_github.dll",
+  "glyph": "ED15"
+}

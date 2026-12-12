@@ -1,0 +1,564 @@
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using Windows.System;
+using Rise.App.Player.Extensions;
+using Rise.App.Player.Services;
+
+namespace Rise.App.Player;
+
+// One composition path supplies both menu surfaces; only presentation differs.
+internal sealed class PlayerMenus : IDisposable
+{
+    private readonly PlayerViewModel model;
+    private readonly List<Action> updates = new();
+    private readonly List<FlyoutBase> flyouts = new();
+    private TransportControl visibleControls;
+    private readonly List<MenuFlyoutItemBase> overflowGroup = new();
+    internal IReadOnlyList<FlyoutBase> Flyouts => flyouts;
+    internal MenuFlyout Options { get; } = new();
+    internal MenuFlyout Context { get; } = new();
+    internal MenuFlyout Aspect { get; } = new();
+    internal MenuFlyout Tracks { get; } = new();
+    internal MenuFlyout Speed { get; } = new();
+    internal Flyout Subtitles { get; } = new();
+
+    private readonly IntPtr owner;
+    private readonly Action showVideoPanel;
+    private readonly Action showSettingsPanel;
+    private readonly Action<TransportControl> showBarFlyout;
+
+    internal PlayerMenus(PlayerViewModel model, IntPtr owner, Action showVideoPanel, Action showSettingsPanel,
+        Action<TransportControl> showBarFlyout)
+    {
+        this.model = model;
+        this.owner = owner;
+        this.showVideoPanel = showVideoPanel;
+        this.showSettingsPanel = showSettingsPanel;
+        this.showBarFlyout = showBarFlyout;
+        flyouts.AddRange(new FlyoutBase[] { Options, Context, Aspect, Tracks, Subtitles, Speed });
+        AddSpeedItems(Speed.Items);
+        subtitleFlyout = new SubtitleFlyout(model, Subtitles);
+        updates.Add(subtitleFlyout.Refresh);
+        AddTracks(Tracks.Items);
+        Compose(Options.Items, context: false);
+        Compose(Context.Items, context: true);
+        AddAspectItems(Aspect.Items);
+        model.PropertyChanged += OnChanged;
+        Options.Opening += (_, _) => { _ = model.RefreshDiscAvailabilityAsync(); _ = model.RefreshEqualiserStatusAsync(); Refresh(); };
+        Context.Opening += (_, _) => { _ = model.RefreshDiscAvailabilityAsync(); _ = model.RefreshEqualiserStatusAsync(); Refresh(); };
+        Refresh();
+    }
+
+    internal void SetVisibleControls(TransportControl controls)
+    {
+        if (visibleControls == controls) return;
+        visibleControls = controls;
+        Refresh();
+    }
+
+    internal void Hide()
+    {
+        foreach (var flyout in flyouts) flyout.Hide();
+    }
+
+    private void Compose(IList<MenuFlyoutItemBase> items, bool context)
+    {
+        ComposeOpenAndPlayback(items, context);
+        AddSeparator(items);
+        ComposeShareAndFile(items, context);
+        AddSeparator(items);
+        ComposeShowMore(items, context);
+    }
+
+    // The right-click menu always behaves as if every bar control were in overflow.
+    private bool OnBar(TransportControl control, bool context) => !context && visibleControls.HasFlag(control);
+
+    // Ends a group of overflow entries. The separator shows only while at least one entry in the group is visible.
+    private void AddSeparator(IList<MenuFlyoutItemBase> items)
+    {
+        var group = overflowGroup.ToArray();
+        overflowGroup.Clear();
+        var separator = new MenuFlyoutSeparator();
+        items.Add(separator);
+        updates.Add(() => separator.Visibility = group.Any(i => i.Visibility == Visibility.Visible).ToVisibility());
+    }
+
+    private void ComposeOpenAndPlayback(IList<MenuFlyoutItemBase> items, bool context)
+    {
+        // Open >, hidden from the overflow while the Open button is on the bar
+        var openSub = Submenu(items, Strings.Get("Menu_Open.Text"), "\uE8E5", () => model.CanOpenSource,
+            () => !OnBar(TransportControl.Open, context));
+        overflowGroup.Add(openSub);
+        Add(openSub.Items, Strings.Get("Menu_Open_Files.Text"), "\uE8E5", model.OpenFilesCommand, enabled: () => model.CanOpenSource, shortcut: "Ctrl+O");
+        Add(openSub.Items, Strings.Get("Menu_Open_Folder.Text"), "\uE8B7", model.OpenFolderCommand, enabled: () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Url.Text"), "\uE774", model.RequestStreamCommand, enabled: () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Audio_Cd.Text"), "\uF414", model.OpenAudioCdCommand,
+            enabled: () => model.CanOpenSource, visible: () => model.HasAudioCd);
+        Add(openSub.Items, Strings.Get("Menu_Open_Dvd.Text"), "\uE958", model.OpenDvdCommand,
+            enabled: () => model.CanOpenSource, visible: () => model.HasDvd);
+
+        // Bar overflow, ordered left, centre, right. Each entry shows only while its control is off the bar.
+        // Seek entries are playback controls, so they only appear in the ... menu
+        if (!context)
+        {
+            AddBarOverflow(items, Strings.Get("Transport_SeekBack.AutomationProperties.Name"), "\uED3C", model.SeekBackCommand,
+                () => model.CanSeek, TransportControl.SkipBack);
+            AddBarOverflow(items, Strings.Get("Transport_SeekForward.AutomationProperties.Name"), "\uED3D", model.SeekForwardCommand,
+                () => model.CanSeek, TransportControl.SkipForward);
+        }
+        AddBarOverflow(items, Strings.Get("Menu_Chapters.Text"), "\uE8FD", null,
+            () => model.HasChapters, TransportControl.Chapters, () => showBarFlyout(TransportControl.Chapters), context);
+        AddBarOverflow(items, Strings.Get("Menu_Time_Display.Text"), "\uE916", model.ToggleTimeDisplayCommand,
+            () => true, TransportControl.Time, context: context);
+        AddSeparator(items);
+
+        AddBarOverflow(items, Strings.Get("Transport_Volume.AutomationProperties.Name"), "\uE767", null,
+            () => model.CanSetVolume, TransportControl.Volume, () => showBarFlyout(TransportControl.Volume), context);
+        var aspectOverflow = Submenu(items, Strings.Get("Menu_Aspect_Ratio.Text"), "\uE799", () => model.CanSetVideoFit,
+            () => !OnBar(TransportControl.Fit, context));
+        updates.Add(() => ((FontIcon)aspectOverflow.Icon).Glyph = model.VideoFitGlyph);
+        AddAspectItems(aspectOverflow.Items);
+        overflowGroup.Add(aspectOverflow);
+        var fullScreen = AddBarOverflow(items, Strings.Get("Vm_Fullscreen.Text"), "\uE740", model.ToggleFullScreenCommand,
+            () => model.CanFullScreen, TransportControl.FullScreen, context: context);
+        fullScreen.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = VirtualKey.F11, Modifiers = VirtualKeyModifiers.None });
+        AddBarOverflow(items, Strings.Get("Menu_Settings.Text"), "\uE713", null,
+            () => true, TransportControl.Settings, showSettingsPanel, context);
+        AddBarOverflow(items, Strings.Get("Menu_Subtitles.Text"), "\uED1E", null,
+            () => model.CanShowTracks, TransportControl.Tracks, () => showBarFlyout(TransportControl.Tracks), context);
+        AddToggle(items, Strings.Get("Menu_Lyrics.Text"), "\uF12E", model.ToggleSidebarCommand, () => model.ShowLyrics,
+            () => model.CanShowSidebar, () => ExtensionRegistry.HasSidebar, control: TransportControl.Lyrics, context: context);
+        AddToggle(items, Strings.Get("Menu_Queue.Text"), "\uE90B", model.ToggleQueueCommand, () => model.ShowQueue,
+            () => model.HasMultipleFiles, () => true, control: TransportControl.Queue, shortcut: "Ctrl+Q", context: context);
+        AddSeparator(items);
+
+        var speedMenu = Submenu(items, Strings.Get("Menu_Playback_Speed.Text"), "\uEC57", () => model.CanUseAdvanced,
+            () => !OnBar(TransportControl.Speed, context));
+        overflowGroup.Add(speedMenu);
+        AddSpeedItems(speedMenu.Items);
+
+        // Right-click only: the aspect submenu is always shown there, since that menu treats every control as overflow.
+        if (context)
+        {
+            var aspectRatio = Submenu(items, Strings.Get("Menu_Aspect_Ratio.Text"), "\uE799", () => model.CanSetVideoFit);
+            updates.Add(() => ((FontIcon)aspectRatio.Icon).Glyph = model.VideoFitGlyph);
+            AddAspectItems(aspectRatio.Items);
+        }
+    }
+
+    // Shared by the Speed submenu and the Speed bar flyout, so both stay in step.
+    private void AddSpeedItems(IList<MenuFlyoutItemBase> items)
+    {
+        foreach (var (label, value) in new[]
+        {
+            ("0.25x", 0.25), ("0.5x", 0.5), ("0.75x", 0.75), (Strings.Get("Menu_Speed_Normal.Text"), 1.0),
+            ("1.25x", 1.25), ("1.5x", 1.5), ("2x", 2.0)
+        })
+        {
+            var target = value;
+            Radio(items, label, null, model.SelectSpeedCommand, value.ToString("0.##", CultureInfo.InvariantCulture),
+                () => Math.Abs(model.PlaybackSpeed - target) < 0.01);
+        }
+        items.Add(new MenuFlyoutSeparator());
+        AddToggle(items, Strings.Get("Menu_Preserve_Pitch.Text"), null, model.TogglePreservePitchCommand,
+            () => model.IsPitchPreserved, () => model.CanUseAdvanced, () => true);
+    }
+
+    private void ComposeShareAndFile(IList<MenuFlyoutItemBase> items, bool context)
+    {
+        // Share, Cast
+        AddBarOverflow(items, Strings.Get("Menu_Share.Text"), "\uE72D", null,
+            () => model.CanOpenFileLocation, TransportControl.Share, ShareCurrentMedia, context);
+        AddBarOverflow(items, Strings.Get("Menu_Cast.Text"), "\uEC15", null,
+            () => model.HasMedia, TransportControl.Cast, () => CastFlyoutHelper.ShowCastFlyout(Options.Target ?? Context.Target, model), context);
+
+        AddSeparator(items);
+
+        // Open file location, Properties
+        AddBarOverflow(items, Strings.Get("Menu_Open_File_Location.Text"), "\uEC50", model.OpenFileLocationCommand,
+            () => model.CanOpenFileLocation, TransportControl.OpenFileLocation, context: context);
+        foreach (var (host, item) in ExtensionMenuRegistry.Items)
+        {
+            var entry = (host, item);
+            Add(items, item.Title, item.Glyph ?? "\uE8A5", new RelayCommand(() => model.RunExtensionRequest(() => entry.host.Invoke(entry.item.Command, CurrentPathPayload(model)))),
+                enabled: () => model.HasMedia, shortcutText: () => ExtensionMenuRegistry.ShortcutText(entry.item.Shortcut));
+        }
+    }
+
+    // Extension menu items act on the file that is playing, so the path is sent with the request.
+    private static System.Text.Json.JsonElement? CurrentPathPayload(PlayerViewModel model) =>
+        System.Text.Json.JsonSerializer.SerializeToElement(new { path = model.CurrentFilePath });
+
+    private void ComposeShowMore(IList<MenuFlyoutItemBase> items, bool context)
+    {
+        // Show more options >
+        var moreSub = Submenu(items, Strings.Get("Menu_Show_More.Text"), "\uE712", () => true);
+        Add(moreSub.Items, Strings.Get("Menu_Video_Settings.Text"), "\uE714", new RelayCommand(ShowVideoSettingsFlyout),
+            enabled: () => model.CanUseAdvanced);
+        Add(moreSub.Items, Strings.Get("Menu_Open_With.Text"), "\uE8E5", new RelayCommand(OpenCurrentWith),
+            enabled: () => model.CanOpenFileLocation);
+        moreSub.Items.Add(new MenuFlyoutSeparator());
+
+        // Visuals >
+        var visuals = Submenu(moreSub.Items, Strings.Get("Menu_Visuals.Text"), "\uEDA8", () => model.CanVisualise,
+            () => model.CanVisualise && model.Properties?.IsVideo != true);
+        AddToggle(visuals.Items, Strings.Get("Menu_Visualiser_Mode.Text"), null, model.ToggleVisualiserModeCommand,
+            () => model.VisualiserMode, () => model.CanVisualise, () => true);
+        visuals.Items.Add(new MenuFlyoutSeparator());
+        foreach (var (label, effect) in new[]
+        {
+            (Strings.Get("Menu_No_Visualiser.Text"), AudioVisualisation.AlbumArt),
+            (Strings.Get("Menu_Bars.Text"), AudioVisualisation.Bars),
+            (Strings.Get("Menu_Waves.Text"), AudioVisualisation.Ambience),
+            (Strings.Get("Menu_Alchemy.Text"), AudioVisualisation.Alchemy),
+            (Strings.Get("Menu_Panoptic.Text"), AudioVisualisation.Plenoptic)
+        })
+            Radio(visuals.Items, label, null, model.ChangeVisualisationCommand, effect.ToString(),
+                () => model.Visualisation == effect);
+
+        var customStartIndex = visuals.Items.Count;
+        updates.Add(() =>
+        {
+            while (visuals.Items.Count > customStartIndex)
+                visuals.Items.RemoveAt(visuals.Items.Count - 1);
+
+            if (!ExtensionRegistry.Handles(VisualiserRequests.Menu)) return;
+            visuals.Items.Add(new MenuFlyoutSeparator());
+            visuals.Items.Add(new MenuFlyoutItem
+            {
+                Text = Strings.Get("Menu_Add_Visualiser.Text"),
+                Command = new RelayCommand(() => _ = ExtensionRegistry.InvokeFirst(VisualiserRequests.AddPreset))
+            });
+        });
+
+
+        // Sound profile >
+        var soundProfile = Submenu(moreSub.Items, Strings.Get("Menu_Sound_Profile.Text"), "\uE9E9", () => model.CanUseAdvanced);
+        var presetItems = new List<MenuFlyoutItemBase>();
+        foreach (var (label, profile) in new[]
+        {
+            (Strings.Get("Menu_Profile_Off.Text"), SoundProfile.Off), (Strings.Get("Menu_Profile_Flat.Text"), SoundProfile.Flat), (Strings.Get("Menu_Profile_Bass.Text"), SoundProfile.BassBoost),
+            (Strings.Get("Menu_Profile_Vocal.Text"), SoundProfile.Vocal), (Strings.Get("Menu_Profile_Treble.Text"), SoundProfile.TrebleBoost),
+            (Strings.Get("Menu_Profile_Night.Text"), SoundProfile.NightMode), (Strings.Get("Menu_Profile_Cinema.Text"), SoundProfile.Cinema)
+        })
+        {
+            var before = soundProfile.Items.Count;
+            Radio(soundProfile.Items, label, null, model.SelectSoundProfileCommand, profile.ToString(),
+                () => model.SoundProfile == profile);
+            presetItems.AddRange(soundProfile.Items.Skip(before));
+        }
+        var eqSep = new MenuFlyoutSeparator();
+        soundProfile.Items.Add(eqSep);
+        updates.Add(() =>
+        {
+            var installed = model.IsEqualiserInstalled;
+            var presetVisibility = installed.ToVisibility();
+            foreach (var item in presetItems) item.Visibility = presetVisibility;
+            eqSep.Visibility = presetVisibility;
+        });
+        Add(soundProfile.Items, Strings.Get("Menu_Equaliser.Text"), "\uE9E9", model.OpenEqualiserCommand,
+            enabled: () => model.IsEqualiserInstalled, visible: () => model.IsEqualiserInstalled, shortcut: "Ctrl+Shift+E");
+        Add(soundProfile.Items, Strings.Get("Menu_Install_Equaliser.Text"), "\uE896", model.InstallEqualiserCommand,
+            enabled: () => true, visible: () => !model.IsEqualiserInstalled);
+
+        // Take snapshot > & Convert...
+        var snapshotSub = Submenu(moreSub.Items, Strings.Get("Menu_Take_Snapshot.Text"), "\uE722", () => model.CanSetVideoFit && model.CanUseAdvanced);
+        Add(snapshotSub.Items, Strings.Get("Menu_Copy_Clipboard.Text"), "\uE8C8", model.CopySnapshotCommand,
+            enabled: () => model.CanSetVideoFit && model.CanUseAdvanced);
+        Add(snapshotSub.Items, Strings.Get("Menu_Save_As.Text"), "\uE74E", model.SaveSnapshotAsCommand,
+            enabled: () => model.CanSetVideoFit && model.CanUseAdvanced, shortcut: "Shift+S");
+
+        // MPV tools items, moved directly into Show more options. Hidden unless advanced mode is available.
+        moreSub.Items.Add(new MenuFlyoutSeparator());
+        var advancedSub = Submenu(moreSub.Items, Strings.Get("Menu_Advanced_Features.Text"), "\uE90F", () => model.CanUseAdvanced);
+        var pluginsMenu = Submenu(advancedSub.Items, Strings.Get("Menu_Mpv_Plugins.Text"), "\uE74C", () => model.CanUseAdvanced);
+        Add(pluginsMenu.Items, Strings.Get("Menu_Add_Mpv_Plugin.Text"), "\uE710", model.AddMpvPluginCommand);
+        Add(pluginsMenu.Items, Strings.Get("Menu_Open_Plugins_Folder.Text"), "\uE838", model.OpenMpvPluginsFolderCommand);
+        foreach (var group in AdvancedPlaybackActions.All.Where(IsMpvToolAction).GroupBy(action => action.Group))
+        {
+            var submenu = Submenu(advancedSub.Items, GroupTitle(group.Key), group.First().Glyph,
+                () => model.CanUseAdvanced && group.Any(a => model.CanRunAdvancedAction(a)));
+            foreach (var action in group)
+                Add(submenu.Items, Strings.Get(action.Label + ".Text"), action.Glyph, model.RunAdvancedActionCommand, action,
+                    () => model.CanRunAdvancedAction(action));
+            if (group.Key == "Frames and repeat")
+                Add(submenu.Items, Strings.Get("Menu_Clear_Ab_Loop.Text"), "\uE8EE", model.ClearAbLoopCommand,
+                    enabled: () => model.CanUseAdvanced);
+        }
+        Add(advancedSub.Items, Strings.Get("Menu_Console.Text"), "\uE756", model.RequestAdvancedConsoleCommand,
+            enabled: () => model.CanUseAdvanced);
+    }
+
+    private void ShareCurrentMedia() => model.Run(ShareCurrent);
+
+    internal Task ShareCurrent() => ShareService.ShareFileAsync(owner, model.Properties?.Path ?? "", model.Properties?.Title ?? "");
+
+    private static string GroupTitle(string group) => group switch
+    {
+        "Tracks and chapters" => Strings.Get("Menu_Group_Tracks.Text"),
+        "Subtitles and audio" => Strings.Get("Menu_Group_Subs_Audio.Text"),
+        "Video adjustments" => Strings.Get("Menu_Group_Video.Text"),
+        "Frames and repeat" => Strings.Get("Menu_Group_Frames.Text"),
+        _ => group
+    };
+
+    private static bool IsMpvToolAction(AdvancedPlaybackAction action) =>
+        action.Group != "Video adjustments" && action.Group != "Tracks and chapters" && action.Group != "Subtitles and audio" &&
+        action.Label is not ("Action_Toggle_Sub_Visibility" or "Action_Larger_Subs" or "Action_Smaller_Subs") &&
+        action.Command is not ("cycle mute" or "set loop-file inf" or "set loop-file no" or "cycle aid" or "cycle sid" or "set sid auto" or "set sid no");
+
+    private void ShowVideoSettingsFlyout() => showVideoPanel();
+
+    private void OpenCurrentWith() => new WindowsMediaPropertyStorage(owner).OpenWithDialog(model.CurrentFilePath);
+
+    private void ShowCustomAspectFlyout()
+    {
+        var anchor = Context.Target ?? Options.Target;
+        if (anchor?.XamlRoot == null) return;
+        CustomAspectFlyout.Show(model, anchor);
+    }
+
+    private void AddSubtitleMenu(IList<MenuFlyoutItemBase> items)
+    {
+        object? previousSubtitles = null;
+        void Rebuild()
+        {
+            items.Clear();
+            if (model.CanSelectSubtitleTracks)
+            {
+                FillTracks(items, model.SubtitleTracks, model.SelectSubtitleTrackCommand);
+                items.Add(new MenuFlyoutSeparator());
+            }
+            var load = new MenuFlyoutItem
+            {
+                Text = Strings.Get("Menu_Load_Subtitle.Text"),
+                Icon = Icon("\uE8B7"),
+                Command = model.LoadExternalSubtitleCommand
+            };
+            items.Add(load);
+        }
+        Rebuild();
+        updates.Add(() =>
+        {
+            if (!ReferenceEquals(previousSubtitles, model.SubtitleTracks))
+            {
+                previousSubtitles = model.SubtitleTracks;
+                Rebuild();
+            }
+        });
+    }
+
+    private readonly SubtitleFlyout subtitleFlyout;
+
+    private void AddAudioTrackMenu(IList<MenuFlyoutItemBase> items, bool withIcons = true)
+    {
+        object? previousAudio = null;
+        updates.Add(() =>
+        {
+            if (!ReferenceEquals(previousAudio, model.AudioTracks))
+            {
+                previousAudio = model.AudioTracks;
+                FillTracks(items, model.AudioTracks, model.SelectAudioTrackCommand, withIcons: withIcons);
+                items.Insert(1, new MenuFlyoutSeparator());
+            }
+        });
+    }
+
+    private void AddVideoTrackMenu(IList<MenuFlyoutItemBase> items)
+    {
+        object? previousVideo = null;
+        updates.Add(() =>
+        {
+            if (!ReferenceEquals(previousVideo, model.VideoTracks))
+            {
+                previousVideo = model.VideoTracks;
+                FillTracks(items, model.VideoTracks, model.SelectVideoTrackCommand, includeOff: false);
+            }
+        });
+    }
+
+    private void AddTracks(IList<MenuFlyoutItemBase> items)
+    {
+        var audio = Submenu(items, Strings.Get("Menu_Audio_Track.Text"), "\uED1F", () => model.CanSelectAudioTracks);
+        var subtitles = Submenu(items, Strings.Get("Menu_Subtitles.Text"), "\uED1E", () => model.CanUseAdvanced);
+        AddAudioTrackMenu(audio.Items);
+        AddSubtitleMenu(subtitles.Items);
+    }
+
+    private static void FillTracks(IList<MenuFlyoutItemBase> items, IReadOnlyList<PlaybackTrack> tracks, ICommand command, bool includeOff = true, bool withIcons = true)
+    {
+        items.Clear();
+        var group = Guid.NewGuid().ToString();
+        if (includeOff)
+        {
+            items.Add(new RadioMenuFlyoutItem
+            {
+                Text = Strings.Get("Menu_Off.Text"), IsChecked = !tracks.Any(track => track.IsSelected),
+                Command = command, CommandParameter = "no", GroupName = group
+            });
+        }
+        foreach (var track in tracks)
+            items.Add(new RadioMenuFlyoutItem
+            {
+                Text = track.Label, Icon = withIcons ? Icon("\uED1F") : null, IsChecked = track.IsSelected,
+                Command = command, CommandParameter = track.Id.ToString(CultureInfo.InvariantCulture),
+                GroupName = group
+            });
+    }
+
+    private void AddFit(IList<MenuFlyoutItemBase> items)
+    {
+        foreach (var (label, glyph, mode) in new[]
+        {
+            (Strings.Get("Menu_Fit_Window.Text"), "\uE799", VideoFitMode.Fit), (Strings.Get("Menu_Zoom_Fill.Text"), "\uE740", VideoFitMode.Fill),
+            (Strings.Get("Menu_Zoom_Height.Text"), "\uE74A", VideoFitMode.Height), (Strings.Get("Menu_Zoom_Width.Text"), "\uE746", VideoFitMode.Width),
+            (Strings.Get("Menu_Stretch.Text"), "\uE9A6", VideoFitMode.Stretch), (Strings.Get("Menu_Rendered_Size.Text"), "\uE1D9", VideoFitMode.Original)
+        })
+        {
+            var radio = Radio(items, label, glyph, model.SelectVideoFitCommand, mode.ToString(), () => model.FitMode == mode);
+            if (mode == VideoFitMode.Fill) radio.KeyboardAcceleratorTextOverride = "Ctrl+Shift+Z";
+        }
+    }
+
+    private const string AudioCdGlyph = "\uF414";
+
+    // Audio CD uses the media player icon font. Other glyphs keep the default icon font.
+    private static FontIcon Icon(string glyph)
+    {
+        var icon = new FontIcon { Glyph = glyph };
+        if (glyph == AudioCdGlyph) icon.FontFamily = (FontFamily)Application.Current.Resources["MediaPlayerIcons"];
+        return icon;
+    }
+
+    private void Add(IList<MenuFlyoutItemBase> items, string text, string glyph, ICommand? command = null,
+        object? parameter = null, Func<bool>? enabled = null, Action<MenuFlyoutItem>? update = null,
+        Func<bool>? visible = null, bool allowDisabled = false, string? shortcut = null, Func<string?>? shortcutText = null)
+    {
+        var item = new MenuFlyoutItem { Text = text, Icon = Icon(glyph), Command = command, CommandParameter = parameter };
+        items.Add(item);
+        updates.Add(() =>
+        {
+            var isEnabled = enabled?.Invoke() ?? true;
+            var isVisible = visible?.Invoke() ?? true;
+            var keys = shortcutText?.Invoke() ?? shortcut;
+            if (keys != null) item.KeyboardAcceleratorTextOverride = keys;
+            item.IsEnabled = isEnabled;
+            item.Visibility = (isVisible && (allowDisabled || isEnabled)).ToVisibility();
+            update?.Invoke(item);
+        });
+    }
+
+    private MenuFlyoutItem AddBarOverflow(IList<MenuFlyoutItemBase> items, string text, string glyph, ICommand? command,
+        Func<bool> enabled, TransportControl control, Action? action = null, bool context = false)
+    {
+        var item = new MenuFlyoutItem { Text = text, Icon = Icon(glyph), Command = command };
+        if (action != null) item.Click += (_, _) => action();
+        items.Add(item);
+        overflowGroup.Add(item);
+        updates.Add(() =>
+        {
+            item.IsEnabled = enabled();
+            item.Visibility = (!OnBar(control, context)).ToVisibility();
+        });
+        return item;
+    }
+
+    private void AddToggle(IList<MenuFlyoutItemBase> items, string text, string? glyph, ICommand command,
+        Func<bool> isChecked, Func<bool> enabled, Func<bool> visible, bool allowDisabled = false, TransportControl? control = null, string? shortcut = null, bool context = false)
+    {
+        var toggle = new ToggleMenuFlyoutItem { Text = text, Icon = glyph != null ? Icon(glyph) : null, Command = command };
+        items.Add(toggle);
+        if (control != null) overflowGroup.Add(toggle);
+        updates.Add(() =>
+        {
+            if (shortcut != null) toggle.KeyboardAcceleratorTextOverride = shortcut;
+            var isEnabled = enabled();
+            toggle.IsChecked = isChecked();
+            toggle.IsEnabled = isEnabled;
+            toggle.Visibility = (visible() && (allowDisabled || isEnabled) && (control is not { } c || !OnBar(c, context))).ToVisibility();
+        });
+    }
+
+    private MenuFlyoutSubItem Submenu(IList<MenuFlyoutItemBase> items, string text, string? glyph, Func<bool>? enabled = null, Func<bool>? visible = null)
+    {
+        var item = new MenuFlyoutSubItem { Text = text, Icon = glyph != null ? Icon(glyph) : null };
+        items.Add(item);
+        updates.Add(() =>
+        {
+            var isEnabled = enabled?.Invoke() ?? true;
+            var isVisible = visible?.Invoke() ?? true;
+            item.IsEnabled = isEnabled;
+            item.Visibility = (isVisible && isEnabled).ToVisibility();
+        });
+        return item;
+    }
+
+    // Shared by the Aspect ratio submenu and the standalone zoom-to-fill flyout.
+    private void AddAspectItems(IList<MenuFlyoutItemBase> items)
+    {
+        Radio(items, Strings.Get("Menu_Aspect_Fit.Text"), null, model.SelectVideoFitCommand, VideoFitMode.Fit.ToString(),
+            () => model.FitMode == VideoFitMode.Fit);
+        Radio(items, Strings.Get("Menu_Aspect_Fill.Text"), null, model.SelectVideoFitCommand, VideoFitMode.Fill.ToString(),
+            () => model.FitMode == VideoFitMode.Fill);
+        items.Add(new MenuFlyoutSeparator());
+        var auto = AdvancedPlaybackActions.All.First(a => a.Label == "Action_Aspect_Auto");
+        AspectRadio(items, Strings.Get("Action_Aspect_Auto.Text"), model, auto, "-1");
+        foreach (var action in AdvancedPlaybackActions.All.Where(a => a.Group == "Video adjustments" && a.Label.StartsWith("Action_Aspect_", StringComparison.Ordinal) && a.Label != "Action_Aspect_Auto" && a.Label != "Action_Aspect_Custom"))
+            AspectRadio(items, Strings.Get(action.Label + ".Text"), model, action, action.Command["set video-aspect-override ".Length..]);
+        var custom = new MenuFlyoutItem { Text = Strings.Get("Menu_Aspect_Custom.Text"), Command = new RelayCommand(ShowCustomAspectFlyout) };
+        items.Add(custom);
+        updates.Add(() => custom.IsEnabled = model.CanSetVideoFit);
+    }
+
+    private void AspectRadio(IList<MenuFlyoutItemBase> items, string text, PlayerViewModel model, AdvancedPlaybackAction action, string value)
+    {
+        var item = new RadioMenuFlyoutItem
+        {
+            Text = text,
+            Command = model.RunAdvancedActionCommand,
+            CommandParameter = action,
+            GroupName = items.GetHashCode().ToString(CultureInfo.InvariantCulture)
+        };
+        items.Add(item);
+        updates.Add(() => item.IsChecked = model.AspectOverride == value);
+    }
+
+    private RadioMenuFlyoutItem Radio(IList<MenuFlyoutItemBase> items, string text, string? glyph, ICommand command, string parameter, Func<bool> selected)
+    {
+        var item = new RadioMenuFlyoutItem
+        {
+            Text = text,
+            Icon = glyph != null ? Icon(glyph) : null,
+            Command = command,
+            CommandParameter = parameter,
+            GroupName = items.GetHashCode().ToString(CultureInfo.InvariantCulture)
+        };
+        items.Add(item);
+        updates.Add(() => item.IsChecked = selected());
+        return item;
+    }
+
+    private void OnChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (!Options.IsOpen && !Context.IsOpen && !Tracks.IsOpen && !Subtitles.IsOpen &&
+            args.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.Duration) or nameof(PlayerViewModel.Elapsed))
+            return;
+        Refresh();
+    }
+    private void Refresh()
+    {
+        foreach (var update in updates) update();
+    }
+    public void Dispose() => model.PropertyChanged -= OnChanged;
+}

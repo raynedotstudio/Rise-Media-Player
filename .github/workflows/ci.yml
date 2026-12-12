@@ -28,8 +28,8 @@ run-name: ${{ github.event_name == 'pull_request' && 'RiseMP PR Validation' || '
 env:
   WORKING_DIR: ${{ github.workspace }}
   SOLUTION_PATH: '${{ github.workspace }}\rise-media-suite.sln'
-  PACKAGE_PROJECT_DIR: '${{ github.workspace }}\apps\risems-app-core'
-  PACKAGE_PROJECT_PATH: '${{ github.workspace }}\apps\risems-app-core\risems-app-core.csproj'
+  PACKAGE_PROJECT_DIR: '${{ github.workspace }}\apps\Rise.Player.App'
+  PACKAGE_PROJECT_PATH: '${{ github.workspace }}\apps\Rise.Player.App\Rise.Player.App.csproj'
   AUTOMATED_TESTS_ARCHITECTURE: 'x64'
   AUTOMATED_TESTS_CONFIGURATION: 'Release'
   # AUTOMATED_TESTS_PROJECT_DIR: '${{ github.workspace }}\tests\Files.InteractionTests'
@@ -37,7 +37,7 @@ env:
   # AUTOMATED_TESTS_ASSEMBLY_DIR: '${{ github.workspace }}\artifacts\TestsAssembly'
   ARTIFACTS_STAGING_DIR:  '${{ github.workspace }}\artifacts'
   APPX_PACKAGE_DIR: '${{ github.workspace }}\artifacts\AppxPackages'
-  APPX_SELFSIGNED_CERT_PATH: '${{ github.workspace }}\apps\risems-app-core\Rise.App_TemporaryKey.pfx'
+  APPX_SELFSIGNED_CERT_PATH: '${{ github.workspace }}\apps\Rise.Player.App\Rise.App_TemporaryKey.pfx'
   WINAPPDRIVER_EXE86_PATH: 'C:\Program Files (x86)\Windows Application Driver\WinAppDriver.exe'
   WINAPPDRIVER_EXE64_PATH: 'C:\Program Files\Windows Application Driver\WinAppDriver.exe'
 

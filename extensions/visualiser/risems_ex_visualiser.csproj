@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\Directory.Build.props" />
+  <PropertyGroup>
+	<RootNamespace>Rise.Visualiser</RootNamespace>
+	<AssemblyName>risems_ex_visualiser</AssemblyName>
+	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+	<ProjectReference Include="..\..\extensibility\Rise.Extensibility\Rise.Extensibility.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+	<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <RmpxPackageName>risems-ex-visualiser</RmpxPackageName>
+    <RmpxAssemblies>risems_ex_visualiser</RmpxAssemblies>
+    <RmpxExtras></RmpxExtras>
+  </PropertyGroup>
+  <Import Project="..\tools\Rmpx.targets" />
+</Project>

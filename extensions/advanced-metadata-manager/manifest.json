@@ -1,0 +1,8 @@
+{
+  "id": "risems-ex-amm",
+  "name": "Advanced Metadata Manager",
+  "version": "0.2.0.8",
+  "apiVersion": 2,
+  "entry": "risems-ex-amm.dll",
+  "glyph": "F0E3"
+}
