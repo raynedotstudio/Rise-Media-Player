@@ -2,7 +2,7 @@ using System;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
-using Rise.Extensibility;
+using Rise.Player.Extensions;
 
 [assembly: RiseExtension(typeof(Rise.Amm.AmmExtension))]
 

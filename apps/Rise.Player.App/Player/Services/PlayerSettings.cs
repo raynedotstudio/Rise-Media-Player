@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Rise.App.Player.Services;
 using Windows.Foundation.Collections;
 using Windows.Storage;
 
@@ -12,6 +13,7 @@ namespace Rise.App.Player;
 // so a damaged or unavailable settings store never stops the app from starting.
 internal static class PlayerSettings
 {
+    private const string SettingsLogFile = "settings.log";
     private const string KeyVisualisation = "Player.Visualisation";
     private const string KeyVisualiserMode = "Player.VisualiserMode";
     private const string KeyAppTheme = "App.Theme";
@@ -22,6 +24,8 @@ internal static class PlayerSettings
     private const string KeyCustomVisualiserColours = "Player.CustomVisualiserColours";
     private const string KeySidebarWidth = "Player.SidebarWidth";
     private const string KeySidebarLayout = "Player.SidebarLayout";
+    private const string KeyLibraryFolders = "Player.Library.Folders";
+    // Legacy keys from the split music and video lists. Read for migration only.
     private const string KeyMusicLibraryFolders = "Player.Library.MusicFolders";
     private const string KeyVideoLibraryFolders = "Player.Library.VideoFolders";
     private const string KeyContentHubSidebarWidth = "Player.ContentHubSidebarWidth";
@@ -65,7 +69,6 @@ internal static class PlayerSettings
     private const string KeyAnimatedArt = "Library.AnimatedArt";
     private const string KeyArtistInfo = "Internet.ArtistInfo";
     private const string KeySimilarArtists = "Internet.SimilarArtists";
-    private const string KeyArtistMusicVideos = "Internet.ArtistMusicVideos";
     private const string KeyControlsShowWhenPaused = "Player.Controls.ShowWhenPaused";
     private const string KeyControlsDismissSeconds = "Player.Controls.DismissSeconds";
     internal const int DefaultControlsDismissSeconds = 3;
@@ -103,15 +106,17 @@ internal static class PlayerSettings
             if (Values.TryGetValue(key, out var raw) && raw is T value)
                 return normalise is null ? value : normalise(value);
         }
-        catch { }
+        catch (Exception ex) { LogFailure($"Could not read '{key}'", ex); }
         return fallback;
     }
 
     private static void Write(string key, object value)
     {
         try { Values[key] = value; }
-        catch { }
+        catch (Exception ex) { LogFailure($"Could not save '{key}'", ex); }
     }
+
+    private static void LogFailure(string message, Exception ex) => AppLog.Append(SettingsLogFile, $"{message}: {ex}");
 
     // A flag that is on unless explicitly stored as false.
     private static bool ReadFlagDefaultOn(string key) => ReadFlagDefaultOn(Values, key);
@@ -340,7 +345,7 @@ internal static class PlayerSettings
                 BlurRadius: ReadInt(v, "Subtitle.BlurRadius", d.BlurRadius, 0, 30),
                 FontFamily: v.TryGetValue("Subtitle.FontFamily", out var ff) && ff is string ffs ? ffs : d.FontFamily);
         }
-        catch { return d; }
+        catch (Exception ex) { LogFailure("Could not read subtitle style", ex); return d; }
     }
 
     internal static void SaveSubtitleStyle(SubtitleStyle style)
@@ -363,7 +368,7 @@ internal static class PlayerSettings
             v["Subtitle.BlurRadius"] = style.BlurRadius;
             v["Subtitle.FontFamily"] = style.FontFamily;
         }
-        catch { }
+        catch (Exception ex) { LogFailure("Could not save subtitle style", ex); }
     }
 
     private static int ReadInt(IPropertySet v, string key, int fallback, int min, int max) =>
@@ -442,10 +447,6 @@ internal static class PlayerSettings
 
     internal static void SaveSimilarArtists(bool enabled) => Write(KeySimilarArtists, enabled);
 
-    internal static bool LoadArtistMusicVideos() => LoadInternetArtistArt() && Read(KeyArtistMusicVideos, false);
-
-    internal static void SaveArtistMusicVideos(bool enabled) => Write(KeyArtistMusicVideos, enabled);
-
     // Animated album and artist art from Apple Music. Only applies when internet artist art is on.
     internal static bool LoadAnimatedArt() => ReadFlagDefaultOn(KeyAnimatedArt);
 
@@ -470,7 +471,7 @@ internal static class PlayerSettings
                     result[line[..tab]] = ms;
             }
         }
-        catch { }
+        catch (Exception ex) { LogFailure("Could not read per-file positions", ex); }
         return result;
     }
 
@@ -514,7 +515,7 @@ internal static class PlayerSettings
                     ReadFlagDefaultOn(v, KeyAmmShowProperties),
                     ReadFlagDefaultOn(v, KeyAmmShowConvert));
         }
-        catch { return (true, true, true); }
+        catch (Exception ex) { LogFailure("Could not read AMM menu settings", ex); return (true, true, true); }
     }
 
     internal static void SaveAmmContextMenu(bool showMenu, bool showProperties, bool showConvert)
@@ -526,7 +527,7 @@ internal static class PlayerSettings
             v[KeyAmmShowProperties] = showProperties;
             v[KeyAmmShowConvert] = showConvert;
         }
-        catch { }
+        catch (Exception ex) { LogFailure("Could not save AMM menu settings", ex); }
     }
 
     // Colours are on for every source except the built-in visualiser palette.
@@ -578,27 +579,39 @@ internal static class PlayerSettings
         SidebarLayoutChanged?.Invoke();
     }
 
-    internal static List<string> LoadMusicLibraryFolders() => ReadFolderList(KeyMusicLibraryFolders, Environment.SpecialFolder.MyMusic);
-
-    internal static void SaveMusicLibraryFolders(List<string> folders) => Write(KeyMusicLibraryFolders, string.Join('\n', folders));
-
-    internal static List<string> LoadVideoLibraryFolders() => ReadFolderList(KeyVideoLibraryFolders, Environment.SpecialFolder.MyVideos);
-
-    internal static void SaveVideoLibraryFolders(List<string> folders) => Write(KeyVideoLibraryFolders, string.Join('\n', folders));
-
-    // A never-saved key seeds the Windows library folder. An explicitly saved empty list is kept.
-    private static List<string> ReadFolderList(string key, Environment.SpecialFolder defaultFolder)
+    // Reads the single library folder list. Older builds kept music and video folders under separate keys, so both are merged.
+    internal static List<string> LoadLibraryFolders()
     {
-        if (!Values.ContainsKey(key))
+        if (!Values.ContainsKey(KeyLibraryFolders) && !Values.ContainsKey(KeyMusicLibraryFolders) && !Values.ContainsKey(KeyVideoLibraryFolders))
         {
-            var seeded = Environment.GetFolderPath(defaultFolder);
-            return string.IsNullOrWhiteSpace(seeded) ? new List<string>() : new List<string> { seeded };
+            var seeded = new List<string>();
+            AddIfPresent(seeded, Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
+            AddIfPresent(seeded, Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+            return seeded;
         }
 
-        return (Read<string?>(key, null) ?? string.Empty)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        var folders = ReadFolderKey(KeyLibraryFolders)
+            .Concat(ReadFolderKey(KeyMusicLibraryFolders))
+            .Concat(ReadFolderKey(KeyVideoLibraryFolders))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        return folders;
+    }
+
+    internal static void SaveLibraryFolders(List<string> folders)
+    {
+        Write(KeyLibraryFolders, string.Join('\n', folders));
+        Values.Remove(KeyMusicLibraryFolders);
+        Values.Remove(KeyVideoLibraryFolders);
+    }
+
+    private static IEnumerable<string> ReadFolderKey(string key) =>
+        (Read<string?>(key, null) ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static void AddIfPresent(List<string> folders, string path)
+    {
+        if (!string.IsNullOrWhiteSpace(path)) folders.Add(path);
     }
 
     internal static bool LoadLyricsInternetFallback() => ReadFlagDefaultOn(KeyLyricsInternetFallback);
@@ -639,9 +652,9 @@ internal static class PlayerSettings
             if (v.TryGetValue(KeyWindowWidth, out var w) && w is int width
                 && v.TryGetValue(KeyWindowHeight, out var h) && h is int height
                 && width >= MinWindowWidth && height >= MinWindowHeight)
-                return (width, height);
-        }
-        catch { }
+                    return (width, height);
+                }
+                catch (Exception ex) { LogFailure("Could not read window size", ex); }
         return null;
     }
 
@@ -653,7 +666,7 @@ internal static class PlayerSettings
             v[KeyWindowWidth] = width;
             v[KeyWindowHeight] = height;
         }
-        catch { }
+        catch (Exception ex) { LogFailure("Could not save window size", ex); }
     }
 
     internal static bool LoadHasSeenWelcome() => Read(KeyHasSeenWelcome, false);

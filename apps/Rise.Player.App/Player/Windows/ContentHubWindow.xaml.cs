@@ -29,7 +29,6 @@ public sealed partial class ContentHubWindow : Window
     private readonly Action<ElementTheme> onThemeChanged;
     private readonly Func<PlayerViewModel> playerForSettings;
     private SettingsView? settingsView;
-    private LibraryDebugPage? libraryDebugPage;
     private HubSongsPage? hubSongsPage;
     private HubAlbumsPage? hubAlbumsPage;
     private HubHomePage? hubHomePage;
@@ -296,20 +295,9 @@ public sealed partial class ContentHubWindow : Window
         MoveToTarget(drag.SectionId, drag.ItemId, itemId);
     }
 
-    // Moves the dragged item to the target's position in its section, which may be in another section.
     private void MoveToTarget(string sourceSection, string sourceId, string targetId)
     {
-        var targetSection = layout.FirstOrDefault(s => s.Items.Any(i => i.Id == targetId))?.Id;
-        if (targetSection is null) return;
-
-        var source = layout.First(s => s.Id == sourceSection);
-        var dest = layout.First(s => s.Id == targetSection);
-        var entry = source.Items.FirstOrDefault(i => i.Id == sourceId);
-        if (entry is null) return;
-        source.Items.Remove(entry);
-        var index = dest.Items.FindIndex(i => i.Id == targetId);
-        dest.Items.Insert(index < 0 ? dest.Items.Count : index, entry);
-        CommitLayout();
+        if (SidebarLayoutEditor.MoveToTarget(layout, sourceSection, sourceId, targetId)) CommitLayout();
     }
 
     private MenuFlyout BuildItemMenu(string sectionId, string itemId)
@@ -319,10 +307,10 @@ public sealed partial class ContentHubWindow : Window
         var last = section.Items.Count - 1;
 
         var flyout = new MenuFlyout();
-        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveTop.Text"), "\uE898", index > 0, () => MoveItem(sectionId, itemId, MoveKind.Top)));
-        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveUp.Text"), "\uE70E", index > 0, () => MoveItem(sectionId, itemId, MoveKind.Up)));
-        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveDown.Text"), "\uE70D", index < last, () => MoveItem(sectionId, itemId, MoveKind.Down)));
-        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveBottom.Text"), "\uE896", index < last, () => MoveItem(sectionId, itemId, MoveKind.Bottom)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveTop.Text"), "\uE898", index > 0, () => MoveItem(sectionId, itemId, SidebarMoveKind.Top)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveUp.Text"), "\uE70E", index > 0, () => MoveItem(sectionId, itemId, SidebarMoveKind.Up)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveDown.Text"), "\uE70D", index < last, () => MoveItem(sectionId, itemId, SidebarMoveKind.Down)));
+        flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_MoveBottom.Text"), "\uE896", index < last, () => MoveItem(sectionId, itemId, SidebarMoveKind.Bottom)));
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_Unpin.Text"), "\uE77A", true, () => HideItem(sectionId, itemId)));
         flyout.Items.Add(MenuItem(Strings.Get("SidebarMenu_RemoveSection.Text"), "\uF166", true, () => HideSection(sectionId)));
@@ -341,37 +329,20 @@ public sealed partial class ContentHubWindow : Window
         return mi;
     }
 
-    private enum MoveKind { Top, Up, Down, Bottom }
-
-    private void MoveItem(string sectionId, string itemId, MoveKind kind)
+    private void MoveItem(string sectionId, string itemId, SidebarMoveKind kind)
     {
-        var section = layout.First(s => s.Id == sectionId);
-        var index = section.Items.FindIndex(i => i.Id == itemId);
-        if (index < 0) return;
-        var entry = section.Items[index];
-        section.Items.RemoveAt(index);
-        var target = kind switch
-        {
-            MoveKind.Top => 0,
-            MoveKind.Up => Math.Max(0, index - 1),
-            MoveKind.Down => Math.Min(section.Items.Count, index + 1),
-            _ => section.Items.Count,
-        };
-        section.Items.Insert(target, entry);
-        CommitLayout();
+        if (SidebarLayoutEditor.Move(layout, sectionId, itemId, kind)) CommitLayout();
     }
 
     private void HideItem(string sectionId, string itemId)
     {
-        var section = layout.First(s => s.Id == sectionId);
-        var entry = section.Items.First(i => i.Id == itemId);
-        entry.Visible = false;
+        SidebarLayoutEditor.HideItem(layout, sectionId, itemId);
         CommitLayout();
     }
 
     private void HideSection(string sectionId)
     {
-        layout.First(s => s.Id == sectionId).Visible = false;
+        SidebarLayoutEditor.HideSection(layout, sectionId);
         CommitLayout();
     }
 
@@ -421,9 +392,6 @@ public sealed partial class ContentHubWindow : Window
                 break;
             case "settings":
                 ShowSettings();
-                break;
-            case "libraryDebug":
-                ShowLibraryDebug();
                 break;
             case "songs":
                 ShowHubPage(ref hubSongsPage, CreateSongsPage);
@@ -504,12 +472,6 @@ public sealed partial class ContentHubWindow : Window
         HubTitle.Visibility = Visibility.Collapsed;
     }
 
-    private void ShowLibraryDebug()
-    {
-        libraryDebugPage ??= new LibraryDebugPage(viewModel, hubSettings);
-        ShowHubContent(libraryDebugPage);
-    }
-
     private HubArtistsPage CreateArtistsPage()
     {
         var page = new HubArtistsPage(viewModel, hubSettings);
@@ -560,14 +522,14 @@ public sealed partial class ContentHubWindow : Window
 
     private void OnSongRowAlbumRequested(object? sender, LibraryHubEntry song)
     {
-        var album = Albums().FirstOrDefault(a => a.Paths.Intersect(song.Paths, StringComparer.OrdinalIgnoreCase).Any());
+        var album = LibraryHubEntries.FindAlbumContaining(Albums(), song);
         if (album is not null) OpenAlbumPage(album);
     }
 
-    // Finds the first album with this title, for the song menu's Show album item, which only carries the album name.
+    // The song menu's Show album item only carries the album name.
     private void OpenAlbumByName(string albumName)
     {
-        var album = Albums().FirstOrDefault(a => string.Equals(a.Title, albumName, StringComparison.OrdinalIgnoreCase));
+        var album = LibraryHubEntries.FindAlbumByTitle(Albums(), albumName);
         if (album is not null) OpenAlbumPage(album);
     }
 
@@ -589,16 +551,16 @@ public sealed partial class ContentHubWindow : Window
         if (content is not HubArtistDetailsPage) ClearArtistTint();
         if (content is not (HubArtistDetailsPage or AlbumDetailsPage)) ClearAdaptiveTheme();
         HubNav.IsBackEnabled = hubBackStack.Count > 0;
-        ShowChrome(homeVisible: false);
+        ShowChrome(homeVisible: false, showHubTitle: content is not (HubArtistDetailsPage or AlbumDetailsPage));
         PlayPageTransition(content, forward);
     }
 
-    // Switches between the home/coming-soon area and the hub frame. The title stays visible for both.
-    private void ShowChrome(bool homeVisible)
+    // Switches between the home/coming-soon area and the hub frame. Detail pages have their own large title, so the hub title is hidden for them.
+    private void ShowChrome(bool homeVisible, bool showHubTitle = true)
     {
         HomeContent.Visibility = homeVisible ? Visibility.Visible : Visibility.Collapsed;
         HubFrame.Visibility = homeVisible ? Visibility.Collapsed : Visibility.Visible;
-        HubTitle.Visibility = Visibility.Visible;
+        HubTitle.Visibility = showHubTitle ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Slides the incoming page in from the side it is navigating toward, with a fade.

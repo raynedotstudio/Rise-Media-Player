@@ -1,17 +1,10 @@
 using System.Globalization;
-using System.IO;
 using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
 public static class LibraryFolderHelper
 {
-    public static string GetFolderName(string path)
-    {
-        var name = Path.GetFileName(path.TrimEnd('\\', '/'));
-        return string.IsNullOrEmpty(name) ? path : name;
-    }
-
     public static string GetLocationSummary(int locations, int songs, int videos)
     {
         var locationText = locations == 1

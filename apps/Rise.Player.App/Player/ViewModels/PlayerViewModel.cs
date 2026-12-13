@@ -80,11 +80,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         if (playback is MpvPlaybackService mpv) mpv.WarmUp();
     }
 
-    // Loads every installed extension off the UI thread after startup, then refreshes bindings on the UI thread.
-    public void LoadExtensionsInBackground()
+    // Loads every installed extension off the UI thread, then refreshes bindings on the UI thread.
+    // Completes once the extensions are loaded, so a launch request can rely on them.
+    public Task LoadExtensionsInBackgroundAsync()
     {
         ExtensionRegistry.EventRaised += OnExtensionEventRaised;
-        _ = Task.Run(() =>
+        return Task.Run(() =>
         {
             ExtensionStore.LoadInstalled();
             dispatcher.Enqueue(() =>
@@ -101,11 +102,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         if (eventName == PlayerEvents.Seek && payload is { ValueKind: System.Text.Json.JsonValueKind.Object } seek
             && seek.TryGetProperty("positionMs", out var positionMs) && positionMs.TryGetDouble(out var ms))
+        {
             dispatcher.Enqueue(() => Seek(ms));
-            else if (eventName == PlayerEvents.ShowVisualisation)
-                dispatcher.Enqueue(OnShowVisualisationRequested);
-            else if (eventName == PlayerEvents.ReopenAsAlbumArt)
-                dispatcher.Enqueue(() => Run(OnReopenAsAlbumArtRequestedAsync));
+        }
+        else if (eventName == PlayerEvents.ShowVisualisation)
+        {
+            dispatcher.Enqueue(OnShowVisualisationRequested);
+        }
+        else if (eventName == PlayerEvents.ReopenAsAlbumArt)
+        {
+            dispatcher.Enqueue(() => Run(OnReopenAsAlbumArtRequestedAsync));
+        }
     }
 
     // Raised on the UI thread once extensions have reloaded after an install or removal.
@@ -263,7 +270,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             });
         }
         // A failed optical drive probe means no disc is shown as available, which is the safe default.
-        catch { }
+        catch (Exception ex)
+        {
+            AppLog.Append("crash.log", $"Optical drive probe failed: {ex}");
+        }
         finally { scanningDiscs = false; }
     }
     public Visibility BusyVisibility => IsBusy.ToVisibility();
@@ -271,7 +281,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     [ObservableProperty] public partial string Error { get; set; } = "";
     [ObservableProperty] public partial string StatusMessage { get; set; } = "";
 
+    // Plain status messages are not extension notices, so they keep the default icon.
+    partial void OnStatusMessageChanged(string value) => IsExtensionNotice = false;
+
     [ObservableProperty] public partial bool RestartPending { get; set; }
+
+    // Set when an extension is installed or removed, so the notice can show that extension's own icon.
+    [ObservableProperty] public partial string ExtensionNoticeGlyph { get; set; } = "";
+
+    [ObservableProperty] public partial bool IsExtensionNotice { get; set; }
 
     // Saved position offered to the user for the file that was just opened, in milliseconds. Zero when there is no offer.
     [ObservableProperty] public partial long ResumeOfferMs { get; set; }
@@ -358,14 +376,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
 
     private void UpdateCurrentChapter(double positionMs)
     {
-        ChapterItem? current = null;
-        foreach (var chapter in Chapters)
-        {
-            if (chapter.TimeMs > positionMs) break;
-            current = chapter;
-        }
+        var current = PlaybackTiming.ChapterAt(Chapters, positionMs);
         if (!Equals(CurrentChapter, current)) CurrentChapter = current;
-        var intro = current is { EndMs: > 0 } c && IsIntroTitle(c.Title) && positionMs < c.EndMs ? c : null;
+        var intro = PlaybackTiming.IntroAt(current, positionMs);
         if (!Equals(IntroChapter, intro))
         {
             IntroChapter = intro;
@@ -376,9 +389,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     // Set only while playback is inside a chapter whose title marks it as an intro.
     public ChapterItem? IntroChapter { get; private set; }
     public Visibility SkipIntroVisibility => (IntroChapter != null).ToVisibility();
-
-    private static bool IsIntroTitle(string title) =>
-        title.Contains("intro", StringComparison.OrdinalIgnoreCase) || title.Contains("opening", StringComparison.OrdinalIgnoreCase);
 
     public void SkipIntro()
     {
@@ -488,6 +498,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     public bool CanMute => CanUseAdvanced && CanSetVolume;
     public bool CanRepeat => CanControl;
     public bool IsRepeating => RepeatMode != RepeatMode.Off;
+    private bool RepeatsAll => RepeatMode == RepeatMode.All;
     public bool ShowRepeatOffSlash => !CanRepeat || !IsRepeating;
     public bool ShowShuffleOffSlash => !CanShuffle || !IsShuffling;
     public string RepeatGlyph => RepeatMode == RepeatMode.One ? "\uE8ED" : "\uE8EE";
@@ -510,31 +521,22 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     public bool IsSphericalVideo => Properties?.IsSpherical == true;
     [ObservableProperty] internal partial SphericalView SphericalViewState { get; set; } = SphericalView.Default;
 
-    public void LookAround(double yawDegrees, double pitchDegrees)
+    public void LookAround(double yawDegrees, double pitchDegrees) =>
+        UpdateSphericalView(view => view.Look(yawDegrees, pitchDegrees));
+
+    public void ZoomSphericalView(double fovDegrees) =>
+        UpdateSphericalView(view => view.Zoom(fovDegrees));
+
+    public void ResetSphericalView() => UpdateSphericalView(_ => SphericalView.Default);
+
+    private void UpdateSphericalView(Func<SphericalView, SphericalView> change)
     {
         if (!IsSphericalVideo) return;
-        SphericalViewState = SphericalViewState.Look(yawDegrees, pitchDegrees);
-        ApplySphericalView();
-    }
-
-    public void ZoomSphericalView(double fovDegrees)
-    {
-        if (!IsSphericalVideo) return;
-        SphericalViewState = SphericalViewState.Zoom(fovDegrees);
-        ApplySphericalView();
-    }
-
-    public void ResetSphericalView()
-    {
-        if (!IsSphericalVideo) return;
-        SphericalViewState = SphericalView.Default;
-        ApplySphericalView();
-    }
-
-    private void ApplySphericalView()
-    {
+        SphericalViewState = change(SphericalViewState);
         if (playback is MpvPlaybackService mpv) mpv.SetSphericalView(IsSphericalVideo, SphericalViewState);
     }
+
+    private void RaiseTransportLayoutChanged() => TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
 
     // The now-playing bar layout. "Default" is the built-in layout; "Custom" is the user's own, saved after every change.
     internal TransportLayoutPreset TransportPreset { get; private set; } = PlayerSettingsStore.Instance.LoadTransportPreset();
@@ -555,7 +557,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         TransportPreset = TransportLayoutPreset.Custom;
         PlayerSettingsStore.Instance.SaveTransportPreset(TransportPreset);
         PlayerSettingsStore.Instance.SaveTransportLayout(TransportLayout.Serialize());
-        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+        RaiseTransportLayoutChanged();
     }
 
     internal void SelectTransportPreset(TransportLayoutPreset preset)
@@ -564,7 +566,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         TransportPreset = preset;
         TransportLayout = LoadTransportLayout(preset);
         PlayerSettingsStore.Instance.SaveTransportPreset(preset);
-        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+        RaiseTransportLayoutChanged();
     }
 
     internal void SetTimeOnSeekBar(bool enabled)
@@ -573,7 +575,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         TimeOnSeekBar = enabled;
         OnPropertyChanged(nameof(SeekTimeVisibility));
         PlayerSettingsStore.Instance.SaveTimeOnSeekBar(enabled);
-        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+        RaiseTransportLayoutChanged();
     }
 
     internal bool ShuffleRepeatInQueue { get; private set; } = PlayerSettingsStore.Instance.LoadShuffleRepeatInQueue();
@@ -583,7 +585,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         if (enabled == ShuffleRepeatInQueue) return;
         ShuffleRepeatInQueue = enabled;
         PlayerSettingsStore.Instance.SaveShuffleRepeatInQueue(enabled);
-        TransportLayoutChanged?.Invoke(this, EventArgs.Empty);
+        RaiseTransportLayoutChanged();
     }
 
     // Pushes the background and palette options to the visualiser renderer, if one is loaded.
@@ -675,7 +677,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private void ToggleVideoFit()
     {
         if (!CanSetVideoFit) return;
-        FitMode = FitMode == VideoFitMode.Fill ? VideoFitMode.Fit : VideoFitMode.Fill;
+        FitMode = PlaybackModes.ToggledFit(FitMode);
     }
 
     [RelayCommand]
@@ -687,23 +689,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     }
 
     [RelayCommand]
-    private void ToggleMute()
-    {
-        if (!CanMute) return;
-        UseAdvanced(service =>
-        {
-            var muted = IsMpvEnabled(service.ReadProperty("mute"));
-            service.WriteProperty("mute", muted ? "no" : "yes");
-            Refresh();
-        });
-    }
+    private void ToggleMute() => SetMuted(!IsMuted);
 
     private void SetMuted(bool muted)
     {
         if (!CanMute || IsMuted == muted) return;
         UseAdvanced(service =>
         {
-            service.WriteProperty("mute", muted ? "yes" : "no");
+            service.WriteProperty("mute", MpvValues.ToFlag(muted));
             IsMuted = muted;
         });
     }
@@ -728,7 +721,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         {
             UseAdvanced(service =>
             {
-                var preserved = IsMpvEnabled(service.ReadProperty("audio-pitch-correction"));
+                var preserved = MpvValues.IsEnabled(service.ReadProperty("audio-pitch-correction"));
                 next = !preserved;
                 service.WriteProperty("audio-pitch-correction", next ? "yes" : "no");
             });
@@ -756,7 +749,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private async Task OpenEqualiserAsync()
     {
         if (!IsEqualiserInstalled) return;
-        await EqualiserBridge.LaunchAsync();
+        await GuardAsync(EqualiserBridge.LaunchAsync);
     }
 
     [RelayCommand]
@@ -789,12 +782,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private void ToggleRepeat()
     {
         if (!CanRepeat) return;
-        RepeatMode = RepeatMode switch
-        {
-            RepeatMode.Off => queue.HasMultiple ? RepeatMode.All : RepeatMode.One,
-            RepeatMode.All => RepeatMode.One,
-            _ => RepeatMode.Off
-        };
+        RepeatMode = PlaybackModes.NextRepeat(RepeatMode, queue.HasMultiple);
         if (CanUseAdvanced)
         {
             UseAdvanced(service =>
@@ -811,7 +799,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         if (!CanShuffle) return;
         IsShuffling = !IsShuffling;
-        if (IsShuffling) queue.RebuildShuffle(queue.Index);
+        queue.RefreshShuffleAfterChange(IsShuffling);
         QueueShuffleChanging?.Invoke(this, EventArgs.Empty);
         RebuildQueueItems();
         NotifyNavigation();
@@ -848,8 +836,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         });
     }
 
-    private static bool IsMpvEnabled(string value) => value != "no" && value != "0" && value.Length != 0;
-
     // sub-text is unavailable whenever no cue is showing, so a failed read means no text.
     private static string ReadOptionalProperty(IAdvancedPlaybackService service, string name)
     {
@@ -872,14 +858,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         double value = 0;
         UseAdvanced(service =>
         {
-            if (double.TryParse(service.ReadProperty(property), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed))
+            if (MpvValues.TryParseFinite(service.ReadProperty(property), out var parsed))
                 value = parsed;
         });
         return value;
     }
 
     public void WriteTrackDelay(string property, double seconds) => UseAdvanced(service =>
-        service.WriteProperty(property, seconds.ToString("0.###", CultureInfo.InvariantCulture)));
+        service.WriteProperty(property, MpvValues.FormatDelay(seconds)));
     public void SetAdvancedProperty(string name, string value) => UseAdvanced(service =>
     {
         service.WriteProperty(name, value);
@@ -930,27 +916,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private void ApplyVideoEnhancements()
     {
         if (!CanUseVideoEnhancements) return;
-        var filters = new List<string>();
-        var eq = string.Join(":", videoAdjustments.Where(pair => pair.Value != 0)
-            .Select(pair => $"{pair.Key}={pair.Value.ToString("0.00", CultureInfo.InvariantCulture)}"));
-        if (eq.Length > 0) filters.Add($"eq={eq}");
-        if (videoDeinterlace) filters.Add("yadif");
-        var chain = string.Join(",", filters);
+        var chain = VideoFilterChain.Build(videoAdjustments, videoDeinterlace);
         if (chain == appliedVideoChain && videoDeband == appliedVideoDeband) return;
         // Nothing enabled and nothing applied yet: leave mpv's filter chain untouched.
         if (chain.Length == 0 && !videoDeband && appliedVideoChain.Length == 0) return;
-        UseVideoEnhancements(service =>
+        Guard(() =>
         {
+            var service = (IAdvancedPlaybackService)playback;
             service.WriteProperty("vf", chain);
-            service.WriteProperty("deband", videoDeband ? "yes" : "no");
+            service.WriteProperty("deband", MpvValues.ToFlag(videoDeband));
             appliedVideoChain = chain;
             appliedVideoDeband = videoDeband;
         });
-    }
-
-    private void UseVideoEnhancements(Action<IAdvancedPlaybackService> action)
-    {
-        Guard(() => action((IAdvancedPlaybackService)playback));
     }
 
     [RelayCommand]
@@ -976,7 +953,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         if (playback is not IAdvancedPlaybackService service) return [];
         try { return service.GetAudioDevices(); }
-        catch (Exception) { return []; }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+            return [];
+        }
     }
 
     public void SetAudioDevice(string device)
@@ -1061,15 +1042,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             OnPropertyChanged(nameof(QueueAlbumTabSelected));
             OnPropertyChanged(nameof(QueueItemsSource));
             OnPropertyChanged(nameof(QueueEmptyVisible));
+            OnPropertyChanged(nameof(QueueEmptyVisibility));
         }
     }
 
     public System.Collections.IEnumerable QueueItemsSource => QueueAlbumTabSelected ? QueueAlbumItems : QueueItems;
     public bool QueueEmptyVisible => QueueAlbumTabSelected && QueueAlbumItems.Count == 0;
+    public Visibility QueueEmptyVisibility => QueueEmptyVisible.ToVisibility();
 
     public bool CanShuffle => CanControl && queue.HasMultiple;
-    public bool HasPrevious => CanControl && queue.HasMultiple && (RepeatMode == RepeatMode.All || (IsShuffling ? queue.ShufflePosition > 0 : queue.Index > 0));
-    public bool HasNext => CanControl && queue.HasMultiple && (RepeatMode == RepeatMode.All || (IsShuffling ? queue.ShufflePosition + 1 < queue.ShuffleCount : queue.Index + 1 < queue.Count));
+    public bool HasPrevious => CanControl && queue.CanStepPrevious(RepeatsAll, IsShuffling);
+    public bool HasNext => CanControl && queue.CanStepNext(RepeatsAll, IsShuffling);
     private bool SupportsVisualisation => playback is IVisualisationPlaybackService && Properties is { IsVideo: false }
         && !MediaSource.IsMidi(Properties.Path);
     private bool UsesVisualisation => SupportsVisualisation && EffectiveVisualisation != AudioVisualisation.AlbumArt;
@@ -1196,19 +1179,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     [RelayCommand]
     private async Task AddCustomVisualiserAsync()
     {
-        Debug.WriteLine("AddCustomVisualiserAsync: requesting visualiser.addPreset");
-        bool added;
         try
         {
-            added = await FrameRendererFacade.AddPresetAsync();
+            if (!await FrameRendererFacade.AddPresetAsync()) return;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"AddCustomVisualiserAsync: failed {ex}");
-            throw;
+            await ErrorDialog.ShowAsync(null, ex);
+            return;
         }
-        Debug.WriteLine($"AddCustomVisualiserAsync: added={added}");
-        if (!added) return;
         RefreshCustomVisualiser();
         await SelectVisualisationAsync(AudioVisualisation.Custom);
     }
@@ -1296,16 +1275,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         finally { isPickingFolder = false; }
     }
 
-    public ObservableCollection<string> MusicLibraryFolders { get; } = new(PlayerSettingsStore.Instance.LoadMusicLibraryFolders());
-
-    public ObservableCollection<string> VideoLibraryFolders { get; } = new(PlayerSettingsStore.Instance.LoadVideoLibraryFolders());
+    // One list of library folders. The indexer decides media type by extension, so music and video folders are not split.
+    public ObservableCollection<LibraryFolderItem> LibraryFolders { get; } =
+        new(PlayerSettingsStore.Instance.LoadLibraryFolders().Select(path => new LibraryFolderItem(path)));
 
     // Summary shown on the single library locations expander: folders, then songs and videos in the index.
     public string LibrarySummary
     {
         get
         {
-            var locations = MusicLibraryFolders.Concat(VideoLibraryFolders).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            var locations = AllLibraryFolders.Length;
             var items = LibraryIndexer.Items;
             var videos = items.Count(LibraryHubRules.IsVideo);
             var songs = items.Count - videos;
@@ -1326,9 +1305,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         return indexer;
     }
 
+    private string[] AllLibraryFolders => LibraryFolders.Select(folder => folder.Path).ToArray();
+
     public async Task RefreshLibraryIndexAsync()
     {
-        var folders = MusicLibraryFolders.Concat(VideoLibraryFolders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var folders = AllLibraryFolders;
         await GuardAsync(async () =>
         {
             await LibraryIndexer.RefreshAsync(folders);
@@ -1342,7 +1323,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     // Loads the saved index and only scans when there is none yet. After that, the folder watchers trigger rescans.
     public async Task EnsureLibraryIndexAsync()
     {
-        var folders = MusicLibraryFolders.Concat(VideoLibraryFolders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var folders = AllLibraryFolders;
         await GuardAsync(async () =>
         {
             await LibraryIndexer.LoadAsync();
@@ -1351,23 +1332,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         }, ex => Error = Strings.Format("Vm_Library_Index_Failed.Text", ex.Message));
     }
 
-    [RelayCommand]
-    private async Task AddMusicFolderAsync() => await AddLibraryFolderAsync(MusicLibraryFolders, PlayerSettingsStore.Instance.SaveMusicLibraryFolders);
+    public Task AddLibraryFolderAsync() => AddFolderAsync();
 
     [RelayCommand]
-    private async Task AddVideoFolderAsync() => await AddLibraryFolderAsync(VideoLibraryFolders, PlayerSettingsStore.Instance.SaveVideoLibraryFolders);
-
-    // One add button for all media. The indexer treats each file by extension, so a single list is enough.
-    [RelayCommand]
-    private async Task AddFolderAsync() => await AddLibraryFolderAsync(MusicLibraryFolders, PlayerSettingsStore.Instance.SaveMusicLibraryFolders, VideoLibraryFolders);
-
-    [RelayCommand]
-    private async Task RemoveMusicFolder(string? path) => await RemoveLibraryFolderAsync(MusicLibraryFolders, path, PlayerSettingsStore.Instance.SaveMusicLibraryFolders);
-
-    [RelayCommand]
-    private async Task RemoveVideoFolder(string? path) => await RemoveLibraryFolderAsync(VideoLibraryFolders, path, PlayerSettingsStore.Instance.SaveVideoLibraryFolders);
-
-    private async Task AddLibraryFolderAsync(ObservableCollection<string> folders, Action<List<string>> save, ObservableCollection<string>? otherFolders = null)
+    private async Task AddFolderAsync()
     {
         if (disposed || isPickingFolder) return;
         isPickingFolder = true;
@@ -1376,12 +1344,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         {
             var selected = await folderPicker.PickFolderPathAsync();
             if (disposed) return;
-            if (selected is not null
-                && !folders.Contains(selected, StringComparer.OrdinalIgnoreCase)
-                && (otherFolders is null || !otherFolders.Contains(selected, StringComparer.OrdinalIgnoreCase)))
+            if (selected is not null && !LibraryFolders.Any(folder => folder.Path.Equals(selected, StringComparison.OrdinalIgnoreCase)))
             {
-                folders.Add(selected);
-                save(folders.ToList());
+                LibraryFolders.Add(new LibraryFolderItem(selected));
+                SaveLibraryFolders();
                 await RefreshLibraryIndexAsync();
             }
         }
@@ -1393,13 +1359,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         finally { isPickingFolder = false; }
     }
 
-    private async Task RemoveLibraryFolderAsync(ObservableCollection<string> folders, string? path, Action<List<string>> save)
+    [RelayCommand]
+    private Task RemoveFolder(LibraryFolderItem? folder) => RemoveLibraryFolderAsync(folder);
+
+    public async Task RemoveLibraryFolderAsync(LibraryFolderItem? folder)
     {
-        if (string.IsNullOrEmpty(path)) return;
-        folders.Remove(path);
-        save(folders.ToList());
+        if (folder is null) return;
+        LibraryFolders.Remove(folder);
+        SaveLibraryFolders();
         await RefreshLibraryIndexAsync();
     }
+
+    private void SaveLibraryFolders() =>
+        PlayerSettingsStore.Instance.SaveLibraryFolders(LibraryFolders.Select(folder => folder.Path).ToList());
 
     public async Task OpenAsync(IEnumerable<string> paths, bool scanFolder = true)
     {
@@ -1461,7 +1433,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
                     .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
                     .ToArray();
             }
-            catch { return Array.Empty<string>(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Append("crash.log", $"Folder scan failed for {dir}: {ex}");
+                return Array.Empty<string>();
+            }
         });
 
         if (disposed || scanToken != folderScanVersion || folderFiles.Length <= 1) return;
@@ -1471,7 +1447,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         if (foundIndex < 0) return;
 
         queue.Replace(folderFiles, foundIndex);
-        if (IsShuffling) queue.RebuildShuffle(foundIndex);
+        queue.RefreshShuffleAfterChange(IsShuffling);
         RebuildQueueItems();
         NotifyNavigation();
     }
@@ -1567,15 +1543,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         if (!HasPrevious) return;
         LastNavigationDirection = -1;
-        if (IsShuffling && queue.HasMultiple)
-        {
-            queue.ShufflePosition = queue.ShufflePosition > 0 ? queue.ShufflePosition - 1 : queue.ShuffleCount - 1;
-            queue.Index = queue.ShuffledIndexAt(queue.ShufflePosition);
-        }
-        else
-        {
-            queue.Index = queue.Index > 0 ? queue.Index - 1 : queue.Count - 1;
-        }
+        queue.StepPrevious(RepeatsAll, IsShuffling);
         await OpenCurrentAsync();
     }
 
@@ -1584,23 +1552,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         if (!HasNext) return;
         LastNavigationDirection = 1;
-        if (IsShuffling && queue.HasMultiple)
-        {
-            if (queue.ShufflePosition + 1 < queue.ShuffleCount)
-            {
-                queue.ShufflePosition++;
-                queue.Index = queue.ShuffledIndexAt(queue.ShufflePosition);
-            }
-            else if (RepeatMode == RepeatMode.All)
-            {
-                queue.RebuildShuffle(Random.Shared.Next(queue.Count));
-                queue.Index = queue.ShuffledIndexAt(0);
-            }
-        }
-        else
-        {
-            queue.Index = queue.Index + 1 < queue.Count ? queue.Index + 1 : 0;
-        }
+        queue.StepNext(RepeatsAll, IsShuffling);
         await OpenCurrentAsync();
     }
 
@@ -1632,8 +1584,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     // Shared by both replacement paths: a single track cannot shuffle, and a shuffled list needs a new order.
     private void ApplyQueueReplacement()
     {
-        if (!queue.HasMultiple) { IsShuffling = false; queue.ResetShuffle(); }
-        else if (IsShuffling) queue.RebuildShuffle(queue.Index);
+        IsShuffling = queue.RefreshShuffleAfterChange(IsShuffling);
         RebuildQueueItems();
     }
 
@@ -1646,7 +1597,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             return;
         }
         queue.Insert(playNext ? Math.Min(queue.Index + 1, queue.Count) : queue.Count, paths);
-        if (IsShuffling && queue.HasMultiple) queue.RebuildShuffle(queue.Index);
+        queue.RefreshShuffleAfterChange(IsShuffling);
         RebuildQueueItems();
         NotifyNavigation();
     }
@@ -1661,6 +1612,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         if (targetIndex < 0 || targetIndex >= QueueItems.Count) return Task.CompletedTask;
         return RemoveQueueItemAsync(QueueItems[targetIndex]);
+    }
+
+    // A queue row's play button starts that row when it is not the current track; otherwise it toggles pause.
+    public void PlayOrTogglePauseQueueItem(QueueItem? item)
+    {
+        if (item is { IsCurrent: false })
+        {
+            PlayQueueItemCommand.Execute(item);
+            return;
+        }
+        if (TogglePauseCommand.CanExecute(null)) TogglePauseCommand.Execute(null);
     }
 
     private static string PathOf(JsonElement? payload) =>
@@ -1768,7 +1730,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             return;
         }
         queue.Index = item.Index;
-        if (IsShuffling && queue.HasMultiple) queue.RebuildShuffle(queue.Index);
+        queue.RefreshShuffleAfterChange(IsShuffling);
         await OpenCurrentAsync();
     }
 
@@ -1781,22 +1743,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             await CloseMediaAsync();
             return;
         }
-        var removed = item.Index;
-        queue.RemoveAt(removed);
-        if (removed < queue.Index) queue.Index--;
-        else if (removed == queue.Index)
+        var removedCurrent = queue.RemoveAt(item.Index);
+        IsShuffling = queue.RefreshShuffleAfterChange(IsShuffling);
+        if (removedCurrent)
         {
-            if (queue.Index >= queue.Count) queue.Index = queue.Count - 1;
-            if (IsShuffling && queue.HasMultiple) queue.RebuildShuffle(queue.Index);
             await OpenCurrentAsync();
             return;
         }
-        if (!queue.HasMultiple)
-        {
-            IsShuffling = false;
-            queue.ResetShuffle();
-        }
-        else if (IsShuffling) queue.RebuildShuffle(queue.Index);
         RebuildQueueItems();
         NotifyNavigation();
     }
@@ -1804,13 +1757,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private void MoveQueueItem(QueueItem? item, int offset)
     {
         if (item == null || IsBusy || item.Index < 0 || item.Index >= queue.Count) return;
-        var from = item.Index;
-        var to = from + offset;
+        var to = item.Index + offset;
         if (to < 0 || to >= queue.Count) return;
-        queue.Swap(from, to);
-        if (queue.Index == from) queue.Index = to;
-        else if (queue.Index == to) queue.Index = from;
-        if (IsShuffling && queue.HasMultiple) queue.RebuildShuffle(queue.Index);
+        queue.Swap(item.Index, to);
+        queue.RefreshShuffleAfterChange(IsShuffling);
         RebuildQueueItems();
         NotifyNavigation();
     }
@@ -1846,7 +1796,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
                 return;
             }
             queue.Append(valid);
-            if (IsShuffling && queue.HasMultiple) queue.RebuildShuffle(queue.Index);
+            queue.RefreshShuffleAfterChange(IsShuffling);
             RebuildQueueItems();
             NotifyNavigation();
             StatusMessage = Strings.Format("Vm_Added_To_Queue.Text", valid.Length);
@@ -1941,7 +1891,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         RaiseExtensionState();
         ReloadExtensionsAfterChangeInBackground();
         ExtensionLifecycle.RefreshShellMenuInBackground();
-        StatusMessage = Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version);
+        ShowExtensionNotice(Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version), manifest.Glyph);
     }
 
     public bool RemoveExtension(string id, string displayName)
@@ -1949,24 +1899,34 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         var removed = false;
         Guard(() =>
         {
+            var glyph = ExtensionStore.ListInstalled().FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase))?.Glyph;
             var result = ExtensionStore.Uninstall(id);
             if (result == ExtensionStore.RemoveResult.NotFound) return;
             ExtensionLifecycle.ReleaseProvider(id);
             RaiseExtensionState();
             ExtensionLifecycle.RefreshShellMenuInBackground();
             ExtensionsReloaded?.Invoke();
-            StatusMessage = result == ExtensionStore.RemoveResult.PendingRestart
+            ShowExtensionNotice(result == ExtensionStore.RemoveResult.PendingRestart
                 ? Strings.Format("Vm_Removed_Pending_Restart.Text", displayName)
-                : Strings.Format("Vm_Removed.Text", displayName);
+                : Strings.Format("Vm_Removed.Text", displayName), glyph);
             removed = true;
         });
         return removed;
+    }
+
+    // Shows an extension status message with that extension's own icon. A null or invalid glyph falls back to the default.
+    private void ShowExtensionNotice(string message, string? glyphHex)
+    {
+        StatusMessage = message;
+        ExtensionNoticeGlyph = ExtensionManifest.ToGlyph(glyphHex) ?? "\uE42F";
+        IsExtensionNotice = true;
     }
 
     // Extension providers are swapped at runtime, so every value derived from them must notify its bindings.
     private void RaiseExtensionState()
     {
         OnPropertyChanged(nameof(CanShowSidebar));
+        OnPropertyChanged(nameof(CanOpenProperties));
         OnPropertyChanged(nameof(VisualiserExtensionLoaded));
         RefreshCustomVisualiser();
         OnPropertyChanged(nameof(CanVisualise));
@@ -2048,17 +2008,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private void OnOverlapTrackAdvanced(object? sender, string path) => dispatcher.Enqueue(() =>
     {
         if (disposed || queue.Count == 0) return;
-        var next = FindNextIndex();
+        var next = queue.NextIndex(RepeatsAll, IsShuffling);
         if (next < 0 || queue.Files[next] != path) return;
-        if (IsShuffling && queue.HasMultiple)
-        {
-            queue.ShufflePosition++;
-            queue.Index = queue.ShuffledIndexAt(queue.ShufflePosition);
-        }
-        else
-        {
-            queue.Index = next;
-        }
+        queue.StepNext(RepeatsAll, IsShuffling);
         LastNavigationDirection = 1;
         SyncCurrentQueueItem();
         NotifyNavigation();
@@ -2081,22 +2033,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         });
     }
 
-    // The index the queue would move to next, or -1 when there is no next track.
-    private int FindNextIndex()
-    {
-        if (IsShuffling && queue.HasMultiple)
-        {
-            if (queue.ShufflePosition + 1 < queue.ShuffleCount) return queue.ShuffledIndexAt(queue.ShufflePosition + 1);
-            return -1;
-        }
-        if (queue.Index + 1 < queue.Count) return queue.Index + 1;
-        return RepeatMode == RepeatMode.All && queue.Count > 0 ? 0 : -1;
-    }
-
     private void UpdateNextPath()
     {
         if (playback is not MpvPlaybackService mpv) return;
-        var next = RepeatMode == RepeatMode.One ? -1 : FindNextIndex();
+        var next = RepeatMode == RepeatMode.One ? -1 : queue.NextIndex(RepeatMode == RepeatMode.All, IsShuffling);
         mpv.SetNextPath(next >= 0 ? queue.Files[next] : null);
     }
 
@@ -2311,14 +2251,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             Duration = Math.Max(1, state.Duration);
             if (state.IsSeekable && state.Duration > 0) ResumeStore.Update(queue.Current, state.Position, state.Duration);
             Position = Math.Clamp(state.Position, 0, Duration);
-            CurrentTimeText = FormatTime(state.Position);
-            TotalTimeText = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true)
-                ? FormatTime(state.Duration)
-                : Strings.Get("Vm_Live.Text");
-            RemainingTimeText = state.Duration > 0 ? "-" + FormatTime(Math.Max(0, state.Duration - state.Position)) : CurrentTimeText;
+            var hasFiniteLength = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true);
+            CurrentTimeText = PlaybackTiming.FormatTime(state.Position);
+            TotalTimeText = hasFiniteLength ? PlaybackTiming.FormatTime(state.Duration) : Strings.Get("Vm_Live.Text");
+            RemainingTimeText = state.Duration > 0 ? "-" + PlaybackTiming.FormatTime(Math.Max(0, state.Duration - state.Position)) : CurrentTimeText;
             var remainingTime = showRemainingTime && state.Duration > 0 ? RemainingTimeText : CurrentTimeText;
             LeftTimeText = remainingTime;
-            Elapsed = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true)
+            Elapsed = hasFiniteLength
                 ? $"{remainingTime} / {TotalTimeText}"
                 : $"{CurrentTimeText} / {Strings.Get("Vm_Streaming.Text")}";
             if (playback is IAdvancedPlaybackService advanced)
@@ -2328,10 +2267,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
                 {
                     SubtitleText = ReadOptionalProperty(advanced, "sub-text").Trim();
                     SecondarySubtitleText = ReadOptionalProperty(advanced, "secondary-sub-text").Trim();
-                    IsMuted = IsMpvEnabled(advanced.ReadProperty("mute"));
+                    IsMuted = MpvValues.IsEnabled(advanced.ReadProperty("mute"));
                     if (double.TryParse(advanced.ReadProperty("speed"), NumberStyles.Float, CultureInfo.InvariantCulture, out var spd))
                         PlaybackSpeed = spd;
-                    IsPitchPreserved = IsMpvEnabled(advanced.ReadProperty("audio-pitch-correction"));
+                    IsPitchPreserved = MpvValues.IsEnabled(advanced.ReadProperty("audio-pitch-correction"));
                     var eqState = EqualiserBridge.ReadState();
                     if (eqState.Revision != 0 && eqState.Revision != lastEqualiserRevision)
                     {
@@ -2360,7 +2299,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
                 var chapters = ReadChapters(chapterService, Duration);
                 Chapters = chapters;
                 UpdateCurrentChapter(Position);
-                ChapterPositions = chapters.Select(c => c.TimeMs / Duration).Where(r => r > 0 && r < 1).ToArray();
+                ChapterPositions = PlaybackTiming.ChapterFractions(chapters, Duration);
             }
             if (playback is IAdvancedPlaybackService aspectService && Properties?.IsVideo == true)
                 VideoAspect = ReadVideoAspect(aspectService);
@@ -2373,12 +2312,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     // Display aspect of the decoded video (rotation and pixel aspect applied); 0 when unknown.
     private static double ReadVideoAspect(IAdvancedPlaybackService service)
     {
-        var w = ReadPositive(service, "dwidth");
-        var h = ReadPositive(service, "dheight");
-        var rotate = ReadPositive(service, "video-out-params/rotate");
-        if (rotate is 90 or 270) (w, h) = (h, w);
-        if (w > 0 && h > 0) return w / h;
-        return ReadPositive(service, "video-params/aspect");
+        return VideoAspectRules.Resolve(
+            MpvValues.ParsePositive(service.ReadProperty("dwidth")),
+            MpvValues.ParsePositive(service.ReadProperty("dheight")),
+            MpvValues.ParsePositive(service.ReadProperty("video-out-params/rotate")),
+            MpvValues.ParsePositive(service.ReadProperty("video-params/aspect")));
     }
 
     private void OnVideoSizeChanged(object? sender, (int Width, int Height) size) =>
@@ -2387,19 +2325,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             if (Properties?.IsVideo == true) VideoSizeReady?.Invoke(this, new VideoSize(size.Width, size.Height));
         });
 
-    private static double ReadPositive(IAdvancedPlaybackService service, string property) =>
-        double.TryParse(service.ReadProperty(property), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-            && double.IsFinite(value) && value > 0 ? value : 0;
-
     // True when the video's aspect matches the area, so no letterbox or pillarbox bars show.
-    public bool VideoFitsArea(double areaWidth, double areaHeight)
-    {
-        if (VideoAspect <= 0 || areaWidth <= 0 || areaHeight <= 0) return false;
-        return Math.Abs(areaWidth / areaHeight - VideoAspect) / VideoAspect < 0.01;
-    }
-
-    private static double[] ReadChapterPositions(IAdvancedPlaybackService service, double duration) =>
-        ReadChapters(service, duration).Select(c => c.TimeMs / duration).Where(r => r > 0 && r < 1).ToArray();
+    public bool VideoFitsArea(double areaWidth, double areaHeight) =>
+        PlaybackTiming.VideoFitsArea(VideoAspect, areaWidth, areaHeight);
 
     private static List<ChapterItem> ReadChapters(IAdvancedPlaybackService service, double duration)
     {
@@ -2413,13 +2341,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             if (string.IsNullOrWhiteSpace(title)) title = $"Chapter {i + 1}";
             chapters.Add(new ChapterItem(title, seconds * 1000));
         }
-        // Each chapter runs until the next one starts; the last runs to the end of the media.
-        for (var i = 0; i < chapters.Count; i++)
-        {
-            var end = i + 1 < chapters.Count ? chapters[i + 1].TimeMs : duration * 1000;
-            chapters[i] = chapters[i] with { EndMs = end };
-        }
-        return chapters;
+        return PlaybackTiming.WithEnds(chapters, duration * 1000);
     }
 
     partial void OnPropertiesChanged(MediaProperties? value)
@@ -2437,7 +2359,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         AvailableFeatures = PlaybackRequirement.None;
         SphericalViewState = SphericalView.Default;
         OnPropertyChanged(nameof(IsSphericalVideo));
-        ApplySphericalView();
+        if (playback is MpvPlaybackService mpv) mpv.SetSphericalView(IsSphericalVideo, SphericalViewState);
         VisualiserPalette.Apply(value?.AlbumArt);
     }
 
@@ -2450,8 +2372,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     ICommand IContentHubHost.RequestStreamCommand => RequestStreamCommand;
     ICommand IContentHubHost.OpenAudioCdCommand => OpenAudioCdCommand;
     ICommand IContentHubHost.OpenDvdCommand => OpenDvdCommand;
-    ICommand IContentHubHost.AddMusicFolderCommand => AddMusicFolderCommand;
-    ICommand IContentHubHost.AddVideoFolderCommand => AddVideoFolderCommand;
+    ICommand IContentHubHost.AddFolderCommand => AddFolderCommand;
 
     // Share sheets must be owned by the window the user is in, which may be the hub rather than the shell.
     public IntPtr OwnerWindowHandle { get; set; } = App.CurrentWindowHandle;
@@ -2494,13 +2415,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         await OpenAsync(new[] { item.Path }, scanFolder: true);
     }
 
-    internal static string FormatTime(long milliseconds)
-    {
-        var time = TimeSpan.FromMilliseconds(Math.Max(0, milliseconds));
-        return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}"
-            : $"{(int)time.TotalMinutes}:{time.Seconds:00}";
-    }
-
     private void NotifyNavigation()
     {
         OnPropertyChanged(nameof(HasMultipleFiles));
@@ -2528,10 +2442,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         QueueAlbumItems.Clear();
         var album = HasMedia && Properties != null ? Properties.Album : null;
-        if (string.IsNullOrWhiteSpace(album)) return;
-        foreach (var item in QueueItems)
-            if (string.Equals(item.Album, album, StringComparison.OrdinalIgnoreCase))
-                QueueAlbumItems.Add(item);
+        if (!string.IsNullOrWhiteSpace(album))
+            foreach (var item in QueueItems)
+                if (string.Equals(item.Album, album, StringComparison.OrdinalIgnoreCase))
+                    QueueAlbumItems.Add(item);
+        OnPropertyChanged(nameof(QueueItemsSource));
+        OnPropertyChanged(nameof(QueueEmptyVisible));
+        OnPropertyChanged(nameof(QueueEmptyVisibility));
     }
 
     private void RebuildQueueItems()
@@ -2600,6 +2517,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private async Task GuardAsync(Func<Task> action, Action<Exception>? onFailure = null)
     {
         try { await action(); }
+        // Cancellation is expected when a page unloads mid-load, so it is not an error to report.
+        catch (OperationCanceledException) { }
         catch (Exception ex) { Fail(ex, onFailure); }
     }
 

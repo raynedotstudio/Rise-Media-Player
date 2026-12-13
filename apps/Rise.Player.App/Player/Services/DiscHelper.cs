@@ -103,9 +103,9 @@ internal static class DiscHelper
         {
             var exe = Environment.ProcessPath;
             if (string.IsNullOrEmpty(exe)) return;
-            RegisterVerb("AudioCD", "PlayWithRise", "Play with Rise Media Player", $"\"{exe}\" \"cdda://?device=%1\"", exe);
-            RegisterVerb("DVD", "PlayWithRise", "Play with Rise Media Player", $"\"{exe}\" \"dvd://?device=%1\"", exe);
-            RegisterVerb("BluRay", "PlayWithRise", "Play with Rise Media Player", $"\"{exe}\" \"bd://?device=%1\"", exe);
+            RegisterVerb("AudioCD", "PlayWithRise", "Play with Rise Player", $"\"{exe}\" \"cdda://?device=%1\"", exe);
+            RegisterVerb("DVD", "PlayWithRise", "Play with Rise Player", $"\"{exe}\" \"dvd://?device=%1\"", exe);
+            RegisterVerb("BluRay", "PlayWithRise", "Play with Rise Player", $"\"{exe}\" \"bd://?device=%1\"", exe);
         }
         catch (Exception ex)
         {

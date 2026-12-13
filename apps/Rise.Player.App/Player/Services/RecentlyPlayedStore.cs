@@ -75,7 +75,7 @@ internal static class RecentlyPlayedStore
     internal static void Clear()
     {
         try { ApplicationData.Current.LocalSettings.Values.Remove(Key); }
-        catch { }
+        catch (Exception ex) { AppLog.Append("settings.log", $"Could not clear recently played: {ex}"); }
     }
 
     internal static void Remove(RecentlyPlayedItem item)

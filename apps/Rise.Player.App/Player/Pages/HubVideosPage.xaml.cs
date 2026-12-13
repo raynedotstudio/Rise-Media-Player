@@ -70,7 +70,7 @@ public sealed partial class HubVideosPage : UserControl
     private void OnItemRightTapped(object sender, RightTappedRoutedEventArgs e) =>
         hub.ShowContextMenu(e.OriginalSource, ZoomedInList, e.GetPosition(ZoomedInList), LibraryHubKind.Videos, null, null);
 
-    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddVideoFolderCommand.Execute(null);
+    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddFolderCommand.Execute(null);
 
     private void OnItemClick(object sender, ItemClickEventArgs e)
     {

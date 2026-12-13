@@ -1,6 +1,5 @@
 using Microsoft.Win32;
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -67,7 +66,7 @@ internal static class ShellContextMenuRegistrar
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Unable to register Advanced Metadata Manager context menu: {ex.Message}");
+            AppLog.Append("extensions.log", $"Unable to register Advanced Metadata Manager context menu: {ex}");
         }
     }
 

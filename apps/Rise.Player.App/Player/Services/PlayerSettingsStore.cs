@@ -143,7 +143,6 @@ internal sealed class PlayerSettingsStore : IPlayerSettings
     public bool AdaptiveAppTheme { get => PlayerSettings.LoadAdaptiveAppTheme(); set => PlayerSettings.SaveAdaptiveAppTheme(value); }
     public bool AnimatedArt { get => PlayerSettings.LoadAnimatedArt(); set => PlayerSettings.SaveAnimatedArt(value); }
     public bool ArtistInfo { get => PlayerSettings.LoadArtistInfo(); set => PlayerSettings.SaveArtistInfo(value); }
-    public bool ArtistMusicVideos { get => PlayerSettings.LoadArtistMusicVideos(); set => PlayerSettings.SaveArtistMusicVideos(value); }
     public bool CacheAlbumArt { get => PlayerSettings.LoadCacheAlbumArt(); set => PlayerSettings.SaveCacheAlbumArt(value); }
     public bool CacheArtistArt { get => PlayerSettings.LoadCacheArtistArt(); set => PlayerSettings.SaveCacheArtistArt(value); }
     public bool CacheVideoThumbnails { get => PlayerSettings.LoadCacheVideoThumbnails(); set => PlayerSettings.SaveCacheVideoThumbnails(value); }
@@ -198,10 +197,8 @@ internal sealed class PlayerSettingsStore : IPlayerSettings
     public void SaveTransportLayout(string layout) => PlayerSettings.SaveTransportLayout(layout);
     public TransportLayoutPreset LoadTransportPreset() => PlayerSettings.LoadTransportPreset();
     public void SaveTransportPreset(TransportLayoutPreset preset) => PlayerSettings.SaveTransportPreset(preset);
-    public List<string> LoadMusicLibraryFolders() => PlayerSettings.LoadMusicLibraryFolders();
-    public void SaveMusicLibraryFolders(List<string> folders) => PlayerSettings.SaveMusicLibraryFolders(folders);
-    public List<string> LoadVideoLibraryFolders() => PlayerSettings.LoadVideoLibraryFolders();
-    public void SaveVideoLibraryFolders(List<string> folders) => PlayerSettings.SaveVideoLibraryFolders(folders);
+    public List<string> LoadLibraryFolders() => PlayerSettings.LoadLibraryFolders();
+    public void SaveLibraryFolders(List<string> folders) => PlayerSettings.SaveLibraryFolders(folders);
     public Dictionary<string, long> LoadResumePositions() => PlayerSettings.LoadResumePositions();
     public void SaveResumePositions(IEnumerable<KeyValuePair<string, long>> positions) => PlayerSettings.SaveResumePositions(positions);
     public void ClearResumePositions() => PlayerSettings.ClearResumePositions();

@@ -118,7 +118,7 @@ internal sealed class WindowsMediaPropertyStorage(IntPtr owner)
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Could not open '{path}': {ex.Message}");
+            _ = ErrorDialog.ShowAsync(null, ex);
         }
     }
 
@@ -132,7 +132,7 @@ internal sealed class WindowsMediaPropertyStorage(IntPtr owner)
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Could not show the open-with dialog for '{path}': {ex.Message}");
+            await ErrorDialog.ShowAsync(null, ex);
         }
     }
 }

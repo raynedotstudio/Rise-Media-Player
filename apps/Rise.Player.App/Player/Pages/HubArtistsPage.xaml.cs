@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -25,6 +26,7 @@ public sealed partial class HubArtistsPage : UserControl
     private readonly LibraryHubController hub;
     private readonly IContentHubHost viewModel;
     private readonly IPlayerSettings settings;
+    private CancellationTokenSource? loadCts;
     private bool showArt = true;
     private bool showLogo;
     private bool showTitle = true;
@@ -56,6 +58,7 @@ public sealed partial class HubArtistsPage : UserControl
         {
             settings.InternetArtistArtChanged -= OnInternetArtistArtChanged;
             ActualThemeChanged -= OnActualThemeChanged;
+            CancelLoads();
         };
         SortButton.Flyout = hub.BuildSortMenu(
             (Strings.Get("Hub_Sort_Name"), LibrarySortField.Title),
@@ -82,6 +85,7 @@ public sealed partial class HubArtistsPage : UserControl
 
     private void SetHorizontalCards(bool value)
     {
+        if (horizontalCards == value && ZoomedInList.ItemTemplate is not null) return;
         horizontalCards = value;
         ZoomedInList.ItemTemplate = (DataTemplate)Application.Current.Resources[value ? "SharedHorizontalArtistCardTemplate" : "SharedArtistCardTemplate"];
     }
@@ -113,6 +117,7 @@ public sealed partial class HubArtistsPage : UserControl
 
     private void OnEntriesRefreshed(object? sender, System.EventArgs e)
     {
+        CancelLoads();
         foreach (var entry in hub.Entries) Attach(entry);
         ApplyAllCards();
     }
@@ -126,7 +131,10 @@ public sealed partial class HubArtistsPage : UserControl
         if (!LibraryHubController.PrepareCard(args) || args.Item is not LibraryHubEntry entry) return;
         Attach(entry);
         ApplyCardState(entry);
-        _ = LoadArtistArtAsync(entry);
+        // Art already loaded for this entry survives a template swap, so only fetch what's still missing.
+        if (entry.Card.ArtLoaded) return;
+        loadCts ??= new CancellationTokenSource();
+        _ = LoadArtistArtAsync(entry, loadCts.Token);
     }
 
     private void OnInternetArtistArtChanged()
@@ -139,6 +147,7 @@ public sealed partial class HubArtistsPage : UserControl
                 {
                     entry.Card.Cover = null;
                     entry.Card.Logo = null;
+                    entry.Card.ArtLoaded = false;
                     ApplyCardState(entry);
                 }
                 return;
@@ -149,30 +158,50 @@ public sealed partial class HubArtistsPage : UserControl
         });
     }
 
-    // LoadArtistArtAsync reports its own failures, so the discarded task cannot fault.
-    private void ReloadArtistArt() => _ = Task.WhenAll(hub.Entries.ToList().Select(LoadArtistArtAsync));
+    // Starts a fresh load for every card. Each load is cancelled by CancelLoads, so the discarded task cannot fault.
+    private void ReloadArtistArt()
+    {
+        CancelLoads();
+        loadCts = new CancellationTokenSource();
+        var token = loadCts.Token;
+        _ = Task.WhenAll(hub.Entries.ToList().Select(entry => LoadArtistArtAsync(entry, token)));
+    }
 
-    private async Task LoadArtistArtAsync(LibraryHubEntry entry)
+    // Not disposed here: in-flight loads still hold the token and registering on a disposed source throws.
+    private void CancelLoads()
+    {
+        loadCts?.Cancel();
+        loadCts = null;
+    }
+
+    // Each await is raced against the token so a cancelled load stops without writing to its card.
+    private async Task LoadArtistArtAsync(LibraryHubEntry entry, CancellationToken ct)
     {
         try
         {
             var photoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Photo, settings);
             var logoTask = ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Logo, settings);
-            var photo = await photoTask;
-            var logo = await logoTask;
-            if (!settings.InternetArtistArt) return;
+            var photo = await photoTask.WaitAsync(ct);
+            var logo = await logoTask.WaitAsync(ct);
+            if (!settings.InternetArtistArt || ct.IsCancellationRequested) return;
 
+            entry.Card.ArtLoaded = true;
             if (photo is not null) LibraryHubController.ApplyCover(entry.Card, photo);
             if (logo is not null)
             {
-                var tinted = await ArtistLogoTint.ForThemeAsync(logo, IsLightTheme());
+                var tinted = await ArtistLogoTint.ForThemeAsync(logo, IsLightTheme()).WaitAsync(ct);
+                if (ct.IsCancellationRequested) return;
                 entry.Card.Logo = LibraryHubController.ToBitmap(tinted);
             }
             ApplyCardState(entry);
         }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer load or the page unloaded.
+        }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine(ex);
+            AppLog.Append("hub.log", ex.ToString());
         }
     }
 
@@ -189,7 +218,7 @@ public sealed partial class HubArtistsPage : UserControl
 
     private void OnPlayAllClick(object sender, RoutedEventArgs e) => hub.PlayAll();
 
-    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddMusicFolderCommand.Execute(null);
+    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddFolderCommand.Execute(null);
 
     private void OnItemClick(object sender, ItemClickEventArgs e)
     {

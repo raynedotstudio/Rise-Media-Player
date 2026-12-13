@@ -28,12 +28,13 @@ internal static class ShareService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Share sheet unavailable, copying path instead: {ex.Message}");
-            CopyPath(path);
+            AppLog.Append("share.log", $"Share sheet unavailable, copying path instead: {ex}");
+            await CopyPathAsync(path);
         }
     }
 
-    private static void CopyPath(string path)
+    // Shows the error dialog only when the clipboard fallback also fails, since the path is then not shared at all.
+    private static async Task CopyPathAsync(string path)
     {
         try
         {
@@ -43,7 +44,8 @@ internal static class ShareService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Clipboard copy failed: {ex.Message}");
+            AppLog.Append("share.log", $"Clipboard copy failed: {ex}");
+            await ErrorDialog.ShowAsync(null, ex);
         }
     }
 }

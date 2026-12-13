@@ -32,45 +32,51 @@ internal static class AlbumCardArtwork
         {
             if (!Cache.TryGetValue(key, out var task))
             {
-                var paths = album.Paths;
-                task = Task.Run(() => FindFirstArtUri(paths, cacheToDisk));
+                task = FindFirstArtUriAsync(album.Paths, cacheToDisk);
                 Cache[key] = task;
+                // Failed lookups are dropped so a later view can retry once the cover appears on disk.
+                _ = task.ContinueWith(t => { if (t.IsCompletedSuccessfully && t.Result is null) RemoveIfCurrent(key, t); }, TaskScheduler.Default);
             }
             return task;
         }
     }
 
-    // Art for a single song, used by list rows. Shares the on-disk cache with album covers.
-    public static Task<Uri?> LoadForPathAsync(string mediaPath, bool cacheToDisk) => Task.Run(() => GetArtworkUri(mediaPath, cacheToDisk));
+    private static void RemoveIfCurrent(string key, Task<Uri?> task)
+    {
+        lock (Cache)
+        {
+            if (Cache.TryGetValue(key, out var current) && current == task) Cache.Remove(key);
+        }
+    }
 
-    private static Uri? FindFirstArtUri(IReadOnlyList<string> paths, bool cacheToDisk)
+    // Art for a single song, used by list rows. Shares the on-disk cache with album covers.
+    public static Task<Uri?> LoadForPathAsync(string mediaPath, bool cacheToDisk) => GetArtworkUriAsync(mediaPath, cacheToDisk);
+
+    private static async Task<Uri?> FindFirstArtUriAsync(IReadOnlyList<string> paths, bool cacheToDisk)
     {
         foreach (var path in paths)
         {
-            var uri = GetArtworkUri(path, cacheToDisk);
+            var uri = await GetArtworkUriAsync(path, cacheToDisk);
             if (uri is not null) return uri;
         }
         return null;
     }
 
-    private static Uri? GetArtworkUri(string mediaPath, bool cacheToDisk)
+    private static async Task<Uri?> GetArtworkUriAsync(string mediaPath, bool cacheToDisk)
     {
         if (!File.Exists(mediaPath)) return null;
 
         try
         {
             var folder = ArtworkCache.FolderFor(CacheFolder, cacheToDisk);
-            var cachedPath = Path.Combine(folder, ArtworkCache.MediaFileKey(mediaPath) + ".img");
+            var key = ArtworkCache.MediaFileKey(mediaPath);
+            var cachedPath = Path.Combine(folder, key + ".img");
             if (File.Exists(cachedPath)) return new Uri(cachedPath);
 
             var artwork = ReadEmbeddedArtwork(mediaPath) ?? ReadSiblingArtwork(mediaPath);
             if (artwork is null || artwork.Length == 0) return null;
 
-            Directory.CreateDirectory(folder);
-            var tempPath = cachedPath + ".tmp";
-            File.WriteAllBytes(tempPath, artwork);
-            File.Move(tempPath, cachedPath, overwrite: true);
-            return new Uri(cachedPath);
+            return await ArtworkCache.StoreImageAsync(folder, key, artwork);
         }
         catch (Exception ex)
         {
@@ -108,4 +114,4 @@ internal static class AlbumCardArtwork
         }
         return null;
     }
-    }
+}

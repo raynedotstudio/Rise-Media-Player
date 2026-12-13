@@ -46,8 +46,12 @@ internal sealed class LyricsLoader
         if (token != version) return Snapshot();
         lines = local;
 
-        if (lines.Count == 0 && request.InternetFallback && !string.IsNullOrWhiteSpace(request.Title))
+        var untimedOnly = request.InternetUntimed && lines.Count > 0 && !lines.Any(l => l.HasTimestamp);
+        var needsOnline = lines.Count == 0 || untimedOnly;
+        if (needsOnline && request.InternetFallback && !string.IsNullOrWhiteSpace(request.Title))
         {
+            // Untimed text is replaced, not kept as a fallback, so it is dropped before the online lookup.
+            if (untimedOnly) lines = Array.Empty<LyricLine>();
             try
             {
                 await FetchOnlineAsync(request);
@@ -148,6 +152,7 @@ internal sealed record LoadRequest(
     string Artist,
     string Album,
     bool InternetFallback,
+    bool InternetUntimed,
     bool Unison,
     bool Lrclib,
     bool Embed);

@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using Rise.Lyrics.Online;
 
 namespace Rise.Lyrics;
 
@@ -68,7 +69,7 @@ public static class UnisonLyrics
             };
             return lines.Count == 0 ? null : new Result(lines, submitter, keyId, videoId);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             return null;
         }
@@ -77,6 +78,7 @@ public static class UnisonLyrics
     // Unison returns 503 with Retry-After while it is still matching a new id. Retry a few times, then give up.
     private static async Task<string?> GetWithRetryAsync(string url)
     {
+        if (!NetworkStatus.HasInternetAccess()) return null;
         for (var attempt = 0; attempt < 3; attempt++)
         {
             using var response = await Http.GetAsync(url);

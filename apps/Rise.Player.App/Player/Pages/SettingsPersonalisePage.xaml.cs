@@ -30,9 +30,26 @@ public sealed partial class SettingsPersonalisePage : UserControl
 
     public PlayerViewModel ViewModel { get; set; } = null!;
 
-    internal SettingsViewModel Settings { get; set; } = null!;
+    private SettingsViewModel settings = null!;
+
+    internal SettingsViewModel Settings
+    {
+        get => settings;
+        set
+        {
+            if (settings is not null) settings.PropertyChanged -= OnSettingsPropertyChanged;
+            settings = value;
+            settings.PropertyChanged += OnSettingsPropertyChanged;
+        }
+    }
 
     internal IPlayerSettings Preferences { get; set; } = null!;
+
+    private void OnSettingsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SettingsViewModel.CustomVisualiserColours) or nameof(SettingsViewModel.VisualiserColourSource))
+            RebuildCustomColourSwatches();
+    }
 
     internal void SetInitializing(bool value) => initializing = value;
 
@@ -41,14 +58,14 @@ public sealed partial class SettingsPersonalisePage : UserControl
         initializing = true;
         try
         {
-            SelectByTag(ThemeCombo, Preferences.Theme.ToString());
-            AdaptiveAppThemeToggle.IsOn = Preferences.AdaptiveAppTheme;
+            ThemeCard.SelectedTheme = Preferences.Theme.ToString();
+            AdaptiveThemeCard.IsOn = Preferences.AdaptiveAppTheme;
             SelectByTag(HubMaterialCombo, Preferences.HubMaterial);
             WindowGlazeToggle.IsOn = Preferences.WindowGlazeEnabled;
             WindowGlazeSlider.Value = Preferences.WindowGlazeOpacity;
             WindowGlazeSlider.IsEnabled = WindowGlazeToggle.IsOn;
             SelectByTag(BackdropCombo, Preferences.NowPlayingBackdrop);
-            SelectByTag(NoticePositionCombo, Preferences.NoticeAtBottom ? "Bottom" : "Top");
+            NoticePositionCard.IsAtBottom = Preferences.NoticeAtBottom;
             NoticeTimeoutBox.Value = Preferences.NoticeTimeoutSeconds;
             ShowControlsWhenPausedToggle.IsOn = Preferences.ControlsShowWhenPaused;
             StartInContentHubToggle.IsOn = Preferences.StartInContentHub;
@@ -265,11 +282,9 @@ public sealed partial class SettingsPersonalisePage : UserControl
         VisualiserSection.Opacity = visualiserInstalled ? 1 : 0.4;
     }
 
-    private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnThemeSelected(string tag)
     {
-        if (initializing || ThemeCombo.SelectedItem is not ComboBoxItem item) return;
-        var tag = item.Tag?.ToString();
-        if (string.IsNullOrEmpty(tag) || !Enum.TryParse<ElementTheme>(tag, out var theme)) return;
+        if (initializing || !Enum.TryParse<ElementTheme>(tag, out var theme)) return;
         Preferences.Theme = theme;
         ThemeChanged?.Invoke(theme);
     }
@@ -308,10 +323,10 @@ public sealed partial class SettingsPersonalisePage : UserControl
         }
     }
 
-    private void OnNoticePositionSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnNoticePositionChanged(object sender, EventArgs e)
     {
-        if (initializing || NoticePositionCombo.SelectedItem is not ComboBoxItem item) return;
-        Preferences.NoticeAtBottom = item.Tag?.ToString() == "Bottom";
+        if (initializing) return;
+        Preferences.NoticeAtBottom = NoticePositionCard.IsAtBottom;
     }
 
     private void OnNoticeTimeoutChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -368,37 +383,26 @@ public sealed partial class SettingsPersonalisePage : UserControl
         ViewModel.VisualiserMode = VisualiserModeToggle.IsOn;
     }
 
-    private void OnAdaptiveAppThemeToggled(object sender, RoutedEventArgs e)
+    private void OnAdaptiveThemeChanged(object sender, EventArgs e)
     {
         if (initializing) return;
-        Preferences.AdaptiveAppTheme = AdaptiveAppThemeToggle.IsOn;
+        Preferences.AdaptiveAppTheme = AdaptiveThemeCard.IsOn;
     }
 
     private void OnVisualiserColourSourceChanged(object sender, SelectionChangedEventArgs e)
     {
         if (initializing || VisualiserColourSourceCombo.SelectedItem is not ComboBoxItem item) return;
-        var source = item.Tag?.ToString() ?? "AlbumArt";
-        Preferences.VisualiserColourSource = source;
-        CustomColoursCard.Visibility = (source == "Custom").ToVisibility();
-        ViewModel.RefreshVisualiserPalette();
+        Settings.VisualiserColourSource = item.Tag?.ToString() ?? "AlbumArt";
     }
 
-    private void OnAddCustomColourClick(object sender, RoutedEventArgs e)
-    {
-        var list = Preferences.CustomVisualiserColours;
-        if (list.Count >= 8) return;
-        list.Add("#FF3B30");
-        Preferences.CustomVisualiserColours = list.ToList();
-        RebuildCustomColourSwatches();
-        ViewModel.RefreshVisualiserPalette();
-    }
+    private void OnAddCustomColourClick(object sender, RoutedEventArgs e) => Settings.AddCustomColourCommand.Execute(null);
 
     internal void RebuildCustomColourSwatches()
     {
         CustomColourSwatches.Children.Clear();
-        var colours = Preferences.CustomVisualiserColours;
-        CustomColoursCard.Visibility = (Preferences.VisualiserColourSource == "Custom").ToVisibility();
-        AddCustomColourButton.IsEnabled = colours.Count < 8;
+        var colours = Settings.CustomVisualiserColours;
+        CustomColoursCard.Visibility = Settings.IsCustomColourSource.ToVisibility();
+        AddCustomColourButton.IsEnabled = Settings.CanAddCustomColour;
         for (var i = 0; i < colours.Count; i++)
         {
             var index = i;
@@ -416,8 +420,8 @@ public sealed partial class SettingsPersonalisePage : UserControl
             };
             swatch.Click += (_, _) => OpenCustomColourPicker(index, swatch);
 
-            var removeItem = new MenuFlyoutItem { Text = "Remove", Icon = new FontIcon { Glyph = "\uE74D" }, IsEnabled = colours.Count > 1 };
-            removeItem.Click += (_, _) => RemoveCustomColour(index);
+            var removeItem = new MenuFlyoutItem { Text = "Remove", Icon = new FontIcon { Glyph = "\uE74D" }, IsEnabled = Settings.CanRemoveCustomColour };
+            removeItem.Click += (_, _) => Settings.RemoveCustomColourCommand.Execute(index);
             swatch.ContextFlyout = new MenuFlyout { Items = { removeItem } };
 
             var remove = new Button
@@ -432,9 +436,9 @@ public sealed partial class SettingsPersonalisePage : UserControl
                 Margin = new Thickness(0, -6, -6, 0),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
-                IsEnabled = colours.Count > 1,
+                IsEnabled = Settings.CanRemoveCustomColour,
             };
-            remove.Click += (_, _) => RemoveCustomColour(index);
+            remove.Click += (_, _) => Settings.RemoveCustomColourCommand.Execute(index);
 
             var cell = new Grid { Width = 36, Height = 36 };
             cell.Children.Add(swatch);
@@ -443,19 +447,9 @@ public sealed partial class SettingsPersonalisePage : UserControl
         }
     }
 
-    private void RemoveCustomColour(int index)
-    {
-        var list = Preferences.CustomVisualiserColours;
-        if (list.Count <= 1 || index < 0 || index >= list.Count) return;
-        list.RemoveAt(index);
-        Preferences.CustomVisualiserColours = list.ToList();
-        RebuildCustomColourSwatches();
-        ViewModel.RefreshVisualiserPalette();
-    }
-
     private void OpenCustomColourPicker(int index, Button anchor)
     {
-        var colours = Preferences.CustomVisualiserColours;
+        var colours = Settings.CustomVisualiserColours;
         var picker = new ColorPicker
         {
             IsAlphaEnabled = false,
@@ -465,13 +459,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
         };
         var flyout = new Flyout { Content = picker };
         picker.ColorChanged += (_, args) =>
-        {
-            var list = Preferences.CustomVisualiserColours;
-            list[index] = $"#{args.NewColor.R:X2}{args.NewColor.G:X2}{args.NewColor.B:X2}";
-            Preferences.CustomVisualiserColours = list.ToList();
-            RebuildCustomColourSwatches();
-            ViewModel.RefreshVisualiserPalette();
-        };
+            Settings.SetCustomColour(index, $"#{args.NewColor.R:X2}{args.NewColor.G:X2}{args.NewColor.B:X2}");
         flyout.ShowAt(anchor);
     }
 
@@ -597,11 +585,19 @@ public sealed partial class SettingsPersonalisePage : UserControl
     private void SaveSubtitleFromControls()
     {
         if (initializing || ViewModel is null) return;
+        var style = BuildSubtitleStyle();
+        if (style is null) return;
+        Settings.SubtitleStyle = style;
+        RefreshSubtitlePreview(style);
+    }
+
+    private PlayerSettings.SubtitleStyle? BuildSubtitleStyle()
+    {
         var text = SubtitleTextColourCombo?.SelectedItem as ComboBoxItem;
         var outline = SubtitleOutlineColourCombo?.SelectedItem as ComboBoxItem;
         var background = SubtitleBackgroundColourCombo?.SelectedItem as ComboBoxItem;
-        if (text is null || outline is null || background is null || SubtitleSizeSlider is null) return;
-        var style = new PlayerSettings.SubtitleStyle(
+        if (text is null || outline is null || background is null || SubtitleSizeSlider is null) return null;
+        return new PlayerSettings.SubtitleStyle(
             FontSize: (int)SubtitleSizeSlider.Value,
             TextColour: (string)text.Tag,
             Outline: SubtitleOutlineToggle.IsOn,
@@ -616,8 +612,6 @@ public sealed partial class SettingsPersonalisePage : UserControl
             CornerRadius: (int)SubtitleCornerRadiusSlider.Value,
             BlurRadius: (int)SubtitleBlurSlider.Value,
             FontFamily: (SubtitleFontCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty);
-        Settings.SubtitleStyle = style;
-        RefreshSubtitlePreview(style);
     }
 
     // Mirrors PlayerPage.ApplySubtitleOverlayStyle so the preview matches the rendered overlay.

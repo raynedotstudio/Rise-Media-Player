@@ -4,16 +4,12 @@
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
     <UserControl.Resources>
-        <Style x:Key="SettingsSectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,24,0,8" />
-            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
-        </Style>
     </UserControl.Resources>
 
     <StackPanel x:Name="AboutSection" Spacing="2" HorizontalAlignment="Stretch">
         <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAbout" />
 
-        <controls:SettingsExpander x:Uid="Settings_About">
+        <controls:SettingsExpander x:Name="AboutExpander" x:FieldModifier="internal">
             <controls:SettingsExpander.HeaderIcon>
                 <ImageIcon Source="ms-appx:///Assets/App/StoreLogo.png" />
             </controls:SettingsExpander.HeaderIcon>

@@ -22,9 +22,9 @@
 
     <RemoveDir Directories="$(RmpxStaging)" />
 
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\x86\Release\$(TargetFramework)\win-x86\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\x86\Release\$(TargetFramework)\win-x86\Rise.Extensibility.dll" DestinationFolder="$(RmpxStaging)arch\win-x86" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\Rise.Extensibility.dll" DestinationFolder="$(RmpxStaging)arch\win-x64" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\Rise.Extensibility.dll" DestinationFolder="$(RmpxStaging)arch\win-arm64" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\x86\Release\$(TargetFramework)\win-x86\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\x86\Release\$(TargetFramework)\win-x86\Rise.Player.Extensions.dll" DestinationFolder="$(RmpxStaging)arch\win-x86" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\Rise.Player.Extensions.dll" DestinationFolder="$(RmpxStaging)arch\win-x64" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\Rise.Player.Extensions.dll" DestinationFolder="$(RmpxStaging)arch\win-arm64" SkipUnchangedFiles="true" />
 
     <ItemGroup>
       <RmpxExtraFile Include="$(RmpxExtras)" Condition="'$(RmpxExtras)' != ''" />

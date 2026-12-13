@@ -5,10 +5,6 @@
     xmlns:player="using:Rise.App.Player">
 
     <UserControl.Resources>
-        <Style x:Key="SettingsSectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,24,0,8" />
-            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
-        </Style>
         <DataTemplate x:Key="TransportChipTemplate" x:DataType="player:TransportChip">
             <Border Margin="0,0,6,6" Padding="8,12" CornerRadius="6" Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
@@ -58,18 +54,9 @@
                 <controls:SettingsExpander.HeaderIcon>
                     <FontIcon Glyph="&#xE790;" />
                 </controls:SettingsExpander.HeaderIcon>
-                <ComboBox x:Name="ThemeCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnThemeSelectionChanged">
-                    <ComboBoxItem x:Uid="Settings_Theme_Default" Tag="Default" />
-                    <ComboBoxItem x:Uid="Settings_Theme_Light" Tag="Light" />
-                    <ComboBoxItem x:Uid="Settings_Theme_Dark" Tag="Dark" />
-                </ComboBox>
+                <player:ThemeSettingCard x:Name="ThemeCard" x:FieldModifier="internal" ThemeSelected="OnThemeSelected" />
                 <controls:SettingsExpander.Items>
-                    <controls:SettingsCard x:Uid="Settings_AdaptiveTheme">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE790;" />
-                        </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch x:Name="AdaptiveAppThemeToggle" x:FieldModifier="internal" Toggled="OnAdaptiveAppThemeToggled" />
-                    </controls:SettingsCard>
+                    <player:AdaptiveThemeSettingCard x:Name="AdaptiveThemeCard" x:FieldModifier="internal" Changed="OnAdaptiveThemeChanged" />
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
 
@@ -157,15 +144,7 @@
 
         <StackPanel x:Name="NotificationsAppearanceSection" Spacing="2">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Notifications" />
-            <controls:SettingsCard x:Uid="Settings_NoticePosition">
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE8A0;" />
-                </controls:SettingsCard.HeaderIcon>
-                <ComboBox x:Name="NoticePositionCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnNoticePositionSelectionChanged">
-                    <ComboBoxItem x:Uid="Settings_NoticePosition_Top" Tag="Top" />
-                    <ComboBoxItem x:Uid="Settings_NoticePosition_Bottom" Tag="Bottom" />
-                </ComboBox>
-            </controls:SettingsCard>
+            <player:NoticePositionSettingCard x:Name="NoticePositionCard" x:FieldModifier="internal" Changed="OnNoticePositionChanged" />
 
             <controls:SettingsCard x:Uid="Settings_NoticeTimeout">
                 <controls:SettingsCard.HeaderIcon>

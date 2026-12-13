@@ -20,7 +20,6 @@ public sealed partial class SettingsPlaybackPage : UserControl
 {
 
     private bool initializing;
-    private bool crossfadeInitializing;
 
     public SettingsPlaybackPage()
     {
@@ -28,6 +27,8 @@ public sealed partial class SettingsPlaybackPage : UserControl
     }
 
     public PlayerViewModel ViewModel { get; set; } = null!;
+
+    public LyricsSettingsViewModel Lyrics { get; } = new();
 
     internal SettingsViewModel Settings { get; set; } = null!;
 
@@ -43,8 +44,10 @@ public sealed partial class SettingsPlaybackPage : UserControl
         initializing = true;
         try
         {
-            CrossfadeToggle.IsOn = Settings.CrossfadeEnabled;
-            InitializeCrossfadeLengthCombo(Settings.CrossfadeSeconds);
+            CrossfadeExpander.MinSeconds = Preferences.MinCrossfadeSeconds;
+            CrossfadeExpander.MaxSeconds = Preferences.MaxCrossfadeSeconds;
+            CrossfadeExpander.IsEnabled = Settings.CrossfadeEnabled;
+            CrossfadeExpander.Seconds = Settings.CrossfadeSeconds;
             ComboBoxTagHelper.SelectByTag(SoundProfileCombo, ViewModel.SoundProfile.ToString(), selectFirstWhenMissing: true);
             EmbedExternalSubtitlesToggle.IsOn = Settings.EmbedExternalSubtitles;
             var (audioLangs, subLangs) = Preferences.PreferredTrackLanguages;
@@ -58,7 +61,7 @@ public sealed partial class SettingsPlaybackPage : UserControl
         {
             initializing = false;
         }
-        LoadLyricsSettings();
+        RefreshLyricsExtensionState();
     }
 
     private void OnVolumeBoostChanged(object sender, RangeBaseValueChangedEventArgs e)
@@ -81,9 +84,14 @@ public sealed partial class SettingsPlaybackPage : UserControl
     }
 
     // Re-reads the lyrics extension state so the section greys out or enables after an install or removal.
-    internal void RefreshLyricsExtensionState() => LoadLyricsSettings();
+    internal void RefreshLyricsExtensionState()
+    {
+        LyricsSection.Opacity = Lyrics.IsExtensionLoaded ? 1 : 0.5;
+        LyricsSection.IsHitTestVisible = Lyrics.IsExtensionLoaded;
+        _ = ErrorDialog.Guard(XamlRoot, Lyrics.LoadAsync);
+    }
 
-    internal void ResetFromDefaults() => _ = ResetLyricsSettingsAsync();
+    internal void ResetFromDefaults() => _ = ErrorDialog.Guard(XamlRoot, Lyrics.ResetAsync);
 
     // BringIntoView scrolls every enclosing ScrollViewer, including the settings page's outer one.
     internal event Action? SubtitleOptionsRequested;
@@ -92,62 +100,6 @@ public sealed partial class SettingsPlaybackPage : UserControl
         SubtitleOptionsRequested?.Invoke();
 
     internal void ScrollToSubtitles() => PlaybackSubtitlesSection.StartBringIntoView();
-
-    private async System.Threading.Tasks.Task ResetLyricsSettingsAsync()
-    {
-        if (!ExtensionRegistry.Handles(LyricsSettingsRequests.Reset)) return;
-        await ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Reset);
-        LoadLyricsSettings();
-    }
-
-    // Values come from the lyrics extension, which stores them. Greyed out until it is installed.
-    private void LoadLyricsSettings() => _ = ErrorDialog.Guard(XamlRoot, LoadLyricsSettingsAsync);
-
-    private async Task LoadLyricsSettingsAsync()
-    {
-        bool loaded = ExtensionRegistry.Handles(LyricsSettingsRequests.Get);
-        LyricsSection.Opacity = loaded ? 1 : 0.5;
-        LyricsSection.IsHitTestVisible = loaded;
-        if (!loaded) return;
-        var element = await ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Get);
-        if (element is not { } values) return;
-        initializing = true;
-        try
-        {
-            LyricsInternetToggle.IsOn = ReadBool(values, "internetFallback");
-            LyricsUnisonCheck.IsChecked = ReadBool(values, "unison");
-            LyricsLrclibCheck.IsChecked = ReadBool(values, "lrclib");
-            LyricsEmbedToggle.IsOn = ReadBool(values, "embed");
-        }
-        finally
-        {
-            initializing = false;
-        }
-    }
-
-    private static bool ReadBool(System.Text.Json.JsonElement values, string name) =>
-        values.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.True;
-
-    private void SaveLyricsSettings(string name, bool value)
-    {
-        if (initializing) return;
-        if (!ExtensionRegistry.Handles(LyricsSettingsRequests.Set)) return;
-        var values = new System.Text.Json.Nodes.JsonObject { [name] = value };
-        var payload = System.Text.Json.JsonSerializer.SerializeToElement(values);
-        _ = ExtensionRegistry.InvokeFirst(LyricsSettingsRequests.Set, payload);
-    }
-
-    private void OnLyricsInternetToggled(object sender, RoutedEventArgs e) =>
-        SaveLyricsSettings("internetFallback", LyricsInternetToggle.IsOn);
-
-    private void OnLyricsUnisonChecked(object sender, RoutedEventArgs e) =>
-        SaveLyricsSettings("unison", LyricsUnisonCheck.IsChecked == true);
-
-    private void OnLyricsLrclibChecked(object sender, RoutedEventArgs e) =>
-        SaveLyricsSettings("lrclib", LyricsLrclibCheck.IsChecked == true);
-
-    private void OnLyricsEmbedToggled(object sender, RoutedEventArgs e) =>
-        SaveLyricsSettings("embed", LyricsEmbedToggle.IsOn);
 
     internal void ApplyComponentStates(bool equaliserInstalled) =>
         EqualiserSection.Visibility = equaliserInstalled.ToVisibility();
@@ -161,29 +113,16 @@ public sealed partial class SettingsPlaybackPage : UserControl
 
 
 
-    private void InitializeCrossfadeLengthCombo(int seconds)
-    {
-        crossfadeInitializing = true;
-        try
-        {
-            CrossfadeLengthCombo.Items.Clear();
-            for (var s = Preferences.MinCrossfadeSeconds; s <= Preferences.MaxCrossfadeSeconds; s++)
-                CrossfadeLengthCombo.Items.Add($"{s} s");
-            CrossfadeLengthCombo.SelectedIndex = Math.Clamp(seconds, Preferences.MinCrossfadeSeconds, Preferences.MaxCrossfadeSeconds) - Preferences.MinCrossfadeSeconds;
-        }
-        finally { crossfadeInitializing = false; }
-    }
-
-    private void OnCrossfadeToggled(object sender, RoutedEventArgs e)
+    private void OnCrossfadeEnabledChanged(object sender, EventArgs e)
     {
         if (initializing) return;
-        Settings.CrossfadeEnabled = CrossfadeToggle.IsOn;
+        Settings.CrossfadeEnabled = CrossfadeExpander.IsEnabled;
     }
 
-    private void OnCrossfadeLengthChanged(object sender, SelectionChangedEventArgs e)
+    private void OnCrossfadeSecondsChanged(object sender, EventArgs e)
     {
-        if (initializing || crossfadeInitializing || CrossfadeLengthCombo.SelectedIndex < 0) return;
-        Settings.CrossfadeSeconds = CrossfadeLengthCombo.SelectedIndex + Preferences.MinCrossfadeSeconds;
+        if (initializing) return;
+        Settings.CrossfadeSeconds = CrossfadeExpander.Seconds;
     }
 
 

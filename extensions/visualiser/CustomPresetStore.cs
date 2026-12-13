@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -36,7 +37,7 @@ internal sealed class CustomPresetStore
 
         foreach (var old in Directory.EnumerateFiles(folder).Where(IsSupported).ToArray())
         {
-            try { File.Delete(old); } catch { }
+            try { File.Delete(old); } catch (Exception ex) { Debug.WriteLine($"Could not delete old preset '{old}': {ex}"); }
         }
 
         var dest = Path.Combine(folder, Path.GetFileName(source));

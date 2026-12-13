@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -14,7 +15,7 @@ using Rise.Library;
 
 namespace Rise.App.Player;
 
-// Album page reached by clicking an album in the artist or albums hub. Mirrors the artist page: a parallax hero, then the tracks and this album's music videos.
+// Album page reached by clicking an album in the artist or albums hub. Mirrors the artist page: a parallax hero, then the tracks.
 public sealed partial class AlbumDetailsPage : UserControl
 {
     private const double ParallaxFactor = 0.4;
@@ -24,6 +25,7 @@ public sealed partial class AlbumDetailsPage : UserControl
     private readonly LibraryHubEntry album;
     private readonly LibraryHubEntry[] tracks;
     private Windows.UI.Color? sourceColor;
+    private CancellationTokenSource? loadCts;
 
     internal AlbumDetailsPage(IContentHubHost viewModel, IPlayerSettings settings, LibraryHubEntry album, IEnumerable<IndexedMediaItem> libraryItems)
     {
@@ -63,20 +65,26 @@ public sealed partial class AlbumDetailsPage : UserControl
     {
         Loaded -= OnLoaded;
         LibraryHubController.TrackPageTheme(this, settings, OnPageThemeChanged, OnAdaptiveSettingChanged);
-        viewModel.Run(LoadHeroAsync);
-        viewModel.Run(LoadMusicVideosAsync);
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = new CancellationTokenSource();
+        var token = loadCts.Token;
+        viewModel.Run(() => LoadHeroAsync(token));
     }
 
-    private async Task LoadHeroAsync()
+    private async Task LoadHeroAsync(CancellationToken ct)
     {
-        var mediaTask = ArtistCardArtwork.LoadAlbumHeroMediaAsync(album.Title, album.Artist, settings);
+        var mediaTask = ArtistCardArtwork.LoadAlbumHeroMediaAsync(album.Title, album.Artist, settings, ct);
         var coverTask = AlbumCardArtwork.LoadAsync(album, settings.CacheAlbumArt);
         await Task.WhenAll(mediaTask, coverTask);
 
-        var media = mediaTask.Result;
-        var cover = coverTask.Result;
+        var media = await mediaTask;
+        var cover = await coverTask;
         var source = media?.BackgroundColor;
         if (source is null && cover is not null) source = await ArtistArtColor.DominantAsync(cover);
+
+        // The page may have been left while art was loading. Applying now would start video on a detached page.
+        if (!IsLoaded) return;
 
         // The colour is applied before the hero appears, so the image never shows on a bare background.
         if (source is { } color) SetPageBackground(color);
@@ -180,74 +188,13 @@ public sealed partial class AlbumDetailsPage : UserControl
         player.Play();
     }
 
-    // Only videos whose titles match a track on this album, in the album's track order. The section stays hidden without yt-dlp or when none match.
-    private async Task LoadMusicVideosAsync()
-    {
-        MusicVideosSection.Visibility = Visibility.Collapsed;
-        MusicVideosProgress.IsActive = false;
-        MusicVideosProgress.Visibility = Visibility.Collapsed;
-        if (!YtDlp.IsInstalled()) return;
-
-        // The header and ring show during the search. The section stays hidden when nothing is found.
-        MusicVideosSection.Visibility = Visibility.Visible;
-        MusicVideosProgress.Visibility = Visibility.Visible;
-        MusicVideosProgress.IsActive = true;
-        MusicVideosList.ItemsSource = null;
-
-        var trackTitles = tracks.Select(t => t.Title).ToList();
-        var videos = (await ArtistCardArtwork.FindAlbumMusicVideosAsync(album.Artist, trackTitles, album.Year, settings))
-            .OrderBy(v => TrackIndex(v.Title))
-            .ToList();
-        if (videos.Count == 0)
-        {
-            var channelSet = new HashSet<string>(trackTitles, StringComparer.OrdinalIgnoreCase);
-            videos = (await ArtistCardArtwork.LoadMusicVideosAsync(album.Artist, settings))
-                .Where(v => channelSet.Any(t => t.Length >= 4 && v.Title.Contains(t, StringComparison.OrdinalIgnoreCase)))
-                .OrderBy(v => TrackIndex(v.Title))
-                .ToList();
-        }
-        MusicVideosProgress.IsActive = false;
-        MusicVideosProgress.Visibility = Visibility.Collapsed;
-        if (videos.Count == 0)
-        {
-            MusicVideosSection.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        MusicVideosList.ItemsSource = ArtistCardArtwork.CreateMusicVideoEntries(videos, album.Artist, entry => viewModel.Run(() => PlayMusicVideoAsync(entry)));
-        MusicVideosSection.Visibility = Visibility.Visible;
-    }
-
-    // Position of a track on this album, or a large value when the video's track is not on it.
-    private int TrackIndex(string title)
-    {
-        var index = Array.FindIndex(tracks, t => string.Equals(t.Title, title, StringComparison.OrdinalIgnoreCase));
-        return index >= 0 ? index : int.MaxValue;
-    }
-
-    private void OnMusicVideoClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is LibraryHubEntry entry) viewModel.Run(() => PlayMusicVideoAsync(entry));
-    }
-
-    // Music videos are stored as YouTube watch URLs, so they play through the normal stream path.
-    private async Task PlayMusicVideoAsync(LibraryHubEntry entry)
-    {
-        var watchUrl = MediaSource.YtdlSearchQuery(entry.Paths[0]);
-        if (watchUrl is null)
-        {
-            viewModel.Error = Strings.Get("Hub_Error_MusicVideoNotFound");
-            return;
-        }
-        await viewModel.OpenAsync(new[] { watchUrl }, scanFolder: false);
-    }
-
     private void OnCardContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
         LibraryHubController.PrepareCard(args);
 
     // Stops streaming when the page is left so the video does not keep decoding in the background.
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        loadCts?.Cancel();
         var player = HeroVideo.MediaPlayer;
         if (player is null) return;
         player.Pause();

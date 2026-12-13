@@ -68,6 +68,8 @@ internal sealed class LyricsView : Grid
     private readonly Dictionary<Border, (double Opacity, double Scale, bool Current)> appliedRowState = new(ReferenceEqualityComparer.Instance);
     private bool userScrolling;
     private bool open;
+    private FontFamily? lyricFont;
+    private double lyricFontSize = LyricsSettings.DefaultFontSize;
 
     private sealed class WordVisual
     {
@@ -137,6 +139,14 @@ internal sealed class LyricsView : Grid
         if (open && (linesChanged || loadingChanged)) Rebuild();
     }
 
+    // Empty family keeps the app default font. The panel rebuilds only when it is open, as with ApplyState.
+    internal void ApplyFont(string family, double size)
+    {
+        lyricFont = string.IsNullOrWhiteSpace(family) ? null : new FontFamily(family);
+        lyricFontSize = size;
+        Rebuild();
+    }
+
     // Called when the player reports a new active line, by index into the display lines.
     internal void ApplyActive(int index) => AnimateActive(index);
 
@@ -186,6 +196,12 @@ internal sealed class LyricsView : Grid
         return link;
     }
 
+    // Sets the family only when one is chosen. Assigning null to FontFamily throws in WinUI.
+    private void ApplyLyricFont(TextBlock block)
+    {
+        if (lyricFont != null) block.FontFamily = lyricFont;
+    }
+
     private void Rebuild()
     {
         stack.Children.Clear();
@@ -220,13 +236,14 @@ internal sealed class LyricsView : Grid
                     var tb = new TextBlock
                     {
                         Text = display,
-                        FontSize = 24,
+                        FontSize = lyricFontSize,
                         FontWeight = FontWeights.Bold,
                         Opacity = 0.38,
                         Margin = hasTrailingSpace ? new Thickness(0, 0, 7, 0) : new Thickness(0),
                         RenderTransformOrigin = new Point(0.5, 0.7),
                         RenderTransform = transform
                     };
+                    ApplyLyricFont(tb);
                     wrap.Children.Add(tb);
                     words.Add(new WordVisual { Word = word, Block = tb, Transform = transform });
                 }
@@ -234,16 +251,18 @@ internal sealed class LyricsView : Grid
             }
             else
             {
-                container = new TextBlock
+                var plain = new TextBlock
                 {
                     Text = line.Text,
-                    FontSize = isCredits ? 16 : 24,
+                    FontSize = isCredits ? 16 : lyricFontSize,
                     FontWeight = FontWeights.Bold,
                     TextWrapping = TextWrapping.Wrap,
                     Opacity = isCredits ? 0.7 : 1,
                     RenderTransformOrigin = new Point(0, 0.5),
                     RenderTransform = scale
                 };
+                ApplyLyricFont(plain);
+                container = plain;
             }
 
             var hoverBg = Application.Current.Resources["SubtleFillColorSecondaryBrush"] as Brush;

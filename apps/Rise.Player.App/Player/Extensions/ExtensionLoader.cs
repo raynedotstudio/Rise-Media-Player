@@ -3,7 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Rise.Extensibility;
+using Rise.Player.Extensions;
 
 namespace Rise.App.Player.Extensions;
 
@@ -15,6 +15,14 @@ internal static class ExtensionLoader
     private static Microsoft.UI.Dispatching.DispatcherQueue? uiQueue;
 
     internal static void CaptureUiThread() => uiQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+
+    // Shows a background failure to the user on the UI thread. Falls back to a debug log if the UI is not ready yet.
+    internal static void ReportFailure(Exception ex)
+    {
+        var queue = uiQueue;
+        if (queue == null) { System.Diagnostics.Debug.WriteLine(ex); return; }
+        queue.TryEnqueue(() => _ = Rise.App.Player.Services.ErrorDialog.ShowAsync(null, ex));
+    }
 
     internal static LoadedExtension? Load(string id, string shadowFolder, string entry)
     {

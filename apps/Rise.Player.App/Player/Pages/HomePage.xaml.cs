@@ -152,7 +152,7 @@ public sealed partial class HomePage : UserControl
             return;
 
         e.AcceptedOperation = DataPackageOperation.Copy;
-        e.DragUIOverride.Caption = "Play in Rise Media Player";
+        e.DragUIOverride.Caption = "Play in Rise Player";
         e.DragUIOverride.IsCaptionVisible = true;
     }
 

@@ -1,16 +1,23 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
 using Rise.App.Player.ViewModels;
 using System;
-using System.Linq;
+using System.Collections.Specialized;
+using System.ComponentModel;
 
 namespace Rise.App.Player;
 
 public sealed partial class WelcomePage : UserControl
 {
-    private ExtensionCatalogViewModel? catalog;
+    private const double SlideDistance = 24;
+    private static readonly TimeSpan StepDuration = TimeSpan.FromMilliseconds(420);
+    private ExtensionsSettingsViewModel? extensions;
+    private Storyboard? stepStoryboard;
+    private Storyboard? logoStoryboard;
 
     public event EventHandler? GetStartedRequested;
 
@@ -19,64 +26,86 @@ public sealed partial class WelcomePage : UserControl
         InitializeComponent();
     }
 
-    // Binds the extension list to the view model. Must be called before the page is shown.
+    internal OnboardingViewModel ViewModel { get; private set; } = null!;
+
+    // Builds the onboarding flow and loads the extension list. Must be called before the page is shown.
     internal void Initialize(PlayerViewModel model)
     {
-        catalog = new ExtensionCatalogViewModel(model);
+        extensions = new ExtensionsSettingsViewModel(new ExtensionCatalogViewModel(model));
+        ViewModel = new OnboardingViewModel(model, extensions);
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        ViewModel.LibraryFolders.CollectionChanged += OnLibraryFoldersChanged;
+        ViewModel.Finished += (_, _) => GetStartedRequested?.Invoke(this, EventArgs.Empty);
+        Bindings.Update();
+        extensions.Run(extensions.RefreshAsync);
     }
 
-    private void OnGetStartedClick(object sender, RoutedEventArgs e)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        PlayerSettingsStore.Instance.SaveHasSeenWelcome();
-        GetStartedRequested?.Invoke(this, EventArgs.Empty);
+        if (e.PropertyName == nameof(OnboardingViewModel.CurrentStep)) PlayStepTransition();
     }
 
-    private void OnInstallExtensionClick(object sender, RoutedEventArgs e)
+    private void OnLibraryFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        Bindings.Update();
+
+    // Fades and slides the new step in as one smooth motion. Any running step animation is stopped first so transitions never overlap.
+    private void PlayStepTransition()
     {
-        if (sender is not FrameworkElement anchor || catalog == null) return;
-        catalog.Run(async () =>
+        var panel = ViewModel.CurrentStep switch
         {
-            var flyout = await ExtensionDialogs.BuildInstallFlyoutAsync(catalog, OnCatalogItemClick, OnImportLocalClick);
-            flyout.ShowAt(anchor);
-        });
+            OnboardingStep.Welcome => WelcomePanel,
+            OnboardingStep.AddMedia => AddMediaPanel,
+            OnboardingStep.KeySettings => KeySettingsPanel,
+            OnboardingStep.Extensions => ExtensionsPanel,
+            _ => DonePanel,
+        };
+        stepStoryboard?.Stop();
+        var transform = panel.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        panel.RenderTransform = transform;
+        panel.Opacity = 0;
+        transform.Y = SlideDistance;
+
+        stepStoryboard = new Storyboard();
+        stepStoryboard.Children.Add(CreateAnimation(panel, "Opacity", 0, 1));
+        stepStoryboard.Children.Add(CreateAnimation(transform, nameof(TranslateTransform.Y), SlideDistance, 0));
+        stepStoryboard.Begin();
+
+        if (ViewModel.CurrentStep == OnboardingStep.Welcome) PulseLogo();
     }
 
-    private void OnCatalogItemClick(object sender, RoutedEventArgs e)
+    // Slow, subtle breathing on the logo. It runs only on the welcome step.
+    private void PulseLogo()
     {
-        if (sender is not MenuFlyoutItem { Tag: CatalogEntry entry } || catalog == null) return;
-        catalog.Run(async () =>
+        logoStoryboard?.Stop();
+        var scale = WelcomeLogo.RenderTransform as ScaleTransform ?? new ScaleTransform { CenterX = 44, CenterY = 44 };
+        WelcomeLogo.RenderTransform = scale;
+        logoStoryboard = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
+        logoStoryboard.Children.Add(CreateAnimation(scale, nameof(ScaleTransform.ScaleX), 1, 1.04, duration: TimeSpan.FromMilliseconds(2400), easing: new SineEase { EasingMode = EasingMode.EaseInOut }));
+        logoStoryboard.Children.Add(CreateAnimation(scale, nameof(ScaleTransform.ScaleY), 1, 1.04, duration: TimeSpan.FromMilliseconds(2400), easing: new SineEase { EasingMode = EasingMode.EaseInOut }));
+        logoStoryboard.Begin();
+    }
+
+    private static DoubleAnimation CreateAnimation(DependencyObject target, string propertyName, double from, double to, TimeSpan? duration = null, EasingFunctionBase? easing = null)
+    {
+        var animation = new DoubleAnimation
         {
-            if (await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, entry.Name, entry.Version))
-                await catalog.InstallFromCatalogAsync(entry);
-        });
+            From = from,
+            To = to,
+            Duration = duration ?? StepDuration,
+            EasingFunction = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, propertyName);
+        return animation;
     }
 
-    private void OnImportLocalClick(object sender, RoutedEventArgs e)
+    private void OnInstallExtensionRequested(object? sender, ExtensionListItem item)
     {
-        if (catalog == null) return;
-        catalog.Run(async () =>
+        if (extensions is null) return;
+        extensions.Run(async () =>
         {
-            var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
-            if (path == null) return;
-            var manifest = catalog.ReadLocalPackage(path);
-            if (manifest == null) return;
-            if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, manifest.Name, manifest.Version)) return;
-            catalog.InstallLocalExtension(path);
+            if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, item.Name, item.CatalogEntry!.Version)) return;
+            await extensions.InstallAsync(item);
         });
-    }
-
-    private void OnRemoveExtensionClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string id } || catalog == null) return;
-        catalog.Run(() => ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, catalog, id));
-    }
-}
-
-// One row in the welcome screen's extension list.
-internal sealed record ExtensionItem(string Id, string Title, string Version, string Glyph)
-{
-    public ExtensionItem(ExtensionManifest manifest)
-        : this(manifest.Id, manifest.Name, manifest.Version, ExtensionManifest.ToGlyph(manifest.Glyph) ?? "\uE74C")
-    {
     }
 }

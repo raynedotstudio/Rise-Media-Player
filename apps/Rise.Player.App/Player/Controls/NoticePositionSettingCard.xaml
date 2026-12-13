@@ -1,0 +1,16 @@
+<UserControl
+    x:Class="Rise.App.Player.NoticePositionSettingCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:SettingsCard x:Uid="Settings_NoticePosition">
+        <controls:SettingsCard.HeaderIcon>
+            <FontIcon Glyph="&#xE8A0;" />
+        </controls:SettingsCard.HeaderIcon>
+        <ComboBox x:Name="PositionCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnSelectionChanged">
+            <ComboBoxItem x:Uid="Settings_NoticePosition_Top" Tag="Top" />
+            <ComboBoxItem x:Uid="Settings_NoticePosition_Bottom" Tag="Bottom" />
+        </ComboBox>
+    </controls:SettingsCard>
+</UserControl>

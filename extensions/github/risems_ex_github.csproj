@@ -5,12 +5,12 @@
 	<AssemblyName>risems_ex_github</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-	<ProjectReference Include="..\..\extensibility\Rise.Extensibility\Rise.Extensibility.csproj" />
+	<ProjectReference Include="..\..\extensibility\Rise.Player.Extensions\Rise.Player.Extensions.csproj" />
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>
   <ItemGroup>
-	<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+	<PackageReference Include="Microsoft.WindowsAppSDK" />
   </ItemGroup>
 
   <PropertyGroup>

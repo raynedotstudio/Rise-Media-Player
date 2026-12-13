@@ -27,6 +27,39 @@ public sealed class PlayerTransportLayoutTests
     }
 
     [TestMethod]
+    public void VisibleControls_ShowsBarControlsThatAreAllowed()
+    {
+        var visible = PlayerTransportLayout.VisibleControls(
+            bar: TransportControl.Volume | TransportControl.Queue,
+            available: TransportControl.Volume,
+            inQueueHeader: TransportControl.None);
+
+        Assert.AreEqual(TransportControl.Volume, visible);
+    }
+
+    [TestMethod]
+    public void VisibleControls_ShowsQueueHeaderControlsEvenWhenNotOnTheBar()
+    {
+        var visible = PlayerTransportLayout.VisibleControls(
+            bar: TransportControl.None,
+            available: TransportControl.Shuffle | TransportControl.Repeat,
+            inQueueHeader: TransportControl.Shuffle | TransportControl.Repeat);
+
+        Assert.AreEqual(TransportControl.Shuffle | TransportControl.Repeat, visible);
+    }
+
+    [TestMethod]
+    public void VisibleControls_HidesUnavailableControlsEvenWhenOnTheBar()
+    {
+        var visible = PlayerTransportLayout.VisibleControls(
+            bar: TransportControl.Cast | TransportControl.Speed,
+            available: TransportControl.Speed,
+            inQueueHeader: TransportControl.None);
+
+        Assert.AreEqual(TransportControl.Speed, visible);
+    }
+
+    [TestMethod]
     public void EverythingFitsInAWideBar()
     {
         var controls = Calculate(2000);

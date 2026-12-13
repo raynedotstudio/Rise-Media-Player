@@ -1,0 +1,103 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Rise.App.Player.Services;
+using System;
+using System.Threading.Tasks;
+
+namespace Rise.App.Player;
+
+// UI self-test, run only by the --self-test launch flag. Drives each setting and logs PASS or FAIL.
+public sealed partial class SettingsView
+{
+    internal async Task RunSettingsSelfTestAsync(Action<string> log)
+    {
+        void Check(string name, bool ok, string detail = "")
+        {
+            var suffix = string.IsNullOrEmpty(detail) ? "" : $" ({detail})";
+            log($"{(ok ? "PASS" : "FAIL")}: Setting '{name}'{suffix}");
+        }
+
+        await Task.Delay(150);
+
+        var origTheme = preferences.Theme;
+        var origBackdrop = preferences.NowPlayingBackdrop;
+        var origVis = ViewModel.Visualisation;
+        var origVisMode = ViewModel.VisualiserMode;
+        var origColourSource = preferences.VisualiserColourSource;
+        var origPitch = ViewModel.IsPitchPreserved;
+        var origSound = ViewModel.SoundProfile;
+        var origAmm = preferences.AmmContextMenu;
+
+        var p = personalisePage;
+        var pb = playbackPage;
+        ShowPage(2);
+        try
+        {
+            ComboBoxTagHelper.SelectByTag(p.ThemeCard.ThemeCombo, "Light");
+            await Task.Delay(50);
+            Check("AppTheme=Light", preferences.Theme == ElementTheme.Light && RootGrid.RequestedTheme == ElementTheme.Light);
+
+            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Mica");
+            await Task.Delay(50);
+            Check("NowPlayingBackdrop=Mica", preferences.NowPlayingBackdrop == "Mica");
+            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Tabbed");
+            await Task.Delay(50);
+            Check("NowPlayingBackdrop=Tabbed", preferences.NowPlayingBackdrop == "Tabbed");
+
+            ComboBoxTagHelper.SelectByTag(p.VisualisationCombo, "Bars");
+            await Task.Delay(650);
+            Check("AudioVisualisation=Bars", ViewModel.Visualisation == AudioVisualisation.Bars);
+
+            p.VisualiserModeToggle.IsOn = !origVisMode;
+            await Task.Delay(50);
+            Check("VisualiserMode", ViewModel.VisualiserMode == !origVisMode);
+
+            ComboBoxTagHelper.SelectByTag(p.VisualiserColourSourceCombo, "Custom");
+            await Task.Delay(50);
+            Check("VisualiserColourSource=Custom", preferences.VisualiserColourSource == "Custom" && p.CustomColoursCard.Visibility == Visibility.Visible);
+            ComboBoxTagHelper.SelectByTag(p.VisualiserColourSourceCombo, origColourSource);
+            await Task.Delay(50);
+            Check("VisualiserColourSource restored", preferences.VisualiserColourSource == origColourSource);
+
+            if (ViewModel.IsEqualiserInstalled)
+            {
+                ComboBoxTagHelper.SelectByTag(pb.SoundProfileCombo, "BassBoost");
+                await Task.Delay(50);
+                Check("SoundProfile=BassBoost", ViewModel.SoundProfile == SoundProfile.BassBoost);
+            }
+
+            if (ShellContextMenuRegistrar.IsAmmInstalled())
+            {
+                ShowPage(0);
+                var lib = libraryPage;
+                lib.AmmShowMenuToggle.IsOn = false;
+                await Task.Delay(50);
+                Check("AmmContextMenuDisabled", !preferences.AmmContextMenu.ShowMenu && !lib.AmmShowPropertiesToggle.IsEnabled && !lib.AmmShowConvertToggle.IsEnabled);
+                lib.AmmShowMenuToggle.IsOn = origAmm.ShowMenu;
+                lib.AmmShowPropertiesToggle.IsOn = origAmm.ShowProperties;
+                lib.AmmShowConvertToggle.IsOn = origAmm.ShowConvert;
+            }
+
+            OnResetSettingsClick(this, new RoutedEventArgs());
+            await Task.Delay(450);
+            Check("ResetSettings",
+                preferences.Theme == ElementTheme.Default &&
+                ViewModel.Visualisation == AudioVisualisation.AlbumArt &&
+                !ViewModel.VisualiserMode &&
+                preferences.VisualiserColourSource == "BuiltIn" &&
+                preferences.NowPlayingBackdrop == "Acrylic" &&
+                ViewModel.IsPitchPreserved);
+        }
+        finally
+        {
+            settings.Theme = origTheme;
+            await ViewModel.ChangeVisualisationCommand.ExecuteAsync(origVis.ToString());
+            ViewModel.VisualiserMode = origVisMode;
+            settings.VisualiserColourSource = origColourSource;
+            settings.Backdrop = origBackdrop;
+            if (ViewModel.IsPitchPreserved != origPitch)
+                ViewModel.TogglePreservePitchCommand.Execute(null);
+            ViewModel.SelectSoundProfileCommand.Execute(origSound.ToString());
+        }
+    }
+}

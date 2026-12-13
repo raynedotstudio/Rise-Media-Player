@@ -17,6 +17,7 @@ internal static class ExtensionStore
     internal const int HostApiVersion = 2;
     internal const string ManifestName = "manifest.json";
     internal const string BundledFolderName = "BundledExtensions";
+    private const string LoadLogFile = "extensions.log";
 
     private static readonly string RootFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -44,14 +45,15 @@ internal static class ExtensionStore
                 var bundledArch = PackageHasArchLayout(package);
                 if (installed.TryGetValue(bundled.Id, out var currentVersion)
                     && !IsNewerVersion(bundled.Version, currentVersion)
-                    && InstalledHasArchLayout(bundled.Id) == bundledArch) continue;
+                    && InstalledHasArchLayout(bundled.Id) == bundledArch
+                    && InstalledIsCurrentContract(bundled.Id)) continue;
                 if (File.Exists(RemovedMarkerPath(bundled.Id))
                     && !IsNewerVersion(bundled.Version, File.ReadAllText(RemovedMarkerPath(bundled.Id)).Trim())) continue;
                 Install(package);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Bundled extension '{package}' failed to install: {ex}");
+                AppLog.Append(LoadLogFile, $"Bundled extension '{package}' failed to install: {ex}");
             }
         }
     }
@@ -62,15 +64,14 @@ internal static class ExtensionStore
     {
         ProcessPendingRemovals();
         CleanStaleShadowCopies();
-        AmmHostServices.Register();
-        BuiltInExtensions.Register();
+        PlayerHostServices.Register();
         foreach (var manifest in ListInstalled())
         {
-            if (BuiltInExtensions.Ids.Contains(manifest.Id, StringComparer.OrdinalIgnoreCase)) continue;
             var extension = LoadExtension(manifest.Id);
             // Extensions raise player events (for example player.seek) that the player must act on.
             if (extension != null) extension.Host.Raised += ExtensionRegistry.RaiseEvent;
             ExtensionRegistry.Set(manifest.Id, extension);
+            AppLog.Append(LoadLogFile, $"Extension '{manifest.Id}' loaded={extension != null} sidebar={extension?.Host.Handles(PlayerEvents.SidebarCapability) ?? false}");
         }
     }
 
@@ -145,6 +146,10 @@ internal static class ExtensionStore
     private static bool InstalledHasArchLayout(string id) =>
         Directory.Exists(Path.Combine(InstallFolderFor(id), "arch"));
 
+    // Packages built before the contract rename ship Rise.Extensibility.dll and cannot load on the current host.
+    private static bool InstalledIsCurrentContract(string id) =>
+        Directory.EnumerateFiles(InstallFolderFor(id), "Rise.Player.Extensions.dll", SearchOption.AllDirectories).Any();
+
     // Loads an installed extension through its [RiseExtension] entry type. Null when it is missing or incompatible.
     internal static LoadedExtension? LoadExtension(string id)
     {
@@ -167,7 +172,7 @@ internal static class ExtensionStore
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Extension '{id}' failed to load: {ex}");
+            AppLog.Append(LoadLogFile, $"Extension '{id}' failed to load\n{ex}\n");
             return null;
         }
     }

@@ -17,13 +17,6 @@ public sealed record MediaProperties(string Path, string Title, string Artist, s
 
 public readonly record struct PlaybackState(bool IsPlaying, bool IsSeekable, long Position, long Duration);
 
-public enum RepeatMode
-{
-    Off,
-    All,
-    One
-}
-
 public enum TransportCommand
 {
     Play,
@@ -48,7 +41,6 @@ public enum AudioVisualisation
     Custom
 }
 public enum SoundProfile { Off, Flat, BassBoost, Vocal, TrebleBoost, NightMode, Cinema }
-public enum VideoFitMode { Fit, Fill, Height, Width, Stretch, Original }
 public enum PlaybackTrackType { Audio, Subtitle, Video }
 
 public sealed partial class QueueItem : CommunityToolkit.Mvvm.ComponentModel.ObservableObject

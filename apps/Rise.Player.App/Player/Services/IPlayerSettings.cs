@@ -26,7 +26,6 @@ internal interface IPlayerSettings
     bool AdaptiveAppTheme { get; set; }
     bool AnimatedArt { get; set; }
     bool ArtistInfo { get; set; }
-    bool ArtistMusicVideos { get; set; }
     bool CacheAlbumArt { get; set; }
     bool CacheArtistArt { get; set; }
     bool CacheVideoThumbnails { get; set; }

@@ -16,7 +16,11 @@ namespace Rise.App;
 
 public sealed partial class App : Application
 {
+    private const string CrashLogFile = "crash.log";
+
     private ShellWindow? window;
+
+    internal static XamlRoot? MainXamlRoot => (Current as App)?.window?.Content?.XamlRoot;
 
     internal static IntPtr CurrentWindowHandle =>
         Current is App app && app.window != null ? WinRT.Interop.WindowNative.GetWindowHandle(app.window) : IntPtr.Zero;
@@ -30,16 +34,8 @@ public sealed partial class App : Application
         // Language names (e.g. subtitle tracks) use the app language rather than the system culture.
         System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo(appLanguage);
         InitializeComponent();
-        UnhandledException += (_, e) =>
-        {
-            try
-            {
-                string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, "crash.log");
-                File.AppendAllText(path, $"[{DateTime.Now:HH:mm:ss}] {e.Message}\n{e.Exception}\n\n");
-            }
-            catch { }
-        };
-        }
+        UnhandledException += (_, e) => AppLog.Append(CrashLogFile, $"{e.Message}\n{e.Exception}\n");
+    }
 
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         => _ = ErrorDialog.Guard(window?.Content?.XamlRoot, () => LaunchAsync(args));
@@ -70,9 +66,8 @@ public sealed partial class App : Application
 
         ExtensionStore.InstallBundled();
 
-        // Load before handling launch arguments: an extension may need to be loaded to take a cold-start request.
+        // Captured here so extensions can build WinUI elements on the UI thread during the background load.
         ExtensionLoader.CaptureUiThread();
-        ExtensionStore.LoadInstalled();
 
         // The window must exist before extension launches: extension dialogs take its handle as their owner.
         try
@@ -82,19 +77,14 @@ public sealed partial class App : Application
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);
-            try
-            {
-                string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, "crash.log");
-                File.AppendAllText(path, $"[{DateTime.Now:HH:mm:ss}] ShellWindow construction failed\n{ex}\n\n");
-            }
-            catch { }
+            AppLog.Append(CrashLogFile, $"ShellWindow construction failed\n{ex}\n");
             Exit();
             return;
         }
         // Create mpv in the background so an open-with launch does not pay for libmpv init on the first file.
         if (!isSelfTest) window.ViewModel.WarmPlayback();
-        // Lyrics load off the startup path; the lyrics UI appears once it finishes.
-        if (!isSelfTest) window.ViewModel.LoadExtensionsInBackground();
+        // Extensions load once, off the UI thread. Launch requests wait for them so an extension can take a cold-start request.
+        if (!isSelfTest) await window.ViewModel.LoadExtensionsInBackgroundAsync();
 
         // A handled launch shows only the extension's own dialog, so the shell window is never activated.
         if (!isSelfTest && await TryHandleExtensionLaunchAsync(cmdArgs)) return;
@@ -104,7 +94,7 @@ public sealed partial class App : Application
         if (isSelfTest)
         {
             window.CompleteStartup();
-            _ = RunSelfTestAsync(window);
+            _ = SettingsSelfTest.RunAsync(window);
             return;
         }
 
@@ -179,41 +169,6 @@ public sealed partial class App : Application
         }
 
         return targets;
-    }
-
-    private static async System.Threading.Tasks.Task RunSelfTestAsync(ShellWindow shellWindow)
-    {
-        var logPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "self-test.log");
-        void Log(string msg)
-        {
-            try { File.AppendAllText(logPath, msg + "\n"); } catch { }
-        }
-
-        try { File.WriteAllText(logPath, "SelfTest start\n"); } catch { }
-        Application.Current.UnhandledException += (_, e) => Log($"FAIL: UI UnhandledException: {e.Exception}");
-        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
-        {
-            if (e.Exception is Microsoft.UI.Xaml.Markup.XamlParseException or NotImplementedException)
-                Log($"FirstChance {e.Exception.GetType().Name}: {e.Exception.Message}");
-        };
-
-        await System.Threading.Tasks.Task.Delay(1200);
-        try { shellWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 420)); } catch { }
-        try
-        {
-            var sw = new SettingsWindow(_ => shellWindow.ViewModel, _ => { });
-            sw.Activate();
-            await sw.RunSettingsSelfTestAsync(Log);
-            sw.Close();
-        }
-        catch (Exception ex)
-        {
-            Log($"FAIL: SettingsWindow self-test -> {ex}");
-        }
-
-        Log("SelfTest complete");
-        await System.Threading.Tasks.Task.Delay(300);
-        Environment.Exit(0);
     }
 
     private async System.Threading.Tasks.Task<bool> TryHandleSettingsLaunchAsync(string[] cmdArgs)

@@ -5,10 +5,6 @@
     xmlns:player="using:Rise.App.Player">
 
     <UserControl.Resources>
-        <Style x:Key="SettingsSectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,24,0,8" />
-            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
-        </Style>
         </UserControl.Resources>
 
     <StackPanel Spacing="2" HorizontalAlignment="Stretch">
@@ -36,20 +32,7 @@
                     <TextBlock x:Name="VolumeBoostLabel" x:FieldModifier="internal" MinWidth="70" VerticalAlignment="Center" TextAlignment="Right" />
                 </StackPanel>
             </controls:SettingsCard>
-            <controls:SettingsExpander x:Uid="Settings_Crossfade">
-                <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE9E9;" />
-                </controls:SettingsExpander.HeaderIcon>
-                <ToggleSwitch x:Name="CrossfadeToggle" x:FieldModifier="internal" Toggled="OnCrossfadeToggled" />
-                <controls:SettingsExpander.Items>
-                    <controls:SettingsCard x:Uid="Settings_CrossfadeLength">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE916;" />
-                        </controls:SettingsCard.HeaderIcon>
-                        <ComboBox x:Name="CrossfadeLengthCombo" SelectionChanged="OnCrossfadeLengthChanged" MinWidth="120" />
-                    </controls:SettingsCard>
-                </controls:SettingsExpander.Items>
-            </controls:SettingsExpander>
+            <player:CrossfadeSettingExpander x:Name="CrossfadeExpander" x:FieldModifier="internal" EnabledChanged="OnCrossfadeEnabledChanged" SecondsChanged="OnCrossfadeSecondsChanged" />
         </StackPanel>
 
         <!-- Subtitles -->
@@ -97,19 +80,22 @@
                 <controls:SettingsExpander.HeaderIcon>
                     <FontIcon Glyph="&#xEE56;" />
                 </controls:SettingsExpander.HeaderIcon>
-                <ToggleSwitch x:Name="LyricsInternetToggle" x:FieldModifier="internal" Toggled="OnLyricsInternetToggled" />
+                <ToggleSwitch x:Name="LyricsInternetToggle" x:FieldModifier="internal" IsOn="{x:Bind Lyrics.IsInternetFallbackEnabled, Mode=TwoWay}" />
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard x:Uid="Settings_LyricsUnison">
-                        <CheckBox x:Name="LyricsUnisonCheck" Checked="OnLyricsUnisonChecked" Unchecked="OnLyricsUnisonChecked" />
+                        <CheckBox IsChecked="{x:Bind Lyrics.IsUnisonEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_LyricsLrclib">
-                        <CheckBox x:Name="LyricsLrclibCheck" Checked="OnLyricsLrclibChecked" Unchecked="OnLyricsLrclibChecked" />
+                        <CheckBox IsChecked="{x:Bind Lyrics.IsLrclibEnabled, Mode=TwoWay}" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_LyricsInternetUntimed">
+                        <ToggleSwitch IsOn="{x:Bind Lyrics.IsInternetUntimedEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_LyricsEmbed">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8F1;" />
                         </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch x:Name="LyricsEmbedToggle" Toggled="OnLyricsEmbedToggled" />
+                        <ToggleSwitch IsOn="{x:Bind Lyrics.IsEmbedEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>

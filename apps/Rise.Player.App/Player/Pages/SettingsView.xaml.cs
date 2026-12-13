@@ -22,6 +22,7 @@ public sealed partial class SettingsView : UserControl
     private readonly SettingsPlaybackPage playbackPage;
     private readonly SettingsPersonalisePage personalisePage;
     private readonly SettingsLibraryPage libraryPage;
+    private readonly SettingsExtensionsPage extensionsPage;
     private readonly SettingsAboutPage aboutPage;
 
     public PlayerViewModel ViewModel { get; }
@@ -49,6 +50,7 @@ public sealed partial class SettingsView : UserControl
         personalisePage.SubtitleOptionsRequested += () => ShowSubtitleOptions(1, () => playbackPage.ScrollToSubtitles());
         playbackPage.SubtitleOptionsRequested += () => ShowSubtitleOptions(2, () => personalisePage.ScrollToSubtitles());
         libraryPage = new SettingsLibraryPage { ViewModel = viewModel, Settings = settings, Preferences = preferences };
+        extensionsPage = new SettingsExtensionsPage { ViewModel = new ExtensionsSettingsViewModel(catalog) };
         aboutPage = new SettingsAboutPage();
 
         var segmentLabels = new (NavigationViewItem Segment, string Label)[]
@@ -63,6 +65,9 @@ public sealed partial class SettingsView : UserControl
             ToolTipService.SetToolTip(segment, label);
             AutomationProperties.SetName(segment, label);
         }
+        var extensionsLabel = Strings.Get("Settings_Segment_Extensions.Content");
+        ToolTipService.SetToolTip(ExtensionsSegment, extensionsLabel);
+        AutomationProperties.SetName(ExtensionsSegment, extensionsLabel);
 
         ViewModel.ExtensionsReloaded += OnExtensionsReloaded;
         Unloaded += (_, _) => ViewModel.ExtensionsReloaded -= OnExtensionsReloaded;
@@ -105,6 +110,7 @@ public sealed partial class SettingsView : UserControl
     {
         RefreshExtensionList();
         libraryPage.SyncFromState();
+        extensionsPage.Refresh();
     }
 
     private void OnSettingsNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -114,13 +120,14 @@ public sealed partial class SettingsView : UserControl
     }
 
 
-    // Index order matches the menu items: 0 Library, 1 Playback, 2 Personalise.
+    // Index order matches the menu items: 0 Library, 1 Playback, 2 Personalise, 4 Extensions.
     private void SelectSegment(int index)
     {
         var item = index switch
         {
             0 => LibrarySegment,
             1 => PlaybackSegment,
+            4 => ExtensionsSegment,
             _ => PersonaliseSegment,
         };
         if (!ReferenceEquals(SettingsNavView.SelectedItem, item))
@@ -139,8 +146,15 @@ public sealed partial class SettingsView : UserControl
             1 => playbackPage,
             2 => personalisePage,
             3 => aboutPage,
+            4 => RefreshAndReturn(extensionsPage),
             _ => null,
         };
+    }
+
+    private static SettingsExtensionsPage RefreshAndReturn(SettingsExtensionsPage page)
+    {
+        page.Refresh();
+        return page;
     }
 
     // Switches to the target segment and scrolls its subtitle section into view.
@@ -158,14 +172,14 @@ public sealed partial class SettingsView : UserControl
 
     private static readonly SettingTarget[] searchTargets =
     {
-        new("Settings_Theme.Header", 2, v => v.personalisePage.ThemeCombo),
-        new("Settings_NoticePosition.Header", 2, v => v.personalisePage.NoticePositionCombo),
+        new("Settings_Theme.Header", 2, v => v.personalisePage.ThemeCard.ThemeCombo),
+        new("Settings_NoticePosition.Header", 2, v => v.personalisePage.NoticePositionCard.PositionCombo),
         new("Settings_Backdrop.Header", 2, v => v.personalisePage.BackdropCombo),
         new("Settings_SectionVisualiser.Header", 2, v => v.personalisePage.VisualiserSection),
         new("Settings_Subtitles.Text", 2, v => v.personalisePage.SubtitlesHeader),
         new("Settings_SubtitleFont.Header", 2, v => v.personalisePage.SubtitleFontCombo),
-        new("Settings_Crossfade.Header", 1, v => v.playbackPage.CrossfadeToggle),
-        new("Settings_AlwaysResume.Header", 0, v => v.libraryPage.AutoResumeToggle),
+        new("Settings_Crossfade.Header", 1, v => v.playbackPage.CrossfadeExpander.EnabledToggle),
+        new("Settings_AlwaysResume.Header", 0, v => v.libraryPage.AutoResumeCard.Toggle),
         new("Settings_ShowRecentMedia.Header", 0, v => v.libraryPage.ShowRecentToggle),
         new("Settings_PlaybackPositionHistory.Header", 0, v => v.libraryPage.PositionHistoryToggle),
         new("Settings_VolumeBoost.Header", 1, v => v.playbackPage.VolumeBoostSlider),
@@ -221,114 +235,6 @@ public sealed partial class SettingsView : UserControl
     private void OnFeedbackClick(object sender, RoutedEventArgs e)
         => _ = ExtensionRegistry.OpenLinkAsync(ExtensionRegistry.FeedbackUriRequest);
 
-    // Builds the install menu anchored to the Manage Extensions dialog button.
-    private void OnInstallExtensionClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement anchor) return;
-        catalog.Run(async () =>
-        {
-            var flyout = await ExtensionDialogs.BuildInstallFlyoutAsync(catalog, OnCatalogItemClick, OnImportLocalClick);
-            flyout.ShowAt(anchor);
-        });
-    }
-
-    private void OnCatalogItemClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuFlyoutItem { Tag: CatalogEntry entry }) return;
-        catalog.Run(async () =>
-        {
-            if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, entry.Name, entry.Version)) return;
-            await catalog.InstallFromCatalogAsync(entry);
-            RefreshExtensionList();
-        });
-    }
-
-    private void OnImportLocalClick(object sender, RoutedEventArgs e)
-    {
-        catalog.Run(async () =>
-        {
-            var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
-            if (path == null) return;
-            var manifest = catalog.ReadLocalPackage(path);
-            if (manifest == null) return;
-            if (!await ExtensionDialogs.ConfirmInstallAsync(XamlRoot, manifest.Name, manifest.Version)) return;
-
-            catalog.InstallLocalExtension(path);
-            RefreshExtensionList();
-        });
-    }
-
-    // Lists installed extensions in a flyout anchored to the Manage Extensions button, each with its own Remove action and an Install entry point.
-    private void OnManageExtensionsClick(object sender, RoutedEventArgs e)
-    {
-        var content = new StackPanel { Spacing = 8, MinWidth = 320 };
-        var installButton = new Button
-        {
-            Content = Strings.Get("Settings_InstallExtensionCommand.Label"),
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        var list = new StackPanel { Spacing = 8 };
-        installButton.Click += OnInstallExtensionClick;
-        content.Children.Add(new TextBlock
-        {
-            Text = Strings.Get("Settings_ManageExtensions.Title"),
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-        });
-        content.Children.Add(installButton);
-        content.Children.Add(list);
-        RebuildManageList(list);
-
-        var flyout = new Flyout { Content = content, Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        flyout.ShowAt(sender as FrameworkElement);
-    }
-
-    private void RebuildManageList(StackPanel list)
-    {
-        list.Children.Clear();
-        var installed = ExtensionStore.ListInstalled().ToList();
-        if (installed.Count == 0)
-        {
-            list.Children.Add(new TextBlock { Text = Strings.Get("Settings_NoExtensions.Text"), TextWrapping = TextWrapping.Wrap });
-            return;
-        }
-
-        foreach (var manifest in installed)
-        {
-            var row = new Grid { ColumnSpacing = 12 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var glyph = ExtensionManifest.ToGlyph(manifest.Glyph);
-            if (glyph is not null)
-            {
-                var icon = new FontIcon { Glyph = glyph };
-                Grid.SetColumn(icon, 0);
-                row.Children.Add(icon);
-            }
-            var name = new TextBlock
-            {
-                Text = $"{manifest.Name} {manifest.Version}",
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            Grid.SetColumn(name, 1);
-            row.Children.Add(name);
-
-            var remove = new Button { Content = Strings.Get("Settings_RemoveExtension.Content"), Tag = manifest.Id };
-            remove.Click += (_, _) => catalog.Run(async () =>
-            {
-                if (await ExtensionDialogs.ConfirmRemoveAsync(XamlRoot, catalog, manifest.Id))
-                {
-                    RefreshExtensionList();
-                    RebuildManageList(list);
-                }
-            });
-            Grid.SetColumn(remove, 2);
-            row.Children.Add(remove);
-            list.Children.Add(row);
-        }
-    }
-
     private void OnLanguageMenuClick(object sender, RoutedEventArgs e)
     {
         var flyout = new MenuFlyout();
@@ -383,98 +289,6 @@ public sealed partial class SettingsView : UserControl
         ViewModel.SelectSoundProfileCommand.Execute(SoundProfile.Flat.ToString());
 
         SyncAllFromState();
-    }
-
-    internal async Task RunSettingsSelfTestAsync(Action<string> log)
-    {
-        void Check(string name, bool ok, string detail = "")
-        {
-            var suffix = string.IsNullOrEmpty(detail) ? "" : $" ({detail})";
-            log($"{(ok ? "PASS" : "FAIL")}: Setting '{name}'{suffix}");
-        }
-
-        await Task.Delay(150);
-
-        var origTheme = preferences.Theme;
-        var origBackdrop = preferences.NowPlayingBackdrop;
-        var origVis = ViewModel.Visualisation;
-        var origVisMode = ViewModel.VisualiserMode;
-        var origColourSource = preferences.VisualiserColourSource;
-        var origPitch = ViewModel.IsPitchPreserved;
-        var origSound = ViewModel.SoundProfile;
-        var origAmm = preferences.AmmContextMenu;
-
-        var p = personalisePage;
-        var pb = playbackPage;
-        ShowPage(2);
-        try
-        {
-            ComboBoxTagHelper.SelectByTag(p.ThemeCombo, "Light");
-            await Task.Delay(50);
-            Check("AppTheme=Light", preferences.Theme == ElementTheme.Light && RootGrid.RequestedTheme == ElementTheme.Light);
-
-            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Mica");
-            await Task.Delay(50);
-            Check("NowPlayingBackdrop=Mica", preferences.NowPlayingBackdrop == "Mica");
-            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Tabbed");
-            await Task.Delay(50);
-            Check("NowPlayingBackdrop=Tabbed", preferences.NowPlayingBackdrop == "Tabbed");
-
-            ComboBoxTagHelper.SelectByTag(p.VisualisationCombo, "Bars");
-            await Task.Delay(650);
-            Check("AudioVisualisation=Bars", ViewModel.Visualisation == AudioVisualisation.Bars);
-
-            p.VisualiserModeToggle.IsOn = !origVisMode;
-            await Task.Delay(50);
-            Check("VisualiserMode", ViewModel.VisualiserMode == !origVisMode);
-
-            ComboBoxTagHelper.SelectByTag(p.VisualiserColourSourceCombo, "Custom");
-            await Task.Delay(50);
-            Check("VisualiserColourSource=Custom", preferences.VisualiserColourSource == "Custom" && p.CustomColoursCard.Visibility == Visibility.Visible);
-            ComboBoxTagHelper.SelectByTag(p.VisualiserColourSourceCombo, origColourSource);
-            await Task.Delay(50);
-            Check("VisualiserColourSource restored", preferences.VisualiserColourSource == origColourSource);
-
-            if (ViewModel.IsEqualiserInstalled)
-            {
-                ComboBoxTagHelper.SelectByTag(pb.SoundProfileCombo, "BassBoost");
-                await Task.Delay(50);
-                Check("SoundProfile=BassBoost", ViewModel.SoundProfile == SoundProfile.BassBoost);
-            }
-
-            if (ShellContextMenuRegistrar.IsAmmInstalled())
-            {
-                ShowPage(0);
-                var lib = libraryPage;
-                lib.AmmShowMenuToggle.IsOn = false;
-                await Task.Delay(50);
-                Check("AmmContextMenuDisabled", !preferences.AmmContextMenu.ShowMenu && !lib.AmmShowPropertiesToggle.IsEnabled && !lib.AmmShowConvertToggle.IsEnabled);
-                lib.AmmShowMenuToggle.IsOn = origAmm.ShowMenu;
-                lib.AmmShowPropertiesToggle.IsOn = origAmm.ShowProperties;
-                lib.AmmShowConvertToggle.IsOn = origAmm.ShowConvert;
-            }
-
-            OnResetSettingsClick(this, new RoutedEventArgs());
-            await Task.Delay(450);
-            Check("ResetSettings",
-                preferences.Theme == ElementTheme.Default &&
-                ViewModel.Visualisation == AudioVisualisation.AlbumArt &&
-                !ViewModel.VisualiserMode &&
-                preferences.VisualiserColourSource == "BuiltIn" &&
-                preferences.NowPlayingBackdrop == "Acrylic" &&
-                ViewModel.IsPitchPreserved);
-        }
-        finally
-        {
-            settings.Theme = origTheme;
-            await ViewModel.ChangeVisualisationCommand.ExecuteAsync(origVis.ToString());
-            ViewModel.VisualiserMode = origVisMode;
-            settings.VisualiserColourSource = origColourSource;
-            settings.Backdrop = origBackdrop;
-            if (ViewModel.IsPitchPreserved != origPitch)
-                ViewModel.TogglePreservePitchCommand.Execute(null);
-            ViewModel.SelectSoundProfileCommand.Execute(origSound.ToString());
-        }
     }
 
     private void UpdateComponentStates()

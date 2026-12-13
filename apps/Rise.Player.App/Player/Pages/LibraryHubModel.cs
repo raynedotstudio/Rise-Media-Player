@@ -68,6 +68,12 @@ public static class LibraryHubEntries
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
+    public static LibraryHubEntry? FindAlbumContaining(IEnumerable<LibraryHubEntry> albums, LibraryHubEntry song) =>
+        albums.FirstOrDefault(a => a.Paths.Intersect(song.Paths, StringComparer.OrdinalIgnoreCase).Any());
+
+    public static LibraryHubEntry? FindAlbumByTitle(IEnumerable<LibraryHubEntry> albums, string title) =>
+        albums.FirstOrDefault(a => string.Equals(a.Title, title, StringComparison.OrdinalIgnoreCase));
+
     private static IEnumerable<IndexedMediaItem> Music(IEnumerable<IndexedMediaItem> items) => items.Where(i => !LibraryHubRules.IsVideo(i));
 
     private static string MusicTitle(IndexedMediaItem item) =>

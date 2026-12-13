@@ -257,7 +257,11 @@ public sealed partial class ShellWindow : Window
     private void ClearNoticeSource(NoticeItem notice)
     {
         if (ReferenceEquals(notice, noticeError)) ViewModel.Error = "";
-        if (ReferenceEquals(notice, noticeStatus)) ViewModel.StatusMessage = "";
+        if (ReferenceEquals(notice, noticeStatus))
+        {
+            ViewModel.StatusMessage = "";
+            ViewModel.IsExtensionNotice = false;
+        }
         if (ReferenceEquals(notice, noticeRestart)) ViewModel.RestartPending = false;
         if (ReferenceEquals(notice, noticeResume)) ViewModel.DismissResumeOffer();
     }
@@ -302,24 +306,8 @@ public sealed partial class ShellWindow : Window
     private NoticeItem? noticeRestart;
     private NoticeItem? noticeResume;
 
-    private static readonly string[] ExtensionStatusKeys =
-    {
-        "Vm_Installed_Extension.Text", "Vm_Removed.Text", "Vm_Removed_Pending_Restart.Text", "Vm_Loaded_Plugins.Text",
-    };
 
-    private static bool IsExtensionStatus(string message) =>
-        ExtensionStatusKeys.Any(key => MatchesFormattedString(key, message)) ||
-        message.Contains(Strings.Get("Settings_Extensions.Header"), StringComparison.OrdinalIgnoreCase);
-
-    // A formatted resource matches when the literal text around each {n} placeholder appears in order.
-    private static bool MatchesFormattedString(string key, string message)
-    {
-        var pattern = System.Text.RegularExpressions.Regex.Escape(Strings.Get(key));
-        pattern = System.Text.RegularExpressions.Regex.Replace(pattern, @"\\\{\d+\}", ".*?");
-        return System.Text.RegularExpressions.Regex.IsMatch(message, "^" + pattern + "$");
-    }
-
-    private static string FormatResumeTime(long milliseconds) => PlayerViewModel.FormatTime(milliseconds);
+    private static string FormatResumeTime(long milliseconds) => PlaybackTiming.FormatTime(milliseconds);
 
     private void UpdateNotificationBanner()
     {
@@ -337,11 +325,11 @@ public sealed partial class ShellWindow : Window
         noticeStatus = null;
         if (hasStatus)
         {
-            var extension = IsExtensionStatus(ViewModel.StatusMessage);
+            var extension = ViewModel.IsExtensionNotice;
             noticeStatus = new NoticeItem(
                 Strings.Get("Ui_Notice.Text"),
                 ViewModel.StatusMessage,
-                extension ? "\uE71D" : "\uE946",
+                extension ? ViewModel.ExtensionNoticeGlyph : "\uE946",
                 brushPrimary,
                 extension ? NoticeAction.OpenExtensions : NoticeAction.None,
                 showTitle: false);
@@ -551,8 +539,8 @@ public sealed partial class ShellWindow : Window
         PlayerTitleBar.RequestedTheme = ViewModel.HasMedia && (ViewModel.Properties?.IsVideo == true || ViewModel.IsVisualising) ? ElementTheme.Dark : ElementTheme.Default;
         var video = ViewModel.HasMedia && ViewModel.Properties?.IsVideo == true;
         PlayerTitleBar.Title = !ViewModel.HasMedia
-            ? "Rise Media Player"
-            : video ? (ViewModel.Properties?.Title ?? "Rise Media Player") : "Now playing";
+            ? "Rise Player"
+            : video ? (ViewModel.Properties?.Title ?? "Rise Player") : "Now playing";
         PlayerTitleBar.Background = null;
         if (video) captionTimer?.Start(); else captionTimer?.Stop();
         UpdateTitleBarVisibility();

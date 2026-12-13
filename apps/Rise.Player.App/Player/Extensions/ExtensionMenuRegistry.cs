@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Rise.Extensibility;
+using Rise.Player.Extensions;
 using Windows.System;
 
 namespace Rise.App.Player.Extensions;

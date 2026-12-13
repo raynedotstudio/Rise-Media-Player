@@ -69,6 +69,6 @@ internal static class MpvPluginStore
         {
             ShellLauncher.OpenFolderInExplorer(GetScriptsFolder());
         }
-        catch { }
+        catch (Exception ex) { _ = ErrorDialog.ShowAsync(null, ex); }
     }
 }

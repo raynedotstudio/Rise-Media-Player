@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Windows.Storage;
@@ -131,10 +132,14 @@ internal static class EqualiserBridge
         {
             if (await Launcher.LaunchUriAsync(new Uri("risems-equaliser://open"))) return;
         }
-        catch { }
-        var exe = FindSiblingExecutable();
-        if (exe != null)
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+        catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException or COMException)
+        {
+            Debug.WriteLine($"Equaliser URI launch failed: {ex.Message}");
+        }
+
+        var exe = FindSiblingExecutable()
+            ?? throw new InvalidOperationException("The Rise Equaliser could not be started. Install it from the releases page.");
+        Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
     }
 
     private static string? FindSiblingExecutable()

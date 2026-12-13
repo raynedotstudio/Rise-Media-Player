@@ -12,7 +12,7 @@ namespace Rise.App.Player.Extensions;
 
 // The OS and player services extensions request by name (pickers, shell actions, conversion, media description).
 // Payload and result shapes are JSON, so no extension type is needed here.
-internal static class AmmHostServices
+internal static class PlayerHostServices
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
     private static readonly ConcurrentDictionary<string, CancellationTokenSource> ConvertCancels = new(StringComparer.OrdinalIgnoreCase);

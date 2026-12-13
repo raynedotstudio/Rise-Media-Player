@@ -16,61 +16,65 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly PlayerViewModel player;
     private readonly IPlayerSettings settings;
 
-    [ObservableProperty]
-    private bool crossfadeEnabled;
+    // True while the constructor copies persisted values in, so change hooks don't write them back.
+    private bool loading = true;
 
     [ObservableProperty]
-    private int crossfadeSeconds;
+    public partial bool CrossfadeEnabled { get; set; }
 
     [ObservableProperty]
-    private bool embedExternalSubtitles;
+    public partial int CrossfadeSeconds { get; set; }
 
     [ObservableProperty]
-    private string audioDevice = string.Empty;
+    public partial bool EmbedExternalSubtitles { get; set; }
 
     [ObservableProperty]
-    private string streamQuality = "auto";
+    public partial string AudioDevice { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool browserCookies;
+    public partial string StreamQuality { get; set; } = "auto";
 
     [ObservableProperty]
-    private PlayerSettings.SubtitleStyle subtitleStyle = PlayerSettings.SubtitleStyle.Default;
+    public partial bool BrowserCookies { get; set; }
 
     [ObservableProperty]
-    private ElementTheme theme;
+    public partial PlayerSettings.SubtitleStyle SubtitleStyle { get; set; } = PlayerSettings.SubtitleStyle.Default;
 
     [ObservableProperty]
-    private string backdrop = "Mica";
+    public partial ElementTheme Theme { get; set; }
 
     [ObservableProperty]
-    private string visualiserColourSource = "AlbumArt";
+    public partial string Backdrop { get; set; } = "Mica";
 
     [ObservableProperty]
-    private bool ammShowMenu;
+    public partial string VisualiserColourSource { get; set; } = "AlbumArt";
 
     [ObservableProperty]
-    private bool ammShowProperties;
+    public partial bool AmmShowMenu { get; set; }
 
     [ObservableProperty]
-    private bool ammShowConvert;
+    public partial bool AmmShowProperties { get; set; }
 
     [ObservableProperty]
-    private List<string> customVisualiserColours = [];
+    public partial bool AmmShowConvert { get; set; }
+
+    [ObservableProperty]
+    public partial List<string> CustomVisualiserColours { get; set; } = [];
 
     public SettingsViewModel(PlayerViewModel player, IPlayerSettings settings)
     {
         this.player = player;
         this.settings = settings;
-        crossfadeEnabled = settings.CrossfadeEnabled;
-        crossfadeSeconds = settings.CrossfadeSeconds;
-        embedExternalSubtitles = settings.EmbedExternalSubtitles;
-        subtitleStyle = settings.SubtitleStyle;
-        theme = settings.Theme;
-        backdrop = settings.NowPlayingBackdrop;
-        visualiserColourSource = settings.VisualiserColourSource;
-        (ammShowMenu, ammShowProperties, ammShowConvert) = settings.AmmContextMenu;
-        customVisualiserColours = settings.CustomVisualiserColours;
+        CrossfadeEnabled = settings.CrossfadeEnabled;
+        CrossfadeSeconds = settings.CrossfadeSeconds;
+        EmbedExternalSubtitles = settings.EmbedExternalSubtitles;
+        SubtitleStyle = settings.SubtitleStyle;
+        Theme = settings.Theme;
+        Backdrop = settings.NowPlayingBackdrop;
+        VisualiserColourSource = settings.VisualiserColourSource;
+        (AmmShowMenu, AmmShowProperties, AmmShowConvert) = settings.AmmContextMenu;
+        CustomVisualiserColours = settings.CustomVisualiserColours;
+        loading = false;
     }
 
     public event Action<ElementTheme>? ThemeChanged;
@@ -83,58 +87,83 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnCrossfadeEnabledChanged(bool value)
     {
+        if (loading) return;
         settings.CrossfadeEnabled = value;
         player.ApplyCrossfadeSettings();
     }
 
     partial void OnCrossfadeSecondsChanged(int value)
     {
+        if (loading) return;
         settings.CrossfadeSeconds = value;
         player.ApplyCrossfadeSettings();
     }
 
-    partial void OnEmbedExternalSubtitlesChanged(bool value) => settings.EmbedExternalSubtitles = value;
+    partial void OnEmbedExternalSubtitlesChanged(bool value)
+    {
+        if (!loading) settings.EmbedExternalSubtitles = value;
+    }
 
     partial void OnAudioDeviceChanged(string value)
     {
+        if (loading) return;
         settings.AudioDevice = value;
         player.SetAudioDevice(value);
     }
 
-    partial void OnStreamQualityChanged(string value) => settings.StreamQuality = value;
+    partial void OnStreamQualityChanged(string value)
+    {
+        if (!loading) settings.StreamQuality = value;
+    }
 
-    partial void OnBrowserCookiesChanged(bool value) => settings.BrowserCookies = value;
+    partial void OnBrowserCookiesChanged(bool value)
+    {
+        if (!loading) settings.BrowserCookies = value;
+    }
 
     partial void OnSubtitleStyleChanged(PlayerSettings.SubtitleStyle value)
     {
+        if (loading) return;
         settings.SubtitleStyle = value;
         player.ApplySubtitleStyle();
     }
 
     partial void OnThemeChanged(ElementTheme value)
     {
+        if (loading) return;
         settings.Theme = value;
         ThemeChanged?.Invoke(value);
     }
 
     partial void OnBackdropChanged(string value)
     {
+        if (loading) return;
         settings.NowPlayingBackdrop = value;
         player.NotifyBackdropChanged();
     }
 
     partial void OnVisualiserColourSourceChanged(string value)
     {
+        if (loading) return;
         settings.VisualiserColourSource = value;
         OnPropertyChanged(nameof(IsCustomColourSource));
         player.RefreshVisualiserPalette();
     }
 
-    partial void OnAmmShowMenuChanged(bool value) => SaveAmmMenu();
+    partial void OnAmmShowMenuChanged(bool value)
+    {
+        if (!loading) SaveAmmMenu();
+    }
 
-    partial void OnAmmShowPropertiesChanged(bool value) => SaveAmmMenu();
+    partial void OnAmmShowPropertiesChanged(bool value)
+    {
+        if (!loading) SaveAmmMenu();
+    }
 
-    partial void OnAmmShowConvertChanged(bool value) => SaveAmmMenu();
+    partial void OnAmmShowConvertChanged(bool value)
+    {
+        if (!loading) SaveAmmMenu();
+    }
 
     [RelayCommand]
     private void AddCustomColour()

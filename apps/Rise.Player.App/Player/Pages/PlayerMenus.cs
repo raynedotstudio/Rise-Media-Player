@@ -25,6 +25,7 @@ internal sealed class PlayerMenus : IDisposable
     private readonly List<FlyoutBase> flyouts = new();
     private TransportControl visibleControls;
     private readonly List<MenuFlyoutItemBase> overflowGroup = new();
+    private readonly List<MenuFlyoutItemBase> extensionItems = new();
     internal IReadOnlyList<FlyoutBase> Flyouts => flyouts;
     internal MenuFlyout Options { get; } = new();
     internal MenuFlyout Context { get; } = new();
@@ -188,11 +189,31 @@ internal sealed class PlayerMenus : IDisposable
         // Open file location, Properties
         AddBarOverflow(items, Strings.Get("Menu_Open_File_Location.Text"), "\uEC50", model.OpenFileLocationCommand,
             () => model.CanOpenFileLocation, TransportControl.OpenFileLocation, context: context);
+        ComposeExtensionItems(items);
+    }
+
+    // Extensions load in the background, so their menu items are added after the menus are first composed.
+    internal void RebuildExtensionItems()
+    {
+        foreach (var flyout in new[] { Options, Context })
+        {
+            foreach (var item in extensionItems.Where(flyout.Items.Contains).ToArray())
+                flyout.Items.Remove(item);
+        }
+        extensionItems.Clear();
+        ComposeExtensionItems(Options.Items);
+        ComposeExtensionItems(Context.Items);
+        Refresh();
+    }
+
+    private void ComposeExtensionItems(IList<MenuFlyoutItemBase> items)
+    {
         foreach (var (host, item) in ExtensionMenuRegistry.Items)
         {
             var entry = (host, item);
             Add(items, item.Title, item.Glyph ?? "\uE8A5", new RelayCommand(() => model.RunExtensionRequest(() => entry.host.Invoke(entry.item.Command, CurrentPathPayload(model)))),
                 enabled: () => model.HasMedia, shortcutText: () => ExtensionMenuRegistry.ShortcutText(entry.item.Shortcut));
+            extensionItems.Add(items[^1]);
         }
     }
 

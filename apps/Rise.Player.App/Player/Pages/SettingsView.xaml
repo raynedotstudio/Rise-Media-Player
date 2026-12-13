@@ -45,6 +45,11 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="ExtensionsSegment" Tag="4">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEA86;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="AboutSegment" Tag="3">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE946;" />

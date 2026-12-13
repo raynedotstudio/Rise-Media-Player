@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Rise.Extensibility;
+using Rise.Player.Extensions;
 
 namespace Rise.App.Player.Extensions;
 

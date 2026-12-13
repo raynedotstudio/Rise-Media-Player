@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace Rise.App.Player.Services;
 
@@ -31,6 +32,17 @@ internal static class ArtworkCache
         var lastWrite = File.GetLastWriteTimeUtc(mediaPath);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{mediaPath}|{lastWrite.Ticks}"));
         return Convert.ToHexString(hash)[..32].ToLowerInvariant();
+    }
+
+    // Writes image bytes atomically (temp file, then move) so a reader never sees a half-written file, and returns its URI.
+    internal static async Task<Uri> StoreImageAsync(string folder, string fileName, byte[] bytes)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, fileName + ".img");
+        var tempPath = path + ".tmp";
+        await File.WriteAllBytesAsync(tempPath, bytes).ConfigureAwait(false);
+        File.Move(tempPath, path, overwrite: true);
+        return new Uri(path);
     }
 
     // Deletes cached artist images.

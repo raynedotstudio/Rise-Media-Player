@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -327,7 +328,7 @@ internal sealed class CustomVisualiserRenderer
                 SplitStatements(wavePoints[i].Values, customWaves[i].PerPoint);
             }
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"Visualiser preset frame parse failed: {ex}"); }
     }
 
     private static bool TryIndexedKey(string key, string prefix, out int index)
@@ -367,7 +368,7 @@ internal sealed class CustomVisualiserRenderer
 
             ParseAvsList(bytes, offset, bytes.Length);
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"Visualiser preset list parse failed: {ex}"); }
 
         if (avsScopes.Count == 0 && !avsHasSimple && !avsHasBassSpin && !avsHasParticle)
             avsHasSimple = true;
@@ -503,7 +504,7 @@ internal sealed class CustomVisualiserRenderer
             if (scope.Colors.Count == 0) scope.Colors.Add(0xff38bdf8u);
             if (scope.Point.Count > 0) avsScopes.Add(scope);
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"Visualiser scope parse failed: {ex}"); }
     }
 
     private static uint ReadAvsColor(byte[] bytes, int pos)

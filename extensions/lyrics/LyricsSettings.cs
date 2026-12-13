@@ -11,9 +11,16 @@ internal sealed class LyricsSettings
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public bool InternetFallback { get; set; } = true;
+    public bool InternetUntimed { get; set; }
     public bool Unison { get; set; } = true;
     public bool Lrclib { get; set; } = true;
     public bool Embed { get; set; }
+    public string FontFamily { get; set; } = "";
+    public double FontSize { get; set; } = DefaultFontSize;
+
+    public const double DefaultFontSize = 24;
+    public const double MinFontSize = 12;
+    public const double MaxFontSize = 48;
 
     [JsonIgnore]
     public string FilePath { get; private set; } = "";
@@ -44,8 +51,11 @@ internal sealed class LyricsSettings
     public void ResetToDefaults()
     {
         InternetFallback = true;
+        InternetUntimed = false;
         Unison = true;
         Lrclib = true;
         Embed = false;
+        FontFamily = "";
+        FontSize = DefaultFontSize;
     }
 }

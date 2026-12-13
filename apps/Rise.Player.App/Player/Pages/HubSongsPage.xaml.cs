@@ -42,7 +42,7 @@ public sealed partial class HubSongsPage : UserControl
 
     private void OnPlayAllClick(object sender, RoutedEventArgs e) => hub.PlayAll();
 
-    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddMusicFolderCommand.Execute(null);
+    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddFolderCommand.Execute(null);
 
     private void OnItemClick(object sender, ItemClickEventArgs e)
     {

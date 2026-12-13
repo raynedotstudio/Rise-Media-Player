@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Xaml;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
 
@@ -46,6 +47,17 @@ internal sealed partial class ExtensionCatalogViewModel : ObservableObject
     }
 
     public void InstallLocalExtension(string path) => player.InstallLocalExtension(path);
+
+    // Picks a local package, confirms it with the user, and installs it. Used by Settings and the welcome screen.
+    public async Task ImportLocalAsync(XamlRoot xamlRoot)
+    {
+        var path = await ExtensionStore.PickPackageAsync(App.CurrentWindowHandle);
+        if (path == null) return;
+        var manifest = ReadLocalPackage(path);
+        if (manifest == null) return;
+        if (!await ExtensionDialogs.ConfirmInstallAsync(xamlRoot, manifest.Name, manifest.Version)) return;
+        InstallLocalExtension(path);
+    }
 
     public bool RemoveExtension(string id, string name) => player.RemoveExtension(id, name);
 }

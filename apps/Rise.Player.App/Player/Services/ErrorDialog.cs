@@ -9,10 +9,12 @@ namespace Rise.App.Player.Services;
 // Shows a user-facing error for a failed action from a page that has no view model.
 internal static class ErrorDialog
 {
+    // Falls back to the main window's root when the caller's element is detached, so a failure is never dropped silently.
     internal static async Task ShowAsync(XamlRoot? xamlRoot, Exception ex)
     {
         Debug.WriteLine(ex);
-        if (xamlRoot is null) return;
+        var root = xamlRoot ?? App.MainXamlRoot;
+        if (root is null) return;
 
         var dialog = new ContentDialog
         {
@@ -20,7 +22,7 @@ internal static class ErrorDialog
             Content = Strings.Get("Ui_Error_Message.Text"),
             CloseButtonText = Strings.Get("Common_Close"),
             DefaultButton = ContentDialogButton.Close,
-            XamlRoot = xamlRoot
+            XamlRoot = root
         };
         await dialog.ShowAsync();
     }

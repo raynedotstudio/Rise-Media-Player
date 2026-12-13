@@ -82,6 +82,43 @@ public sealed class LibraryIndexerTests
     }
 
     [TestMethod]
+    public async Task RefreshAsync_SkipsCorruptMp4AndKeepsOtherFiles()
+    {
+        var mediaFolder = Path.Combine(_root, "media");
+        // An ftyp box whose size field claims ~1.3 GB, which TagLib rejects with CorruptFileException.
+        var corrupt = new byte[256];
+        corrupt[0] = 0x52; corrupt[1] = 0x29; corrupt[2] = 0xF4; corrupt[3] = 0x50;
+        corrupt[4] = (byte)'f'; corrupt[5] = (byte)'t'; corrupt[6] = (byte)'y'; corrupt[7] = (byte)'p';
+        File.WriteAllBytes(Path.Combine(mediaFolder, "corrupt.m4a"), corrupt);
+        File.WriteAllText(Path.Combine(mediaFolder, "notes.txt"), "plain");
+
+        var indexer = new LibraryIndexer(
+            Path.Combine(_root, "cache", "library-index.json"),
+            [".m4a"]);
+        await indexer.RefreshAsync([mediaFolder]);
+
+        Assert.AreEqual(0, indexer.Items.Count);
+    }
+
+    [TestMethod]
+    public async Task RefreshAsync_DoesNotReportChangesForUnchangedCorruptFiles()
+    {
+        var mediaFolder = Path.Combine(_root, "media");
+        var corrupt = new byte[256];
+        corrupt[4] = (byte)'f'; corrupt[5] = (byte)'t'; corrupt[6] = (byte)'y'; corrupt[7] = (byte)'p';
+        corrupt[0] = 0x52; corrupt[1] = 0x29; corrupt[2] = 0xF4; corrupt[3] = 0x50;
+        File.WriteAllBytes(Path.Combine(mediaFolder, "corrupt.m4a"), corrupt);
+
+        var indexer = CreateIndexer();
+        await indexer.RefreshAsync([mediaFolder]);
+        var savedAt = indexer.LastIndexed;
+
+        await indexer.RefreshAsync([mediaFolder]);
+
+        Assert.AreEqual(savedAt, indexer.LastIndexed, "An unchanged corrupt file must not trigger a rescan or save.");
+    }
+
+    [TestMethod]
     public async Task RefreshAsync_KeepsIndexingWhenAFileCannotBeOpened()
     {
         var mediaFolder = Path.Combine(_root, "media");

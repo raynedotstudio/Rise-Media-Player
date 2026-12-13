@@ -25,8 +25,11 @@ public sealed partial class SettingsLibraryPage : UserControl
         get => viewModel;
         set
         {
+            if (viewModel is not null) Unsubscribe(viewModel);
             viewModel = value;
-            BuildLocationRows();
+            viewModel.LibraryFolders.CollectionChanged += OnLibraryFoldersChanged;
+            viewModel.LibraryIndexer.IndexChanged += OnLibraryIndexChanged;
+            UpdateSummary();
         }
     }
 
@@ -36,68 +39,30 @@ public sealed partial class SettingsLibraryPage : UserControl
 
     internal void SetInitializing(bool value) => initializing = value;
 
-    // One row per music or video folder, each with its own remove button. Rebuilt when either list changes.
-    private void BuildLocationRows()
+    private void Unsubscribe(PlayerViewModel previous)
     {
-        if (viewModel is null) return;
-        viewModel.MusicLibraryFolders.CollectionChanged -= OnLocationsChanged;
-        viewModel.VideoLibraryFolders.CollectionChanged -= OnLocationsChanged;
-        viewModel.MusicLibraryFolders.CollectionChanged += OnLocationsChanged;
-        viewModel.VideoLibraryFolders.CollectionChanged += OnLocationsChanged;
-        RebuildLocationRows();
+        previous.LibraryFolders.CollectionChanged -= OnLibraryFoldersChanged;
+        previous.LibraryIndexer.IndexChanged -= OnLibraryIndexChanged;
     }
 
-    private void OnLocationsChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        RebuildLocationRows();
-        LibraryLocationsExpander.Description = viewModel.LibrarySummary;
-    }
+    private void OnLibraryFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateSummary();
 
-    private void RebuildLocationRows()
-    {
-        var items = LibraryLocationsExpander.Items;
-        items.Clear();
-        foreach (var folder in viewModel.MusicLibraryFolders) items.Add(CreateLocationRow(folder, viewModel.RemoveMusicFolderCommand));
-        foreach (var folder in viewModel.VideoLibraryFolders) items.Add(CreateLocationRow(folder, viewModel.RemoveVideoFolderCommand));
-        }
+    private void OnLibraryIndexChanged(object? sender, EventArgs e) =>
+        DispatcherQueue.TryEnqueue(UpdateSummary);
 
-    private static SettingsCard CreateLocationRow(string folder, ICommand command)
-    {
-        var remove = new Button
-        {
-            Width = 32,
-            Height = 32,
-            Padding = new Thickness(0),
-            Content = new FontIcon { Glyph = "\uE711" },
-            Command = command,
-            CommandParameter = folder,
-        };
-        ToolTipService.SetToolTip(remove, "Remove folder");
-        return new SettingsCard
-        {
-            Header = LibraryFolderHelper.GetFolderName(folder),
-            Description = folder,
-            Content = remove,
-        };
-    }
+    private void UpdateSummary() => LibraryLocationsExpander.Description = viewModel.LibrarySummary;
 
     internal void SyncFromState()
     {
         initializing = true;
         try
         {
-            LibraryLocationsExpander.Description = ViewModel.LibrarySummary;
+            UpdateSummary();
             AmmSection.Visibility = ShellContextMenuRegistrar.IsAmmInstalled() ? Visibility.Visible : Visibility.Collapsed;
-            var (ammMenu, ammProps, ammConvert) = Preferences.AmmContextMenu;
-            AmmShowMenuToggle.IsOn = ammMenu;
-            AmmShowPropertiesToggle.IsOn = ammProps;
-            AmmShowConvertToggle.IsOn = ammConvert;
-            AmmShowPropertiesToggle.IsEnabled = ammMenu;
-            AmmShowConvertToggle.IsEnabled = ammMenu;
             ShowRecentToggle.IsOn = Preferences.ShowRecentMedia;
             PositionHistoryToggle.IsOn = Preferences.PlaybackPositionHistory;
-            AutoResumeToggle.IsOn = ResumeStore.AutoResume;
-            AutoResumeToggle.IsEnabled = PositionHistoryToggle.IsOn;
+            AutoResumeCard.IsOn = ResumeStore.AutoResume;
+            AutoResumeCard.IsToggleEnabled = PositionHistoryToggle.IsOn;
             InternetArtistArtToggle.IsOn = Preferences.InternetArtistArt;
             CacheArtistArtToggle.IsOn = Preferences.CacheArtistArt;
             AnimatedArtToggle.IsOn = Preferences.AnimatedArt;
@@ -105,10 +70,6 @@ public sealed partial class SettingsLibraryPage : UserControl
             CacheVideoThumbnailsToggle.IsOn = Preferences.CacheVideoThumbnails;
             ArtistInfoToggle.IsOn = Preferences.ArtistInfo;
             SimilarArtistsToggle.IsOn = Preferences.SimilarArtists;
-            var ytDlpInstalled = YtDlp.IsInstalled();
-            ArtistMusicVideosToggle.IsEnabled = ytDlpInstalled;
-            ArtistMusicVideosToggle.IsOn = ytDlpInstalled && Preferences.ArtistMusicVideos;
-            ArtistMusicVideosNote.Visibility = ytDlpInstalled ? Visibility.Collapsed : Visibility.Visible;
         }
         finally
         {
@@ -132,13 +93,13 @@ public sealed partial class SettingsLibraryPage : UserControl
     {
         if (initializing) return;
         Preferences.PlaybackPositionHistory = PositionHistoryToggle.IsOn;
-        AutoResumeToggle.IsEnabled = PositionHistoryToggle.IsOn;
+        AutoResumeCard.IsToggleEnabled = PositionHistoryToggle.IsOn;
     }
 
-    private void OnAutoResumeToggled(object sender, RoutedEventArgs e)
+    private void OnAutoResumeChanged(object sender, EventArgs e)
     {
         if (initializing) return;
-        ResumeStore.SetAutoResume(AutoResumeToggle.IsOn);
+        ResumeStore.SetAutoResume(AutoResumeCard.IsOn);
     }
 
     private void OnClearPositionHistoryClick(object sender, RoutedEventArgs e)
@@ -162,12 +123,6 @@ public sealed partial class SettingsLibraryPage : UserControl
     {
         if (initializing) return;
         Preferences.SimilarArtists = SimilarArtistsToggle.IsOn;
-    }
-
-    private void OnArtistMusicVideosToggled(object sender, RoutedEventArgs e)
-    {
-        if (initializing) return;
-        Preferences.ArtistMusicVideos = ArtistMusicVideosToggle.IsOn;
     }
 
     private void OnCacheArtistArtToggled(object sender, RoutedEventArgs e)
@@ -213,16 +168,4 @@ public sealed partial class SettingsLibraryPage : UserControl
         VideoThumbnailArtwork.ClearMemory();
     }
 
-    private void OnAmmContextMenuToggled(object sender, RoutedEventArgs e)
-    {
-        if (initializing) return;
-        bool menuOn = AmmShowMenuToggle.IsOn;
-        AmmShowPropertiesToggle.IsEnabled = menuOn;
-        AmmShowConvertToggle.IsEnabled = menuOn;
-        Preferences.SaveAmmContextMenu(
-            menuOn,
-            AmmShowPropertiesToggle.IsOn,
-            AmmShowConvertToggle.IsOn);
-        _ = ErrorDialog.Guard(XamlRoot, () => Task.Run(ShellContextMenuRegistrar.Register));
-    }
 }

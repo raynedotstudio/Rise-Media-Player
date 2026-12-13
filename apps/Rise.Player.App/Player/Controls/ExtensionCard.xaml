@@ -1,0 +1,21 @@
+<UserControl x:Class="Rise.App.Player.ExtensionCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:Rise.App.Player.ViewModels">
+
+    <controls:SettingsExpander Header="{x:Bind Item.Name, Mode=OneWay}" Description="{x:Bind Item.Version, Mode=OneWay}">
+        <controls:SettingsExpander.HeaderIcon>
+            <FontIcon Glyph="{x:Bind Item.Glyph, Mode=OneWay}" Visibility="{x:Bind Item.GlyphVisibility, Mode=OneWay}" />
+        </controls:SettingsExpander.HeaderIcon>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Uid="Settings_InstallExtensionButton" Click="OnInstallClick" Visibility="{x:Bind Item.InstallVisibility, Mode=OneWay}" />
+            <Button x:Uid="Settings_RemoveExtensionButton" Click="OnRemoveClick" Visibility="{x:Bind RemoveButtonVisibility}" />
+        </StackPanel>
+        <controls:SettingsExpander.Items>
+            <controls:SettingsCard x:Uid="Settings_ExtensionId">
+                <TextBlock Text="{x:Bind Item.Id, Mode=OneWay}" IsTextSelectionEnabled="True" />
+            </controls:SettingsCard>
+        </controls:SettingsExpander.Items>
+    </controls:SettingsExpander>
+</UserControl>

@@ -27,8 +27,7 @@ public interface IContentHubHost : INotifyPropertyChanged
     ICommand RequestStreamCommand { get; }
     ICommand OpenAudioCdCommand { get; }
     ICommand OpenDvdCommand { get; }
-    ICommand AddMusicFolderCommand { get; }
-    ICommand AddVideoFolderCommand { get; }
+    ICommand AddFolderCommand { get; }
 
     Task EnsureLibraryIndexAsync();
     bool CanOpenProperties { get; }

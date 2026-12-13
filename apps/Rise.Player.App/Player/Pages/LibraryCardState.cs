@@ -23,6 +23,9 @@ public sealed class LibraryCardState : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    // Set once a card's art has been fetched, so a template swap does not fetch it again.
+    public bool ArtLoaded { get; set; }
+
     public ImageSource? Cover
     {
         get => cover;

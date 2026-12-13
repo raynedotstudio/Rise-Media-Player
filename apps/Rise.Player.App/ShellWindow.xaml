@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:local="using:Rise.App"
-    Title="Rise Media Player">
+    Title="Rise Player">
     <Window.SystemBackdrop>
         <MicaBackdrop Kind="Base" />
     </Window.SystemBackdrop>
@@ -99,7 +99,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TitleBar x:Name="PlayerTitleBar" Title="Rise Media Player" Height="48" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
+        <TitleBar x:Name="PlayerTitleBar" Title="Rise Player" Height="48" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <TitleBar.LeftHeader>
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <StackPanel x:Name="NavButtons" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0">

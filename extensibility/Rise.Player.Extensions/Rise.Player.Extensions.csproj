@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<RootNamespace>Rise.Player.Extensions</RootNamespace>
+	<AssemblyName>Rise.Player.Extensions</AssemblyName>
+  </PropertyGroup>
+</Project>

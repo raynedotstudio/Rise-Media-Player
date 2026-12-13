@@ -22,6 +22,7 @@ public sealed class LibraryIndexer
 
     private readonly string _cachePath;
     private readonly IReadOnlySet<string> _extensions;
+    private IReadOnlyList<SkippedFile> skipped = Array.Empty<SkippedFile>();
     private readonly object _watchLock = new();
     private readonly List<FileSystemWatcher> _watchers = new();
     private CancellationTokenSource? _debounce;
@@ -150,6 +151,7 @@ public sealed class LibraryIndexer
             if (cache is null) return;
 
             Items = cache.Items;
+            skipped = cache.Skipped ?? Array.Empty<SkippedFile>();
             LastIndexed = cache.LastIndexed;
             IndexChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -172,10 +174,12 @@ public sealed class LibraryIndexer
         try
         {
             var previous = Items.ToDictionary(i => i.Path, StringComparer.OrdinalIgnoreCase);
-            var result = await Task.Run(() => Scan(folderList, previous, cancellationToken), cancellationToken);
+            var previousSkipped = skipped.ToDictionary(s => s.Path, StringComparer.OrdinalIgnoreCase);
+            var result = await Task.Run(() => Scan(folderList, previous, previousSkipped, cancellationToken), cancellationToken);
 
             var changed = result.Changed;
             Items = result.Items;
+            skipped = result.Skipped;
             if (changed)
             {
                 LastIndexed = DateTimeOffset.Now;
@@ -191,11 +195,16 @@ public sealed class LibraryIndexer
         }
     }
 
-    private readonly record struct ScanResult(List<IndexedMediaItem> Items, bool Changed);
+    private readonly record struct ScanResult(List<IndexedMediaItem> Items, List<SkippedFile> Skipped, bool Changed);
 
-    private ScanResult Scan(IEnumerable<string> folders, IReadOnlyDictionary<string, IndexedMediaItem> previous, CancellationToken cancellationToken)
+    private ScanResult Scan(
+        IEnumerable<string> folders,
+        IReadOnlyDictionary<string, IndexedMediaItem> previous,
+        IReadOnlyDictionary<string, SkippedFile> previousSkipped,
+        CancellationToken cancellationToken)
     {
         var results = new List<IndexedMediaItem>();
+        var skippedNow = new List<SkippedFile>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var changed = false;
 
@@ -226,17 +235,26 @@ public sealed class LibraryIndexer
                     continue;
                 }
 
+                if (previousSkipped.TryGetValue(file, out var skip) &&
+                    skip.SizeBytes == info.Length &&
+                    skip.Modified == info.LastWriteTimeUtc)
+                {
+                    skippedNow.Add(skip);
+                    continue;
+                }
+
                 changed = true;
                 var item = ReadItem(info);
                 if (item is not null) results.Add(item);
+                else skippedNow.Add(new SkippedFile(file, info.Length, info.LastWriteTimeUtc));
             }
         }
 
-        // A cached file that disappeared or left the folders counts as a change.
-        if (!changed && results.Count != previous.Count) changed = true;
+        // A file that disappeared or left the folders counts as a change.
+        if (!changed && (results.Count + skippedNow.Count) != (previous.Count + previousSkipped.Count)) changed = true;
 
         results.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        return new ScanResult(results, changed);
+        return new ScanResult(results, skippedNow, changed);
     }
 
     // Returns null for files TagLib cannot read, so they are left out of the library.
@@ -262,9 +280,14 @@ public sealed class LibraryIndexer
                 Rating: ReadRating(file),
                 TrackNumber: tag.Track);
         }
+        catch (TagLib.CorruptFileException)
+        {
+            // Malformed container or tag data is expected in a user library. Skip the file, keep scanning.
+            return null;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // One unreadable file (permissions, network share, bad metadata) must not abort the whole scan.
+            // One unreadable file (permissions, network share) must not abort the whole scan.
             return null;
         }
     }
@@ -298,7 +321,7 @@ public sealed class LibraryIndexer
 
         // Write to a temp file first, so an interrupted save never leaves a truncated cache behind.
         var tempPath = _cachePath + ".tmp";
-        var cache = new IndexCache(LastIndexed, Items);
+        var cache = new IndexCache(LastIndexed, Items, skipped);
         await using (var stream = File.Create(tempPath))
         {
             await JsonSerializer.SerializeAsync(stream, cache, JsonOptions, cancellationToken);
@@ -307,5 +330,8 @@ public sealed class LibraryIndexer
         File.Move(tempPath, _cachePath, overwrite: true);
     }
 
-    private sealed record IndexCache(DateTimeOffset? LastIndexed, IReadOnlyList<IndexedMediaItem> Items);
+    private sealed record IndexCache(DateTimeOffset? LastIndexed, IReadOnlyList<IndexedMediaItem> Items, IReadOnlyList<SkippedFile>? Skipped);
+
+    // A file TagLib could not read. Kept so an unchanged file is not re-read on every rescan.
+    private sealed record SkippedFile(string Path, long SizeBytes, DateTimeOffset Modified);
 }

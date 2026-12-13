@@ -159,7 +159,10 @@ internal static partial class HtmlStreamResolver
         {
             return $"Timed out connecting to '{uri.Host}'.";
         }
-        catch { }
+        catch (Exception ex)
+        {
+            return $"Unable to check the stream at '{uri.Host}': {ex.Message}";
+        }
         return null;
     }
 

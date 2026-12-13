@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Rise.Extensibility;
+using Rise.Player.Extensions;
 
 [assembly: RiseExtension(typeof(Rise.Lyrics.LyricsExtension))]
 
@@ -43,10 +43,15 @@ public sealed class LyricsExtension : IRiseExtension
         {
             if (payload is not { } p) return Task.FromResult<JsonElement?>(WriteSettings());
             if (p.TryGetProperty("internetFallback", out var a)) settings.InternetFallback = a.GetBoolean();
+            if (p.TryGetProperty("internetUntimed", out var u)) settings.InternetUntimed = u.GetBoolean();
             if (p.TryGetProperty("unison", out var b)) settings.Unison = b.GetBoolean();
             if (p.TryGetProperty("lrclib", out var d)) settings.Lrclib = d.GetBoolean();
             if (p.TryGetProperty("embed", out var e)) settings.Embed = e.GetBoolean();
+            if (p.TryGetProperty("fontFamily", out var f) && f.ValueKind == JsonValueKind.String) settings.FontFamily = f.GetString() ?? "";
+            if (p.TryGetProperty("fontSize", out var s) && s.ValueKind == JsonValueKind.Number)
+                settings.FontSize = Math.Clamp(s.GetDouble(), LyricsSettings.MinFontSize, LyricsSettings.MaxFontSize);
             settings.Save();
+            ui?.TryEnqueue(() => view?.ApplyFont(settings.FontFamily, settings.FontSize));
             return Task.FromResult<JsonElement?>(WriteSettings());
         });
 
@@ -76,6 +81,7 @@ public sealed class LyricsExtension : IRiseExtension
                         activeIndex = index;
                         view?.ApplyActive(index);
                     });
+                view.ApplyFont(settings.FontFamily, settings.FontSize);
                 host.AttachView(PlayerSidebarPanel, view);
                 if (lastState is { } state) view.ApplyState(state);
                 view.ApplyActive(activeIndex);
@@ -136,6 +142,7 @@ public sealed class LyricsExtension : IRiseExtension
             Artist: ReadString(payload, "artist"),
             Album: ReadString(payload, "album"),
             InternetFallback: settings.InternetFallback,
+            InternetUntimed: settings.InternetUntimed,
             Unison: settings.Unison,
             Lrclib: settings.Lrclib,
             Embed: settings.Embed);
@@ -189,9 +196,12 @@ public sealed class LyricsExtension : IRiseExtension
     private JsonElement WriteSettings() => JsonSerializer.SerializeToElement(new
     {
         internetFallback = settings.InternetFallback,
+        internetUntimed = settings.InternetUntimed,
         unison = settings.Unison,
         lrclib = settings.Lrclib,
         embed = settings.Embed,
+        fontFamily = settings.FontFamily,
+        fontSize = settings.FontSize,
     }, Wire);
 
     private static JsonElement WriteLines(IReadOnlyList<LyricLine> lines) =>

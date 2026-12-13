@@ -8,17 +8,17 @@
     <InternalsVisibleTo Include="Rise.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\extensibility\Rise.Extensibility\Rise.Extensibility.csproj" />
+    <ProjectReference Include="..\..\extensibility\Rise.Player.Extensions\Rise.Player.Extensions.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Strings\en-US\Resources.resw" LogicalName="risems-ex-amm.Strings.en-US.Resources.resw" />
     <Compile Include="..\shared\EmbeddedResw.cs" Link="Shared\EmbeddedResw.cs" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
-    <PackageReference Include="TagLibSharp" Version="2.3.0" Private="true" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="TagLibSharp" Private="true" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -486,17 +486,38 @@
   <data name="Settings_RemoveExtension.Content" xml:space="preserve">
     <value>Quitar</value>
   </data>
+  <data name="Settings_InstallExtensionButton.Content" xml:space="preserve">
+    <value>Instalar</value>
+  </data>
+  <data name="Settings_RemoveExtensionButton.Content" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="Settings_ExtensionId.Header" xml:space="preserve">
+    <value>ID de la extension</value>
+  </data>
   <data name="Settings_ImportLocalExtension.Text" xml:space="preserve">
     <value>Importar .rmpx local</value>
+  </data>
+  <data name="Settings_ImportLocalExtensionButton.Content" xml:space="preserve">
+    <value>Importar</value>
+  </data>
+  <data name="Settings_ImportLocalExtensionCard.Header" xml:space="preserve">
+    <value>Instalar desde un archivo .rmpx local</value>
   </data>
   <data name="Settings_SectionLyrics.Text" xml:space="preserve">
     <value>Letras</value>
   </data>
   <data name="Settings_LyricsInternet.Header" xml:space="preserve">
-    <value>Buscar letras en Internet cuando no haya ninguna</value>
+    <value>Buscar letras en Internet</value>
   </data>
   <data name="Settings_LyricsInternet.Description" xml:space="preserve">
     <value>Busca letras para las pistas que no tienen ninguna en el equipo</value>
+  </data>
+  <data name="Settings_LyricsInternetUntimed.Header" xml:space="preserve">
+    <value>Buscar letras para canciones que ya tienen letra, pero no están sincronizadas</value>
+  </data>
+  <data name="Settings_LyricsInternetUntimed.Description" xml:space="preserve">
+    <value>Reemplaza las letras sin sincronizar por letras sincronizadas de Internet cuando estén disponibles</value>
   </data>
   <data name="Settings_LyricsUnison.Header" xml:space="preserve">
     <value>Unison</value>
@@ -540,12 +561,6 @@
   <data name="Settings_SectionAbout.Text" xml:space="preserve">
     <value>Acerca de</value>
   </data>
-  <data name="Settings_About.Header" xml:space="preserve">
-    <value>Rise Media Player</value>
-  </data>
-  <data name="Settings_About.Description" xml:space="preserve">
-    <value>Versión 0.2.0.0</value>
-  </data>
   <data name="Settings_Credits_Rayne.Header" xml:space="preserve">
     <value>Created by rayne.studio</value>
   </data>
@@ -577,7 +592,7 @@
     <value>Establecer como reproductor multimedia predeterminado</value>
   </data>
   <data name="Settings_DefaultPlayer.Description" xml:space="preserve">
-    <value>Elige Rise Media Player para los archivos de audio y vídeo en Aplicaciones predeterminadas de Windows</value>
+    <value>Elige Rise Player para los archivos de audio y vídeo en Aplicaciones predeterminadas de Windows</value>
   </data>
   <data name="Settings_OpenDefaultApps.Content" xml:space="preserve">
     <value>Abrir Aplicaciones predeterminadas</value>
@@ -603,11 +618,8 @@
   <data name="Settings_Segment_Personalise.Content" xml:space="preserve">
     <value>Personalización</value>
   </data>
-  <data name="Settings_ManageExtensionsCommand.Label" xml:space="preserve">
-    <value>Administrar extensiones</value>
-  </data>
-  <data name="Settings_ManageExtensions.Title" xml:space="preserve">
-    <value>Administrar extensiones</value>
+  <data name="Settings_Segment_Extensions.Content" xml:space="preserve">
+    <value>Extensiones</value>
   </data>
   <data name="Settings_NoExtensions.Text" xml:space="preserve">
     <value>No hay extensiones instaladas.</value>
@@ -664,13 +676,10 @@
     <value>Reiniciar ahora</value>
   </data>
   <data name="Welcome_Title.Text" xml:space="preserve">
-    <value>Bienvenido a Rise Media Player</value>
+    <value>Bienvenido a Rise Player</value>
   </data>
   <data name="Welcome_Subtitle.Text" xml:space="preserve">
     <value>Bring your media to a whole new level.</value>
-  </data>
-  <data name="Welcome_GetStarted.Content" xml:space="preserve">
-    <value>Empezar</value>
   </data>
   <data name="Welcome_Extensions_Header.Text" xml:space="preserve">
     <value>Extensiones</value>
@@ -678,20 +687,65 @@
   <data name="Welcome_Extensions_Description.Text" xml:space="preserve">
     <value>Añade o quita extensiones ahora, o más tarde desde Ajustes.</value>
   </data>
-  <data name="Welcome_Extensions_Remove.Content" xml:space="preserve">
-    <value>Quitar</value>
-  </data>
-  <data name="Welcome_Extensions_None.Text" xml:space="preserve">
-    <value>No hay extensiones instaladas.</value>
-  </data>
-  <data name="Welcome_GetStartedText.Text" xml:space="preserve">
-    <value>Empezar</value>
-  </data>
-  <data name="Welcome_Extensions_InstallText.Text" xml:space="preserve">
-    <value>Instalar una extensión</value>
-  </data>
   <data name="Welcome_Extensions_Install.Content" xml:space="preserve">
     <value>Instalar extensión...</value>
+  </data>
+  <data name="Onboarding_AddMedia_Title.Text" xml:space="preserve">
+    <value>Add your music and videos</value>
+  </data>
+  <data name="Onboarding_AddMedia_Description.Text" xml:space="preserve">
+    <value>Choose a folder with your media. You can add more folders at any time from the library.</value>
+  </data>
+  <data name="Onboarding_KeySettings_Title.Text" xml:space="preserve">
+    <value>Set a few key preferences</value>
+  </data>
+  <data name="Onboarding_Done_Title.Text" xml:space="preserve">
+    <value>You are all set</value>
+  </data>
+  <data name="Onboarding_Done_Description.Text" xml:space="preserve">
+    <value>You can change any of these settings later in Settings.</value>
+  </data>
+  <data name="Onboarding_Skip.Content" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Onboarding_Back.Content" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Onboarding_Next.Content" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Onboarding_Finish.Content" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="Onboarding_RemoveFolder.Content" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="Onboarding_AdaptiveTheme.Header" xml:space="preserve">
+    <value>Adaptar colores a la portada</value>
+  </data>
+  <data name="Onboarding_StartInContentHub.Description" xml:space="preserve">
+    <value>Abre Content Hub al iniciar la app</value>
+  </data>
+  <data name="Onboarding_Crossfade.Header" xml:space="preserve">
+    <value>Fundido entre pistas</value>
+  </data>
+  <data name="Onboarding_AddMedia_Card.Header" xml:space="preserve">
+    <value>Añadir una carpeta de música</value>
+  </data>
+  <data name="Onboarding_AdaptiveTheme.Description" xml:space="preserve">
+    <value>Tiñe la app con colores de la portada actual</value>
+  </data>
+  <data name="Onboarding_Crossfade.Description" xml:space="preserve">
+    <value>Mezcla el final de una pista con la siguiente</value>
+  </data>
+  <data name="Onboarding_AddMedia_Empty.Text" xml:space="preserve">
+    <value>Aún no has añadido carpetas. Puedes hacerlo luego en la configuración de la biblioteca.</value>
+  </data>
+  <data name="Onboarding_AddMedia_Card.Description" xml:space="preserve">
+    <value>Elige carpetas con tu música y vídeos</value>
+  </data>
+  <data name="Onboarding_StartInContentHub.Header" xml:space="preserve">
+    <value>Empezar en Content Hub</value>
   </data>
   <data name="StreamDialog.Title" xml:space="preserve">
     <value>Abrir stream web</value>
@@ -748,10 +802,10 @@
     <value>Enviar comentarios</value>
   </data>
   <data name="Settings_AboutGitHub.AutomationProperties.Name" xml:space="preserve">
-    <value>Abrir Rise Media Player en GitHub</value>
+    <value>Abrir Rise Player en GitHub</value>
   </data>
   <data name="Settings_AboutGitHub.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Abrir Rise Media Player en GitHub</value>
+    <value>Abrir Rise Player en GitHub</value>
   </data>
   <data name="Settings_AboutGitHubLink.Content" xml:space="preserve">
     <value>GitHub</value>
@@ -996,11 +1050,8 @@
   <data name="ContentHub_Settings.Content" xml:space="preserve">
     <value>Configuración</value>
   </data>
-  <data name="ContentHub_LibraryDebug.Content" xml:space="preserve">
-    <value>Depuración de biblioteca</value>
-  </data>
   <data name="ContentHub_TitleBar.Title" xml:space="preserve">
-    <value>Rise Media Player</value>
+    <value>Rise Player</value>
   </data>
   <data name="SidebarMenu_MoveTop.Text" xml:space="preserve">
     <value>Mover arriba del todo</value>
@@ -1163,9 +1214,6 @@
   </data>
   <data name="Hub_Songs.Content" xml:space="preserve">
     <value>Canciones</value>
-  </data>
-  <data name="Hub_MusicVideos.Text" xml:space="preserve">
-    <value>Videoclips</value>
   </data>
   <data name="Hub_RelatedArtists.Text" xml:space="preserve">
     <value>Artistas relacionados</value>
@@ -1335,9 +1383,6 @@
   <data name="Menu_Info.Text" xml:space="preserve">
     <value>Información</value>
   </data>
-  <data name="Hub_Error_MusicVideoNotFound" xml:space="preserve">
-    <value>No se pudo encontrar este vídeo musical en YouTube. Comprueba que yt-dlp esté instalado.</value>
-  </data>
   <data name="Settings_SectionInternet.Text" xml:space="preserve">
     <value>Funciones de Internet habilitadas</value>
   </data>
@@ -1367,15 +1412,6 @@
   </data>
   <data name="Settings_SimilarArtists.Description" xml:space="preserve">
     <value>Obtiene los nombres de artistas relacionados que aún no tienes. Si está desactivado, solo se muestran los artistas de tu biblioteca.</value>
-  </data>
-  <data name="Settings_ArtistMusicVideos.Header" xml:space="preserve">
-    <value>Mostrar videos musicales de artistas</value>
-  </data>
-  <data name="Settings_ArtistMusicVideos.Description" xml:space="preserve">
-    <value>Busca videos musicales en el canal de YouTube del artista. Requiere yt-dlp.</value>
-  </data>
-  <data name="Settings_ArtistMusicVideosNote.Header" xml:space="preserve">
-    <value>No se encontró yt-dlp. Insálalo y reinicia Rise Media Player para usar los videos musicales.</value>
   </data>
   <data name="Settings_InternetArtistArt.Header" xml:space="preserve">
     <value>Obtener imágenes de artistas desde Internet</value>
@@ -1802,10 +1838,10 @@ n del dispositivo</value>
     <value>Versión {0} disponible</value>
   </data>
   <data name="Ui_AppUpdate_Title.Text" xml:space="preserve">
-    <value>Nueva versión de Rise Media Player</value>
+    <value>Nueva versión de Rise Player</value>
   </data>
   <data name="Ui_AppUpdate_Body.Text" xml:space="preserve">
-    <value>La versión {0} de Rise Media Player está disponible. Abre la página de la versión para descargarla.</value>
+    <value>La versión {0} de Rise Player está disponible. Abre la página de la versión para descargarla.</value>
   </data>
   <data name="Ui_AppUpdate_Open.Text" xml:space="preserve">
     <value>Abrir página de la versión</value>

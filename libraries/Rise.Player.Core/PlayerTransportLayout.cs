@@ -49,6 +49,10 @@ public static class PlayerTransportLayout
         return controls;
     }
 
+    // A control is visible when the bar layout (or the queue header) selects it and the media state allows it.
+    public static TransportControl VisibleControls(TransportControl bar, TransportControl available, TransportControl inQueueHeader) =>
+        (bar | inQueueHeader) & available;
+
     // Controls the user placed in a bar section. They are candidates for the bar, subject to the width fit.
     public static TransportControl BarControls(TransportLayoutModel layout, bool shuffleRepeatInQueue)
     {

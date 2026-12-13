@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Rise.Extensibility;
+using Rise.Player.Extensions;
 
 namespace Rise.Amm;
 

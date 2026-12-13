@@ -329,7 +329,7 @@
         </Grid>
     </DataTemplate>
 
-    <!-- Wide video card for the Videos hub and the artist's music videos. Thumbnails are set through Card.Cover. -->
+    <!-- Wide video card for the Videos hub. Thumbnails are set through Card.Cover. -->
     <DataTemplate x:Key="SharedWideVideoCardTemplate">
         <Grid Width="232" Padding="4" RowSpacing="4" Background="Transparent">
             <Grid.RowDefinitions>

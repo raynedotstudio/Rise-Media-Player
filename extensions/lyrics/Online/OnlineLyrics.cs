@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Rise.Lyrics.Online;
 
 namespace Rise.Lyrics;
 
@@ -28,6 +29,7 @@ public static class OnlineLyrics
     public static async Task<string?> TryFetchPlainAsync(string title, string artist, string album, int durationSeconds = 0)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
+        if (!NetworkStatus.HasInternetAccess()) return null;
 
         try
         {
@@ -50,6 +52,7 @@ public static class OnlineLyrics
     public static async Task<Result?> TryFetchAsync(string title, string artist, string album, int durationSeconds = 0)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
+        if (!NetworkStatus.HasInternetAccess()) return null;
 
         try
         {
@@ -77,7 +80,7 @@ public static class OnlineLyrics
             var lines = LrcParser.Parse(synced);
             return lines.Count == 0 ? null : new Result(lines, synced);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             return null;
         }

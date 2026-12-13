@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using Rise.App.Player.Services;
 
@@ -30,7 +29,7 @@ internal static class ExtensionLifecycle
         _ = Task.Run(() =>
         {
             try { ShellContextMenuRegistrar.Register(); }
-            catch (Exception ex) { Debug.WriteLine($"Shell menu registration failed: {ex}"); }
+            catch (Exception ex) { ExtensionLoader.ReportFailure(ex); }
         });
     }
 }

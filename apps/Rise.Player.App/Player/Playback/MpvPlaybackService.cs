@@ -738,10 +738,18 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         }
     }
 
-    // audio-device-list is a node list; string reads return it as JSON.
+    // audio-device-list is a node list; the string form of mpv_get_property_string returns it as JSON.
     public IReadOnlyList<AudioDeviceInfo> GetAudioDevices()
     {
-        var json = ReadProperty("audio-device-list");
+        lock (gate)
+        {
+            EnsureAdvancedPlayer();
+            return ParseAudioDevices(MpvNative.GetProperty(player, "audio-device-list"));
+        }
+    }
+
+    private static List<AudioDeviceInfo> ParseAudioDevices(string json)
+    {
         var devices = new List<AudioDeviceInfo>();
         if (json.Length == 0) return devices;
         using var doc = System.Text.Json.JsonDocument.Parse(json);

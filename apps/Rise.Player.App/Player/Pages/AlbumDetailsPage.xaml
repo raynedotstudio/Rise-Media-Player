@@ -94,21 +94,6 @@
                         Style="{StaticResource MediaListViewStyle}" />
                 </StackPanel>
 
-                <!-- Music videos for this album only, in track order. Uses the Videos hub card and stays hidden when there are none. -->
-                <StackPanel x:Name="MusicVideosSection" Margin="56,0,56,0" Spacing="12" Visibility="Collapsed">
-                    <TextBlock x:Uid="Hub_MusicVideos" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
-                    <ProgressRing x:Name="MusicVideosProgress" IsActive="False" Visibility="Collapsed" HorizontalAlignment="Left" />
-                    <GridView
-                        x:Name="MusicVideosList"
-                        Margin="-52,0,-52,0"
-                        Padding="52,0"
-                        SelectionMode="None"
-                        IsItemClickEnabled="True"
-                        ItemClick="OnMusicVideoClick"
-                        ContainerContentChanging="OnCardContainerContentChanging"
-                        ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
-                        ItemTemplate="{StaticResource SharedWideVideoCardTemplate}" />
-                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

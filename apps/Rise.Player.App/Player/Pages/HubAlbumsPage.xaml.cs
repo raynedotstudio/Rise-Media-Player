@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -25,6 +26,7 @@ public sealed partial class HubAlbumsPage : UserControl
     private readonly LibraryHubController hub;
     private readonly IContentHubHost viewModel;
     private readonly IPlayerSettings settings;
+    private CancellationTokenSource? loadCts;
     private bool showArt = true;
     private bool showTitle = true;
     private bool showTrackCount;
@@ -52,6 +54,7 @@ public sealed partial class HubAlbumsPage : UserControl
             EmptyView);
         hub.EntriesRefreshed += OnEntriesRefreshed;
         ZoomedInList.ContainerContentChanging += OnAlbumContainerContentChanging;
+        Unloaded += (_, _) => CancelLoads();
         SortButton.Flyout = hub.BuildSortMenu(
             (Strings.Get("Hub_Sort_Title"), LibrarySortField.Title),
             (Strings.Get("Hub_Sort_MainArtist"), LibrarySortField.Artist),
@@ -112,6 +115,7 @@ public sealed partial class HubAlbumsPage : UserControl
 
     private void OnEntriesRefreshed(object? sender, System.EventArgs e)
     {
+        CancelLoads();
         foreach (var entry in hub.Entries)
         {
             Attach(entry);
@@ -128,23 +132,32 @@ public sealed partial class HubAlbumsPage : UserControl
         if (!LibraryHubController.PrepareCard(args) || args.Item is not LibraryHubEntry entry) return;
 
         Attach(entry);
-        viewModel.Run(() => LoadAlbumCoverAsync(entry));
+        loadCts ??= new CancellationTokenSource();
+        viewModel.Run(() => LoadAlbumCoverAsync(entry, loadCts.Token));
     }
 
-    private async Task LoadAlbumCoverAsync(LibraryHubEntry entry)
+    // Cancelled when the page unloads or the list is rebuilt, so a stale load never writes to a recycled card.
+    private async Task LoadAlbumCoverAsync(LibraryHubEntry entry, CancellationToken ct)
     {
-        var uri = await AlbumCardArtwork.LoadAsync(entry, settings.CacheAlbumArt);
-        if (uri is null) return;
+        var uri = await AlbumCardArtwork.LoadAsync(entry, settings.CacheAlbumArt).WaitAsync(ct);
+        if (uri is null || ct.IsCancellationRequested) return;
 
         LibraryHubController.ApplyCover(entry.Card, uri);
         ApplyCardState(entry);
+    }
+
+    private void CancelLoads()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = null;
     }
 
     private void OnShuffleClick(object sender, RoutedEventArgs e) => hub.ShuffleAll();
 
     private void OnPlayAllClick(object sender, RoutedEventArgs e) => hub.PlayAll();
 
-    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddMusicFolderCommand.Execute(null);
+    private void OnAddFolderClick(object sender, RoutedEventArgs e) => viewModel.AddFolderCommand.Execute(null);
 
     private void OnItemClick(object sender, ItemClickEventArgs e)
     {

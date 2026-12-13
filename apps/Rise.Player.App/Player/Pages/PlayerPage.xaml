@@ -634,7 +634,7 @@
                         </StackPanel>
                     </Grid>
                     <TextBlock Grid.Row="1" Text="{x:Bind ViewModel.QueuePosition, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <ListView Grid.Row="2" x:Name="QueueList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnQueueItemClick" Padding="0" HorizontalContentAlignment="Stretch" RightTapped="OnQueueRightTapped">
+                    <ListView Grid.Row="2" x:Name="QueueList" ItemsSource="{x:Bind ViewModel.QueueItemsSource, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnQueueItemClick" Padding="0" HorizontalContentAlignment="Stretch" RightTapped="OnQueueRightTapped">
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="Padding" Value="0" />
@@ -690,7 +690,7 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                    <TextBlock x:Name="QueueEmptyText" Grid.Row="2" x:Uid="Queue_Empty" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0" Visibility="Collapsed" />
+                    <TextBlock x:Name="QueueEmptyText" Grid.Row="2" x:Uid="Queue_Empty" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0" Visibility="{x:Bind ViewModel.QueueEmptyVisibility, Mode=OneWay}" />
                     </Grid>
             </Grid>
         </Grid>

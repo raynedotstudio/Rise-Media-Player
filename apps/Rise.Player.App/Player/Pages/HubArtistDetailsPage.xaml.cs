@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -31,6 +32,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
     private readonly List<LibraryHubEntry> displayedSongs;
     private readonly List<IndexedMediaItem> libraryMusic;
     private Windows.UI.Color? sourceColor;
+    private CancellationTokenSource? loadCts;
 
     // Raised when a related artist is clicked, so the hub can open that artist's page.
     public event EventHandler<string>? ArtistOpened;
@@ -94,6 +96,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
     // Stops streaming when the page is left so the video does not keep decoding in the background.
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        loadCts?.Cancel();
         var player = HeroVideo.MediaPlayer;
         if (player is null) return;
         player.Pause();
@@ -106,19 +109,22 @@ public sealed partial class HubArtistDetailsPage : UserControl
         Loaded -= OnLoaded;
         LibraryHubController.TrackPageTheme(this, settings, OnPageThemeChanged, OnAdaptiveSettingChanged);
         ApplyDefaultTextColor();
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = new CancellationTokenSource();
+        var token = loadCts.Token;
         viewModel.Run(async () =>
         {
-            await LoadHeroAsync();
+            await LoadHeroAsync(token);
             await LoadAlbumCoversAsync();
         });
-        viewModel.Run(LoadRelatedArtistsAsync);
-        viewModel.Run(LoadArtistInfoAsync);
+        viewModel.Run(() => LoadRelatedArtistsAsync(token));
+        viewModel.Run(() => LoadArtistInfoAsync(token));
         if (scrollToInfoOnLoad) ScrollToArtistInfo();
-        viewModel.Run(LoadMusicVideosAsync);
     }
 
     // Loads the Apple biography into the Info flyout. Skipped, and the button hidden, when artist info is off.
-    private async Task LoadArtistInfoAsync()
+    private async Task LoadArtistInfoAsync(CancellationToken ct)
     {
         if (!settings.ArtistInfo)
         {
@@ -127,7 +133,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         }
 
         HeroInfoButton.Visibility = Visibility.Visible;
-        var bio = await ArtistCardArtwork.LoadBioAsync(artistName);
+        var bio = await ArtistCardArtwork.LoadBioAsync(artistName, ct);
         ArtistInfoText.Blocks.Clear();
         ArtistInfoText.Blocks.Add(BioParser.ToParagraph(bio ?? Strings.Get("Hub_Artist_NoBio.Text")));
     }
@@ -151,7 +157,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         .FirstOrDefault();
 
     // Same main genre from the library first, then Apple's similar artists. Duplicates and this artist are dropped.
-    private async Task LoadRelatedArtistsAsync()
+    private async Task LoadRelatedArtistsAsync(CancellationToken ct)
     {
         var names = new List<string>();
         var mainGenre = MainGenre();
@@ -166,7 +172,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         // With similar artists off, only artists already in the library are shown and the switch is hidden.
         var similarEnabled = settings.SimilarArtists;
         RelatedSwitch.Visibility = similarEnabled ? Visibility.Visible : Visibility.Collapsed;
-        if (similarEnabled) names.AddRange(await ArtistCardArtwork.LoadSimilarArtistsAsync(artistName));
+        if (similarEnabled) names.AddRange(await ArtistCardArtwork.LoadSimilarArtistsAsync(artistName, ct));
 
         var related = names
             .Where(n => !string.Equals(n, artistName, StringComparison.OrdinalIgnoreCase))
@@ -193,50 +199,6 @@ public sealed partial class HubArtistDetailsPage : UserControl
             .ToList();
         RelatedArtistsList.ItemsSource = shown;
         RelatedArtistsList.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    // Music videos come from the artist's YouTube channel. The section stays hidden without yt-dlp, when the option is off, or when none exist.
-    private async Task LoadMusicVideosAsync()
-    {
-        MusicVideosSection.Visibility = Visibility.Collapsed;
-        MusicVideosProgress.IsActive = false;
-        MusicVideosProgress.Visibility = Visibility.Collapsed;
-        if (!YtDlp.IsInstalled()) return;
-
-        // The header and ring show during the search. The section stays hidden when nothing is found.
-        MusicVideosSection.Visibility = Visibility.Visible;
-        MusicVideosProgress.Visibility = Visibility.Visible;
-        MusicVideosProgress.IsActive = true;
-        MusicVideosList.ItemsSource = null;
-
-        var videos = await ArtistCardArtwork.LoadMusicVideosAsync(artistName, settings);
-        MusicVideosProgress.IsActive = false;
-        MusicVideosProgress.Visibility = Visibility.Collapsed;
-        if (videos.Count == 0)
-        {
-            MusicVideosSection.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        MusicVideosList.ItemsSource = ArtistCardArtwork.CreateMusicVideoEntries(videos, artistName, entry => viewModel.Run(() => PlayMusicVideoAsync(entry)));
-        MusicVideosSection.Visibility = Visibility.Visible;
-    }
-
-    private void OnMusicVideoClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is LibraryHubEntry entry) viewModel.Run(() => PlayMusicVideoAsync(entry));
-    }
-
-    // Music videos are stored as YouTube watch URLs, so they play through the normal stream path.
-    private async Task PlayMusicVideoAsync(LibraryHubEntry entry)
-    {
-        var watchUrl = MediaSource.YtdlSearchQuery(entry.Paths[0]);
-        if (watchUrl is null)
-        {
-            viewModel.Error = Strings.Get("Hub_Error_MusicVideoNotFound");
-            return;
-        }
-        await viewModel.OpenAsync(new[] { watchUrl }, scanFolder: false);
     }
 
     // The segmented control raises SelectionChanged while InitializeComponent runs, before the library data is set, so ignore it until the page is ready.
@@ -294,16 +256,18 @@ public sealed partial class HubArtistDetailsPage : UserControl
         storyboard.Begin();
     }
 
-    private async Task LoadHeroAsync()
+    private async Task LoadHeroAsync(CancellationToken ct)
     {
         // The photo and the Apple page are fetched together, so the photo shows without waiting for the video lookup.
         var photoTask = ArtistCardArtwork.LoadAsync(artistName, ArtistArtKind.Photo, settings);
-        var media = await ArtistCardArtwork.LoadHeroMediaAsync(artistName, settings);
+        var media = await ArtistCardArtwork.LoadHeroMediaAsync(artistName, settings, ct);
+        // A page left while loading must not start video or colour changes on a detached view.
+        if (!IsLoaded) return;
         if (media?.BackgroundColor is { } background) SetPageBackground(background);
         viewModel.Run(LoadHeroLogoAsync);
 
         var photo = await photoTask;
-        if (photo is not null)
+        if (photo is not null && IsLoaded)
         {
             HeroImage.Source = LibraryHubController.ToBitmap(photo);
             HeroImage.Visibility = Visibility.Visible;
@@ -311,11 +275,11 @@ public sealed partial class HubArtistDetailsPage : UserControl
             if (media?.BackgroundColor is null)
             {
                 var dominant = await ArtistArtColor.DominantAsync(photo);
-                SetPageBackground(dominant);
+                if (IsLoaded) SetPageBackground(dominant);
             }
         }
 
-        if (media?.Video is { } video) StartHeroVideo(video);
+        if (media?.Video is { } video && IsLoaded) StartHeroVideo(video);
     }
 
     // Streams the header video straight from Apple Music (never cached). Muted and looping, with the photo

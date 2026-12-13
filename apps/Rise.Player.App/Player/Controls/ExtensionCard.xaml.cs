@@ -1,0 +1,52 @@
+using System;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Rise.App.Player.ViewModels;
+
+namespace Rise.App.Player;
+
+// One extension row. Raises Install or Remove so the hosting page decides how to confirm and run the action.
+public sealed partial class ExtensionCard : UserControl
+{
+    public ExtensionCard()
+    {
+        InitializeComponent();
+    }
+
+    public static readonly DependencyProperty ItemProperty = DependencyProperty.Register(
+        nameof(Item), typeof(ExtensionListItem), typeof(ExtensionCard), new PropertyMetadata(null));
+
+    public ExtensionListItem? Item
+    {
+        get => (ExtensionListItem?)GetValue(ItemProperty);
+        set => SetValue(ItemProperty, value);
+    }
+
+    public static readonly DependencyProperty ShowRemoveProperty = DependencyProperty.Register(
+        nameof(ShowRemove), typeof(bool), typeof(ExtensionCard), new PropertyMetadata(true));
+
+    // Onboarding only installs, so it turns removal off.
+    public bool ShowRemove
+    {
+        get => (bool)GetValue(ShowRemoveProperty);
+        set => SetValue(ShowRemoveProperty, value);
+    }
+
+    // Shows remove only for installed extensions, and only when the host allows it.
+    internal Visibility RemoveButtonVisibility =>
+        ShowRemove && Item is { IsInstalled: true } ? Visibility.Visible : Visibility.Collapsed;
+
+    public event EventHandler<ExtensionListItem>? InstallRequested;
+
+    public event EventHandler<ExtensionListItem>? RemoveRequested;
+
+    private void OnInstallClick(object sender, RoutedEventArgs e)
+    {
+        if (Item is { } item) InstallRequested?.Invoke(this, item);
+    }
+
+    private void OnRemoveClick(object sender, RoutedEventArgs e)
+    {
+        if (Item is { } item) RemoveRequested?.Invoke(this, item);
+    }
+}

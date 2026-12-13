@@ -7,12 +7,23 @@
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls">
 
     <UserControl.Resources>
-        <Style x:Key="SettingsSectionHeaderStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,24,0,8" />
-            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
-        </Style>
 
-        </UserControl.Resources>
+        <DataTemplate x:Key="LibraryFolderTemplate" x:DataType="local:LibraryFolderItem">
+            <controls:SettingsCard
+                Header="{x:Bind Name, Mode=OneWay}"
+                Description="{x:Bind Path, Mode=OneWay}">
+                <Button
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    Command="{Binding ViewModel.RemoveFolderCommand, ElementName=Page}"
+                    CommandParameter="{x:Bind}"
+                    ToolTipService.ToolTip="Remove folder">
+                    <FontIcon Glyph="&#xE711;" />
+                </Button>
+            </controls:SettingsCard>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <StackPanel Spacing="2">
         <StackPanel.ChildrenTransitions>
@@ -24,16 +35,22 @@
         <StackPanel x:Name="LibrariesSection" Spacing="2">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionLibraries" />
 
-            <controls:SettingsExpander x:Name="LibraryLocationsExpander" x:Uid="Settings_LibraryLocations">
+            <controls:SettingsExpander
+                x:Name="LibraryLocationsExpander"
+                x:Uid="Settings_LibraryLocations"
+                ItemsSource="{x:Bind ViewModel.LibraryFolders, Mode=OneWay}"
+                ItemTemplate="{StaticResource LibraryFolderTemplate}">
                 <controls:SettingsExpander.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF2CE;" />
                 </controls:SettingsExpander.HeaderIcon>
-                <Button x:Name="AddFolderButton" Command="{Binding ViewModel.AddFolderCommand, ElementName=Page}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
-                        <TextBlock x:Uid="Settings_AddFolderText" />
-                    </StackPanel>
-                </Button>
+                <controls:SettingsExpander.Content>
+                    <Button x:Name="AddFolderButton" Command="{Binding ViewModel.AddFolderCommand, ElementName=Page}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F4;" FontSize="16" />
+                            <TextBlock x:Uid="Settings_AddFolderText" />
+                        </StackPanel>
+                    </Button>
+                </controls:SettingsExpander.Content>
             </controls:SettingsExpander>
             <controls:SettingsExpander x:Name="IndexingSettingsExpander" x:Uid="Settings_IndexingSettings">
                 <controls:SettingsExpander.HeaderIcon>
@@ -92,12 +109,7 @@
                 </controls:SettingsExpander.HeaderIcon>
                 <ToggleSwitch x:Name="PositionHistoryToggle" x:FieldModifier="internal" Toggled="OnPositionHistoryToggled" />
                 <controls:SettingsExpander.Items>
-                    <controls:SettingsCard x:Uid="Settings_AlwaysResume">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE81C;" />
-                        </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch x:Name="AutoResumeToggle" x:FieldModifier="internal" Toggled="OnAutoResumeToggled" />
-                    </controls:SettingsCard>
+                    <local:AutoResumeSettingCard x:Name="AutoResumeCard" x:FieldModifier="internal" Changed="OnAutoResumeChanged" />
                     <controls:SettingsCard x:Uid="Settings_ClearPlaybackPositionHistory">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE74D;" />
@@ -155,17 +167,6 @@
                         </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="SimilarArtistsToggle" x:FieldModifier="internal" Toggled="OnSimilarArtistsToggled" />
                     </controls:SettingsCard>
-                    <controls:SettingsCard x:Uid="Settings_ArtistMusicVideos">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8B2;" />
-                        </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch x:Name="ArtistMusicVideosToggle" x:FieldModifier="internal" Toggled="OnArtistMusicVideosToggled" />
-                    </controls:SettingsCard>
-                    <controls:SettingsCard x:Name="ArtistMusicVideosNote" x:Uid="Settings_ArtistMusicVideosNote" Visibility="Collapsed">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE783;" />
-                        </controls:SettingsCard.HeaderIcon>
-                    </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
         </StackPanel>
@@ -179,21 +180,21 @@
                 <controls:SettingsExpander.HeaderIcon>
                     <FontIcon Glyph="&#xE8A5;" />
                 </controls:SettingsExpander.HeaderIcon>
-                <ToggleSwitch x:Name="AmmShowMenuToggle" x:FieldModifier="internal" Toggled="OnAmmContextMenuToggled" />
+                <ToggleSwitch x:Name="AmmShowMenuToggle" x:FieldModifier="internal" IsOn="{x:Bind Settings.AmmShowMenu, Mode=TwoWay}" />
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard
                         x:Uid="Settings_AmmProperties">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xF0E3;" />
                         </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch x:Name="AmmShowPropertiesToggle" x:FieldModifier="internal" Toggled="OnAmmContextMenuToggled" />
+                        <ToggleSwitch x:Name="AmmShowPropertiesToggle" x:FieldModifier="internal" IsOn="{x:Bind Settings.AmmShowProperties, Mode=TwoWay}" IsEnabled="{x:Bind Settings.AmmShowMenu, Mode=OneWay}" />
                     </controls:SettingsCard>
                     <controls:SettingsCard
                         x:Uid="Settings_AmmConvert">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8AB;" />
                         </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch x:Name="AmmShowConvertToggle" x:FieldModifier="internal" Toggled="OnAmmContextMenuToggled" />
+                        <ToggleSwitch x:Name="AmmShowConvertToggle" x:FieldModifier="internal" IsOn="{x:Bind Settings.AmmShowConvert, Mode=TwoWay}" IsEnabled="{x:Bind Settings.AmmShowMenu, Mode=OneWay}" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
