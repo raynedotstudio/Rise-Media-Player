@@ -31,12 +31,33 @@
     </a> -->
 </div>
 
+<br/>
+
+Rise Player is a reboot of the popular indie project Rise Media Player which was shelved in mid 2023. Glad to say it's back with a brand new, much more stable codebase and libmpv support to allow users to use a range of file types, codecs and devices! We're still in Beta, so features and user interface elements may change. But as always, give your feedback and report issues as you find them! Enjoy.
+
+## Features
+
+### Currently included
+#### What's new in the latest release?
+- The content hub! The familiar Rise Media Player interface is back with a change based indexer, support for all the same file types, support for animated album artwork as well as animated artist headers and logos.
+- Albums, Songs and Artist Pages with view options and sorting options.
+- Share media via sending files, metadata or creating links to popular streaming services*2
+- Playlist support. Create playlists and add tracks and videos with titles and descriptions*3. Export or import to .m3u, .m3u8, .pls and .xspf!
+- Subtitles are now rendered natively in WinUI with far more customisation options
+- Support for secondary subtitles to use two languages at once, if needed.
+- Preliminary search support. (The UI and functionality for this is very early, so please give as much feedback as you possibly can!)
 
 
+#### Included now and in previous releases
+- Support for a range of file types with our custom build of libmpv. Play videos, music, audiobooks, streams with ease.
+- Built in visualiser features and support for VLC (.milk) and WinAmp Classic (.avs) visualisers.
+- Playlist support in .m3u, .m3u8, .pls and .xspf. Import and export
+- Edit metadata for songs, albums, artists, videos including created and modified dates with Rise Metadata Manager built in*1
+- Convert media to other file types with lossy or lossless compression.
 
 
-> [!NOTE]
-> This repo contains the core media player component of the Rise Media suite of applications. Other parts of the suite can be found under Rise Media repos.
+### Coming soon
+
 
 ## Downloads
 
@@ -52,3 +73,11 @@
 #### Available now
 - [Rise Player - rise-player-windows (current repo)](https://github.com/raynedotstudio/rise-playwr-windows)
 - [Equaliser - rise-q-windows](https://github.com/raynedotstudio/risems-equaliser)
+
+
+
+*1 - Rise Metadata Manager is a bundled in extension with Rise Player, though this functionality can be uninstalled if not needed, and reinstalled later.
+
+*2 - Apple Music and YouTube are currently the only supported services for this features. Other services coming soon.
+
+*3 - Descriptions for playlists will only be kept on export when using the .xspf format, as other supported formats do not offer this feature.
