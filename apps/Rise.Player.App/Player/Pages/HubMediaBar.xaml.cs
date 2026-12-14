@@ -1,0 +1,129 @@
+using System;
+using System.ComponentModel;
+using System.Threading.Tasks;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Rise.App.Player.Services;
+using Rise.App.Player.ViewModels;
+using Windows.UI;
+
+namespace Rise.App.Player;
+
+internal enum HubPlayerAction
+{
+    Settings,
+    Lyrics,
+    Queue,
+}
+
+internal sealed partial class HubMediaBar : UserControl
+{
+    private static readonly Color DefaultTint = Color.FromArgb(255, 32, 32, 32);
+
+    private readonly IPlayerSettings settings;
+    private int trackVersion;
+
+    public HubMediaBar(PlayerViewModel viewModel, IPlayerSettings settings, PlayerMenus menus)
+    {
+        ViewModel = viewModel;
+        this.settings = settings;
+        InitializeComponent();
+        Transport.Menus = menus;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        Transport.SettingsRequested += OnTransportSettingsRequested;
+        Transport.LyricsRequested += OnTransportLyricsRequested;
+        Transport.QueueRequested += OnTransportQueueRequested;
+    }
+
+    public event EventHandler? NowPlayingRequested;
+
+    public event EventHandler<HubPlayerAction>? PlayerActionRequested;
+
+    public PlayerViewModel ViewModel { get; }
+
+    internal void Suspend() => ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+
+    internal void Resume() => ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+    private void OnNowPlayingClick(object sender, RoutedEventArgs e) => NowPlayingRequested?.Invoke(this, EventArgs.Empty);
+
+    // Sidebar and options actions live in the full player, so the hub opens now playing with the matching panel.
+    private void OnTransportSettingsRequested(object? sender, EventArgs e) => PlayerActionRequested?.Invoke(this, HubPlayerAction.Settings);
+
+    private void OnTransportLyricsRequested(object? sender, EventArgs e) => PlayerActionRequested?.Invoke(this, HubPlayerAction.Lyrics);
+
+    private void OnTransportQueueRequested(object? sender, EventArgs e) => PlayerActionRequested?.Invoke(this, HubPlayerAction.Queue);
+
+    // Slides the bar up from the bottom edge while fading it in.
+    internal void PlayEnterAnimation() => AnimateBar(to: 0, opacityTo: 1, durationMs: 320);
+
+    // Slides the bar back down and fades it out, then runs onCompleted so the host can collapse.
+    internal void PlayExitAnimation(Action onCompleted) =>
+        AnimateBar(to: 64, opacityTo: 0, durationMs: 220, onCompleted);
+
+    private void AnimateBar(double to, double opacityTo, int durationMs, Action? onCompleted = null)
+    {
+        var duration = new Duration(TimeSpan.FromMilliseconds(durationMs));
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var offset = new DoubleAnimation { To = to, Duration = duration, EasingFunction = easing, EnableDependentAnimation = true };
+        var fade = new DoubleAnimation { To = opacityTo, Duration = duration, EasingFunction = easing, EnableDependentAnimation = true };
+        Storyboard.SetTarget(offset, BarOffset);
+        Storyboard.SetTargetProperty(offset, "Y");
+        Storyboard.SetTarget(fade, BarSurface);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(offset);
+        storyboard.Children.Add(fade);
+        if (onCompleted is not null) storyboard.Completed += (_, _) => onCompleted();
+        storyboard.Begin();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PlayerViewModel.Properties)) return;
+        var version = ++trackVersion;
+        _ = UpdateTrackArtworkAsync(ViewModel.Properties, version);
+    }
+
+    // Video has no embedded art, so the bar shows the video library thumbnail. The tint is sampled from whichever image is shown.
+    private async Task UpdateTrackArtworkAsync(MediaProperties? properties, int version)
+    {
+        var uri = await LoadArtworkUriAsync(properties);
+        if (version != trackVersion) return;
+        var tint = uri is null ? DefaultTint : await ArtistArtColor.DominantAsync(uri);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (version != trackVersion) return;
+            VideoThumbnailImage.Source = uri is null || properties?.IsVideo != true ? null : new BitmapImage(uri);
+            FadeTint(tint);
+        });
+    }
+
+    private async Task<Uri?> LoadArtworkUriAsync(MediaProperties? properties)
+    {
+        if (properties is null) return null;
+        return properties.IsVideo
+            ? await VideoThumbnailArtwork.LoadAsync(properties.Path, settings.CacheVideoThumbnails)
+            : await AlbumCardArtwork.LoadForPathAsync(properties.Path, settings.CacheAlbumArt);
+    }
+
+    // Fades the acrylic tint to the new colour, like the album page does, rather than snapping.
+    private void FadeTint(Color to)
+    {
+        var animation = new ColorAnimation
+        {
+            To = to,
+            Duration = new Duration(TimeSpan.FromMilliseconds(400)),
+            EnableDependentAnimation = true,
+        };
+        Storyboard.SetTarget(animation, TintBrush);
+        Storyboard.SetTargetProperty(animation, "TintColor");
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Begin();
+    }
+}

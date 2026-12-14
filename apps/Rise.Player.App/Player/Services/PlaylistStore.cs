@@ -65,6 +65,14 @@ internal static class PlaylistStore
         Save(Load().Where(existing => !string.Equals(existing.FilePath, playlist.FilePath, StringComparison.OrdinalIgnoreCase)));
     }
 
+    // Renames the saved reference only. The playlist file keeps its path, so files on disk are untouched.
+    public static void Rename(SavedPlaylist playlist, string name)
+    {
+        Save(Load().Select(existing => string.Equals(existing.FilePath, playlist.FilePath, StringComparison.OrdinalIgnoreCase)
+            ? existing with { Name = name }
+            : existing));
+    }
+
     private static void Save(IEnumerable<SavedPlaylist> playlists)
     {
         try

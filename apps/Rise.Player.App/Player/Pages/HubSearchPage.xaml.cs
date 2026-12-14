@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.WinUI.Controls;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Input;
+using Rise.App.Player.Hub;
+using Rise.App.Player.Services;
+using Rise.App.Player.ViewModels;
+using Rise.Library;
+
+namespace Rise.App.Player;
+
+internal sealed partial class HubSearchPage : UserControl
+{
+    private readonly IContentHubHost host;
+    private readonly IPlayerSettings settings;
+    private readonly LibrarySearchViewModel viewModel;
+    private CancellationTokenSource? coverCts;
+
+    public HubSearchPage(IContentHubHost host, IPlayerSettings settings)
+    {
+        InitializeComponent();
+        this.host = host;
+        this.settings = settings;
+        viewModel = new LibrarySearchViewModel(host);
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(LibrarySearchViewModel.Sections) or nameof(LibrarySearchViewModel.HasResults)) ApplyResults();
+            if (e.PropertyName == nameof(LibrarySearchViewModel.Suggestions)) SuggestionsChanged?.Invoke(this, viewModel.Suggestions);
+        };
+        FilterSegments.SelectionChanged += OnFilterSelectionChanged;
+        ViewSegments.SelectionChanged += OnViewSelectionChanged;
+        SortButton.Flyout = BuildSortMenu();
+        UpdateSortLabel();
+        Unloaded += (_, _) => CancelCovers();
+    }
+
+    // Opens the page with a query from the header box, and runs it at once.
+    public void Search(string query, LibrarySearchFilter filter = LibrarySearchFilter.All)
+    {
+        viewModel.Filter = filter;
+        SelectFilter(filter);
+        viewModel.Query = query;
+        viewModel.SearchNow();
+    }
+
+    // Live text from the header box. Results and suggestions are debounced by the view model.
+    public void UpdateQuery(string query) => viewModel.Query = query;
+
+    // Raised when debounced suggestions change, so the header box can show them.
+    public event EventHandler<IReadOnlyList<LibrarySearchSuggestion>>? SuggestionsChanged;
+
+    private void OnFilterSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (FilterSegments.SelectedItem is not SegmentedItem { Tag: string tag }) return;
+        if (!Enum.TryParse(tag, out LibrarySearchFilter filter)) return;
+        viewModel.Filter = filter;
+    }
+
+    private void SelectFilter(LibrarySearchFilter filter)
+    {
+        var index = Array.FindIndex(FilterSegments.Items.ToArray(), i => i is SegmentedItem { Tag: string tag } && tag == filter.ToString());
+        if (index >= 0) FilterSegments.SelectedIndex = index;
+    }
+
+    private MenuFlyout BuildSortMenu()
+    {
+        var flyout = new MenuFlyout();
+        var fields = new (string Label, LibrarySortField Field)[]
+        {
+            (Strings.Get("Hub_Sort_Title"), LibrarySortField.Title),
+            (Strings.Get("Hub_Sort_Album"), LibrarySortField.Album),
+            (Strings.Get("Hub_Sort_MainArtist"), LibrarySortField.Artist),
+            (Strings.Get("Hub_Sort_Genre"), LibrarySortField.Genre),
+            (Strings.Get("Hub_Sort_ReleaseYear"), LibrarySortField.Year),
+            (Strings.Get("Hub_Sort_DateAdded"), LibrarySortField.Created),
+        };
+        foreach (var (label, field) in fields)
+        {
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "SortField", IsChecked = field == viewModel.SortField };
+            item.Click += (_, _) => SetSort(field, viewModel.Descending);
+            flyout.Items.Add(item);
+        }
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var ascending = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Ascending"), GroupName = "SortDirection", IsChecked = !viewModel.Descending };
+        ascending.Click += (_, _) => SetSort(viewModel.SortField, false);
+        flyout.Items.Add(ascending);
+        var descendingItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Descending"), GroupName = "SortDirection", IsChecked = viewModel.Descending };
+        descendingItem.Click += (_, _) => SetSort(viewModel.SortField, true);
+        flyout.Items.Add(descendingItem);
+        return flyout;
+    }
+
+    private void SetSort(LibrarySortField field, bool descending)
+    {
+        viewModel.SortField = field;
+        viewModel.Descending = descending;
+        UpdateSortLabel();
+    }
+
+    private void UpdateSortLabel() => SortByText.Text = viewModel.SortField.ToString();
+
+    private void OnViewSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ViewSegments.SelectedItem is not SegmentedItem { Tag: string tag }) return;
+        viewModel.IsGridView = tag == "Grid";
+        ResultsList.Visibility = viewModel.IsGridView ? Visibility.Collapsed : Visibility.Visible;
+        ResultsGridHost.Visibility = viewModel.IsGridView ? Visibility.Visible : Visibility.Collapsed;
+        ApplyResults();
+    }
+
+    private void ApplyResults()
+    {
+        var groups = viewModel.Sections
+            .Select(section => new LibraryHubGroup(Strings.Get(SectionKey(section.Kind)), section.Entries))
+            .ToList();
+        ResultsList.ItemsSource = new CollectionViewSource { IsSourceGrouped = true, Source = groups }.View;
+        ResultsGridSections.Children.Clear();
+        CancelCovers();
+        if (viewModel.IsGridView)
+        {
+            foreach (var section in viewModel.Sections) ResultsGridSections.Children.Add(BuildGridSection(section));
+        }
+        EmptyView.IsOpen = !viewModel.HasResults;
+    }
+
+    // One grid per section, so each section can show its own card style.
+    private UIElement BuildGridSection(LibrarySearchSection section)
+    {
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Strings.Get(SectionKey(section.Kind)),
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            Margin = new Thickness(0, 8, 0, 0),
+        });
+
+        var grid = new GridView
+        {
+            SelectionMode = ListViewSelectionMode.None,
+            IsItemClickEnabled = true,
+            ItemTemplate = CardTemplateFor(section.Kind),
+            ItemContainerStyle = (Style)Application.Current.Resources["GridViewItemMediaCardStyle"],
+            ItemsSource = section.Entries,
+        };
+        grid.ItemClick += OnItemClick;
+        grid.RightTapped += OnItemRightTapped;
+        grid.ContainerContentChanging += (sender, args) => OnGridContainerContentChanging(args, section.Kind);
+        panel.Children.Add(grid);
+        return panel;
+    }
+
+    private DataTemplate CardTemplateFor(LibrarySearchFilter kind) => (DataTemplate)Application.Current.Resources[kind switch
+    {
+        LibrarySearchFilter.Videos => "SharedWideVideoCardTemplate",
+        LibrarySearchFilter.Artists => "SharedArtistCardTemplate",
+        _ => "SharedAlbumCardTemplate",
+    }];
+
+    // Card covers load as each card is realised, so only visible cards decode art.
+    private void OnGridContainerContentChanging(ContainerContentChangingEventArgs args, LibrarySearchFilter kind)
+    {
+        if (!LibraryHubController.PrepareCard(args) || args.Item is not LibraryHubEntry entry) return;
+
+        LibraryHubController.AttachCommands(entry, Play, _ => { });
+        coverCts ??= new CancellationTokenSource();
+        host.Run(() => LoadCoverAsync(entry, kind, coverCts.Token));
+    }
+
+    private async Task LoadCoverAsync(LibraryHubEntry entry, LibrarySearchFilter kind, CancellationToken ct)
+    {
+        var uri = await LoadCoverUriAsync(entry, kind).WaitAsync(ct);
+        if (uri is null || ct.IsCancellationRequested) return;
+        LibraryHubController.ApplyCover(entry.Card, uri);
+    }
+
+    private Task<Uri?> LoadCoverUriAsync(LibraryHubEntry entry, LibrarySearchFilter kind) => kind switch
+    {
+        LibrarySearchFilter.Videos => VideoThumbnailArtwork.LoadAsync(entry, settings.CacheVideoThumbnails),
+        LibrarySearchFilter.Artists => ArtistCardArtwork.LoadAsync(entry.Title, ArtistArtKind.Photo, settings),
+        _ => AlbumCardArtwork.LoadAsync(entry, settings.CacheAlbumArt),
+    };
+
+    private void Play(LibraryHubEntry entry) => host.Run(() => host.OpenAsync(entry.Paths, scanFolder: false));
+
+    private void CancelCovers()
+    {
+        coverCts?.Cancel();
+        coverCts?.Dispose();
+        coverCts = null;
+    }
+
+    private static string SectionKey(LibrarySearchFilter kind) => kind switch
+    {
+        LibrarySearchFilter.Songs => "Search_Section_Songs",
+        LibrarySearchFilter.Albums => "Search_Section_Albums",
+        LibrarySearchFilter.Artists => "Search_Section_Artists",
+        _ => "Search_Section_Videos",
+    };
+
+    private void OnItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is LibraryHubEntry entry) Play(entry);
+    }
+
+    private void OnItemRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        LibraryContextMenu.Show(e.OriginalSource, ResultsList, e.GetPosition(ResultsList), LibraryHubKind.Songs, host, null, null);
+    }
+}

@@ -62,8 +62,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     // Raised once per opened video with its native (rotation-corrected) pixel size, for auto resize.
     public event EventHandler<VideoSize>? VideoSizeReady;
     public event EventHandler? FullScreenRequested;
-    // Raised before playback starts so a player window is visible even when the content hub started it.
-    public event EventHandler? PlayerWindowRequested;
     public event EventHandler? AdvancedConsoleRequested;
     public event EventHandler? VisualisationChanging;
     public event EventHandler? VisualisationChanged;
@@ -1409,7 +1407,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         queue.Replace(selected, 0);
         ApplyQueueReplacement();
         RebuildQueueItems();
-        PlayerWindowRequested?.Invoke(this, EventArgs.Empty);
         await OpenCurrentAsync();
         if (scanFolderTarget != null && !disposed)
             _ = ScanFolderInBackgroundAsync(scanFolderTarget, scanToken);
@@ -1572,7 +1569,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         if (disposed || !queue.Replace(paths, startIndex)) return;
         folderScanVersion++;
         ApplyQueueReplacement();
-        PlayerWindowRequested?.Invoke(this, EventArgs.Empty);
         await OpenCurrentAsync();
     }
 
@@ -2468,7 +2464,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     }
 
     public Task<string?> PickPlaylistSaveLocationAsync(string suggestedName) =>
-        picker.PickSaveFileAsync(suggestedName, new Dictionary<string, IReadOnlyList<string>> { ["M3U8 Playlist"] = new[] { ".m3u8" } });
+        picker.PickSaveFileAsync(suggestedName, PlaylistSaveChoices);
+
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> PlaylistSaveChoices = new Dictionary<string, IReadOnlyList<string>>
+    {
+        ["M3U8 Playlist"] = new[] { ".m3u8" },
+        ["M3U Playlist"] = new[] { ".m3u" },
+        ["PLS Playlist"] = new[] { ".pls" },
+        ["XSPF Playlist"] = new[] { ".xspf" },
+    };
 
     // Creates a playlist file in the library's playlist folder and saves a reference to it.
     public async Task<SavedPlaylist?> CreatePlaylistAsync(string name, IEnumerable<string> paths)
@@ -2546,6 +2550,47 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
 
     // Removes only the saved reference. The playlist file stays on disk.
     public void RemoveSavedPlaylist(SavedPlaylist playlist) => ReportFailure(() => PlaylistStore.Remove(playlist), "Vm_Playlist_Remove_Failed.Text");
+
+    public void RenameSavedPlaylist(SavedPlaylist playlist, string name) => ReportFailure(() => PlaylistStore.Rename(playlist, name), "Vm_Playlist_Rename_Failed.Text");
+
+    // Writes a copy of the playlist's entries to a new file. The format follows the chosen extension.
+    public Task ExportPlaylistAsync(SavedPlaylist playlist, string destinationPath)
+    {
+        return GuardAsync(async () =>
+        {
+            var entries = await Task.Run(() => PlaylistParser.Parse(playlist.FilePath));
+            await Task.Run(() => PlaylistWriter.Write(destinationPath, entries));
+        }, ex => Error = Strings.Format("Vm_Playlist_Export_Failed.Text", ex.Message));
+    }
+
+    // Moves one entry by offset (-1 up, +1 down) and rewrites the file. Out-of-range moves are ignored.
+    public Task MovePlaylistEntryAsync(SavedPlaylist playlist, int index, int offset)
+    {
+        return EditPlaylistEntriesAsync(playlist, entries =>
+        {
+            var target = index + offset;
+            if (index < 0 || index >= entries.Count || target < 0 || target >= entries.Count) return;
+            (entries[index], entries[target]) = (entries[target], entries[index]);
+        });
+    }
+
+    public Task RemovePlaylistEntryAsync(SavedPlaylist playlist, int index)
+    {
+        return EditPlaylistEntriesAsync(playlist, entries =>
+        {
+            if (index >= 0 && index < entries.Count) entries.RemoveAt(index);
+        });
+    }
+
+    private Task EditPlaylistEntriesAsync(SavedPlaylist playlist, Action<List<string>> edit)
+    {
+        return GuardAsync(async () =>
+        {
+            var entries = await Task.Run(() => PlaylistParser.Parse(playlist.FilePath).ToList());
+            edit(entries);
+            await Task.Run(() => PlaylistWriter.Write(playlist.FilePath, entries));
+        }, ex => Error = Strings.Format("Vm_Playlist_Edit_Failed.Text", ex.Message));
+    }
 
     // Copies the queue on the UI thread so the background write never reads a queue that playback is changing.
     public Task ExportQueueAsync(string playlistPath)

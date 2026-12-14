@@ -21,8 +21,12 @@ namespace Rise.App;
 public sealed partial class ShellWindow : Window
 {
     private readonly PlayerPage playerPage;
+    private readonly ContentHubView contentHub;
     private HomePage? homePage;
     private readonly WelcomePage welcomePage;
+    private bool contentHubOpen;
+    private bool nowPlayingOpen;
+    private bool nowPlayingFromHub;
     private SettingsView? inShellSettingsView;
     private bool inShellSettingsOpen;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer captionTimer;
@@ -56,6 +60,11 @@ public sealed partial class ShellWindow : Window
         homePage = new HomePage(ViewModel);
         homePage.SettingsRequested += (_, _) => OpenShellSettings();
         homePage.ContentHubRequested += (_, _) => OpenContentHub();
+        contentHub = new ContentHubView(ViewModel, PlayerSettingsStore.Instance, playerPage.Menus, theme => WindowLayout.RequestedTheme = theme);
+        contentHub.NowPlayingRequested += (_, _) => ShowNowPlaying();
+        contentHub.PlayerActionRequested += OnHubPlayerActionRequested;
+        ContentHubHost.Content = contentHub;
+        PlayerSettingsStore.Instance.HubMaterialChanged += OnHubMaterialChanged;
         welcomePage = new WelcomePage();
         welcomePage.Initialize(ViewModel);
         welcomePage.GetStartedRequested += (_, _) => ShowPage();
@@ -63,7 +72,6 @@ public sealed partial class ShellWindow : Window
         playerPage.AttachRenderer(playback);
         playerPage.ControlsRevealedChanged += OnControlsRevealedChanged;
         ViewModel.FullScreenRequested += OnFullScreenRequested;
-        ViewModel.PlayerWindowRequested += (_, _) => DispatcherQueue.TryEnqueue(ShowPlayerWindow);
         ViewModel.StreamRequested += OnStreamRequested;
         ViewModel.WaitForDiscRequested += async (_, dvd) => await playerPage.ShowWaitForDiscDialogAsync(dvd, WindowLayout.XamlRoot);
         ViewModel.SettingsRequested += OnSettingsRequested;
@@ -79,7 +87,6 @@ public sealed partial class ShellWindow : Window
         PlayerSettingsStore.Instance.AppThemeChanged += OnAppThemeChanged;
         WindowLayout.ActualThemeChanged += OnWindowActualThemeChanged;
         AppWindow.Changed += OnAppWindowChanged;
-        AppWindow.Closing += OnAppWindowClosing;
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         SetTitleBar(PlayerTitleBar);
@@ -439,6 +446,12 @@ public sealed partial class ShellWindow : Window
 
     private void OnBackButtonClick(object sender, RoutedEventArgs e)
     {
+        if (nowPlayingOpen)
+        {
+            HideNowPlaying();
+            return;
+        }
+
         if (inShellSettingsOpen)
         {
             inShellSettingsOpen = false;
@@ -446,44 +459,116 @@ public sealed partial class ShellWindow : Window
             return;
         }
 
+        if (contentHubOpen && !ViewModel.HasMedia)
+        {
+            CloseContentHub();
+            return;
+        }
+
         ViewModel.CloseMediaCommand.Execute(null);
     }
 
-    private ContentHubWindow? contentHubWindow;
-
-    // The content hub takes the place of this window. The shell is hidden rather than closed, because closing it disposes the shared player.
+    // The hub is part of this window: it replaces the page host while open and keeps its state between visits.
     private void OpenContentHub()
     {
-        if (contentHubWindow == null)
-        {
-            contentHubWindow = new ContentHubWindow(ViewModel, PlayerSettingsStore.Instance, () => ViewModel, theme => WindowLayout.RequestedTheme = theme);
-            contentHubWindow.Closed += (_, _) =>
-            {
-                contentHubWindow = null;
-                DispatcherQueue.TryEnqueue(ShowPlayerWindow);
-            };
-        }
-        contentHubWindow.Activate();
-        AppWindow.Hide();
+        contentHubOpen = true;
+        ShowPage();
+    }
+
+    private void CloseContentHub()
+    {
+        contentHubOpen = false;
+        ShowPage();
     }
 
     internal void OpenContentHubAtStartup() => DispatcherQueue.TryEnqueue(OpenContentHub);
 
-    // Brings the player back only when it is hidden, so playback from the hub does not steal focus from a visible player.
-    private void ShowPlayerWindow()
+    // Now playing slides the shared player over the whole window, including the hub.
+    private void ShowNowPlaying()
     {
-        if (AppWindow.IsVisible) return;
-        AppWindow.Show();
-        Activate();
+        if (nowPlayingOpen) return;
+        nowPlayingOpen = true;
+        nowPlayingFromHub = contentHubOpen && !inShellSettingsOpen;
+        UpdateBackIcon();
+        contentHub.Suspend();
+        // The player has a single parent, so it is detached from PageHost before it moves into the overlay.
+        if (ReferenceEquals(PageHost.Content, playerPage)) PageHost.Content = null;
+        NowPlayingHost.Content = playerPage;
+        NowPlayingOverlay.Visibility = Visibility.Visible;
+        UpdatePlayerTitleBarVisibility();
+        AnimateNowPlayingOverlay(from: WindowLayout.ActualHeight, to: 0);
     }
 
-    // While the hub is open, closing the player stops playback and hides the window instead, so the shared player stays usable.
-    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+
+    // Settings from the hub opens the shell settings page. Sidebar and options actions open now playing and run there.
+    private void OnHubPlayerActionRequested(object? sender, HubPlayerAction action)
     {
-        if (contentHubWindow is null) return;
-        args.Cancel = true;
-        ViewModel.CloseMediaCommand.Execute(null);
-        AppWindow.Hide();
+        if (action == HubPlayerAction.Settings)
+        {
+            OpenShellSettings();
+            return;
+        }
+        ShowNowPlaying();
+        playerPage.OpenFromHub(action);
+    }
+
+    private void HideNowPlaying()
+    {
+        if (!nowPlayingOpen) return;
+        nowPlayingOpen = false;
+        nowPlayingFromHub = false;
+        UpdateBackIcon();
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        storyboard.Children.Add(AnimateOverlayY(NowPlayingOverlayTransform, 0, WindowLayout.ActualHeight));
+        storyboard.Completed += (_, _) =>
+        {
+            if (nowPlayingOpen) return;
+            NowPlayingOverlay.Visibility = Visibility.Collapsed;
+            NowPlayingHost.Content = null;
+            contentHub.Resume();
+            ShowPage();
+        };
+        storyboard.Begin();
+    }
+
+    // Now playing opened from the content hub collapses downward, so the back icon becomes a chevron.
+    private void UpdateBackIcon()
+    {
+        var showChevron = nowPlayingFromHub;
+        BackAnimatedIcon.Visibility = showChevron ? Visibility.Collapsed : Visibility.Visible;
+        CollapseNowPlayingAnimatedIcon.Visibility = showChevron ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private AnimatedIcon ActiveBackIcon => nowPlayingFromHub ? CollapseNowPlayingAnimatedIcon : BackAnimatedIcon;
+
+    private void AnimateNowPlayingOverlay(double from, double to)
+    {
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        storyboard.Children.Add(AnimateOverlayY(NowPlayingOverlayTransform, from, to));
+        storyboard.Begin();
+    }
+
+    private SystemBackdrop HubBackdrop() => PlayerSettingsStore.Instance.HubMaterial switch
+    {
+        "Tabbed" => tabbedBackdrop,
+        "Acrylic" => acrylicBackdrop,
+        _ => micaBackdrop
+    };
+
+    private void OnHubMaterialChanged(string _) => DispatcherQueue.TryEnqueue(ShowPage);
+
+    private static Microsoft.UI.Xaml.Media.Animation.DoubleAnimation AnimateOverlayY(DependencyObject target, double from, double to)
+    {
+        var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = from,
+            To = to,
+            Duration = new Duration(System.TimeSpan.FromMilliseconds(260)),
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, target);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, "Y");
+        return animation;
     }
 
     private void OpenShellSettings()
@@ -498,24 +583,29 @@ public sealed partial class ShellWindow : Window
         if (ViewModel.IsFullScreen && !ViewModel.HasMedia) SetFullScreen(false);
         var musicAcrylic = ViewModel.HasMedia && ViewModel.Properties?.IsVideo != true
             && !ViewModel.IsVisualising;
-        SystemBackdrop targetBackdrop = musicAcrylic
-            ? PlayerSettingsStore.Instance.LoadNowPlayingBackdrop() switch
-            {
-                "Mica" => micaBackdrop,
-                "Tabbed" => tabbedBackdrop,
-                _ => acrylicBackdrop
-            }
-            : micaBackdrop;
+        SystemBackdrop targetBackdrop = contentHubOpen && !inShellSettingsOpen
+            ? HubBackdrop()
+            : musicAcrylic
+                ? PlayerSettingsStore.Instance.LoadNowPlayingBackdrop() switch
+                {
+                    "Mica" => micaBackdrop,
+                    "Tabbed" => tabbedBackdrop,
+                    _ => acrylicBackdrop
+                }
+                : micaBackdrop;
         if (!ReferenceEquals(SystemBackdrop, targetBackdrop))
             SystemBackdrop = targetBackdrop;
-        PlayerTitleBar.Visibility = ViewModel.IsFullScreen ? Visibility.Collapsed : Visibility.Visible;
-        TitleBarRow.Height = new GridLength(ViewModel.IsFullScreen ? 0 : 48);
         WindowLayout.Background = ViewModel.IsFullScreen && !musicAcrylic ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black) : null;
         object targetPage = inShellSettingsOpen && inShellSettingsView != null ? inShellSettingsView
             : ViewModel.HasMedia ? playerPage
             : !startupComplete || ViewModel.IsBusy ? LoadingRing
             : !PlayerSettingsStore.Instance.LoadHasSeenWelcome() ? welcomePage
             : homePage ?? (object)playerPage;
+        // The hub replaces the page host while it is open. Its page content is left in place so it is restored on close.
+        var hubShown = contentHubOpen && !inShellSettingsOpen;
+        ContentHubHost.Visibility = hubShown ? Visibility.Visible : Visibility.Collapsed;
+        PageHost.Visibility = hubShown ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePlayerTitleBarVisibility();
         if (homeExiting || pageAnimating)
         {
             // A page is animating out; the next page is applied when the animation completes.
@@ -525,15 +615,13 @@ public sealed partial class ShellWindow : Window
             homeExiting = true;
             HoverAnimation.FadeOut(homePage, FinishHomeExit);
         }
-        else if (!ReferenceEquals(PageHost.Content, targetPage))
+        else if (!nowPlayingOpen && !ReferenceEquals(PageHost.Content, targetPage))
         {
+            // While now playing is open, playerPage belongs to NowPlayingHost and must not be parented into PageHost.
             SwapPage(targetPage);
         }
         NavButtons.Visibility = (ViewModel.HasMedia || inShellSettingsOpen).ToVisibility();
         OpenMenuButton.Visibility = ViewModel.HasMedia.ToVisibility();
-        var underTitleBar = ReferenceEquals(targetPage, playerPage);
-        Grid.SetRow(PageHost, underTitleBar ? 0 : 1);
-        Grid.SetRowSpan(PageHost, underTitleBar ? 2 : 1);
         if (!ViewModel.IsFullScreen)
             SetTitleBar(PlayerTitleBar);
         PlayerTitleBar.RequestedTheme = ViewModel.HasMedia && (ViewModel.Properties?.IsVideo == true || ViewModel.IsVisualising) ? ElementTheme.Dark : ElementTheme.Default;
@@ -542,6 +630,13 @@ public sealed partial class ShellWindow : Window
         PlayerTitleBar.Background = null;
         if (video) captionTimer?.Start(); else captionTimer?.Stop();
         UpdateTitleBarVisibility();
+    }
+
+    // The shell title bar belongs to the player and now playing. The content hub draws its own chrome.
+    private void UpdatePlayerTitleBarVisibility()
+    {
+        var hubShown = contentHubOpen && !inShellSettingsOpen && !nowPlayingOpen;
+        PlayerTitleBar.Visibility = ViewModel.IsFullScreen || hubShown ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private const double PageSlideDistance = 24;
@@ -641,7 +736,7 @@ public sealed partial class ShellWindow : Window
 
     private void UpdateTitleBarVisibility()
     {
-        if (ViewModel.IsFullScreen)
+        if (ViewModel.IsFullScreen || !nowPlayingOpen)
         {
             titleHidden = false;
             return;
@@ -672,6 +767,11 @@ public sealed partial class ShellWindow : Window
                 PlayerTitleBar.Opacity = 1;
         }
         titleHidden = hidden;
+        ApplyCaptionColours(video, hidden);
+    }
+
+    private void ApplyCaptionColours(bool video, bool hidden)
+    {
         var transparent = Windows.UI.Color.FromArgb(0, 0, 0, 0);
         var caption = AppWindow.TitleBar;
         Windows.UI.Color? foreground = null;
@@ -820,10 +920,10 @@ public sealed partial class ShellWindow : Window
         if (ViewModel.HasMedia) playerPage.HandleKeyDown(args);
     }
 
-    private void OnBackPointerEntered(object sender, PointerRoutedEventArgs args) { if (BackAnimatedIcon.Visibility == Visibility.Visible) AnimatedIcon.SetState(BackAnimatedIcon, "PointerOver"); }
-    private void OnBackPointerExited(object sender, PointerRoutedEventArgs args) { if (BackAnimatedIcon.Visibility == Visibility.Visible) AnimatedIcon.SetState(BackAnimatedIcon, "Normal"); }
-    private void OnBackPointerPressed(object sender, PointerRoutedEventArgs args) { if (BackAnimatedIcon.Visibility == Visibility.Visible) AnimatedIcon.SetState(BackAnimatedIcon, "Pressed"); }
-    private void OnBackPointerReleased(object sender, PointerRoutedEventArgs args) { if (BackAnimatedIcon.Visibility == Visibility.Visible) AnimatedIcon.SetState(BackAnimatedIcon, "PointerOver"); }
+    private void OnBackPointerEntered(object sender, PointerRoutedEventArgs args) => AnimatedIcon.SetState(ActiveBackIcon, "PointerOver");
+    private void OnBackPointerExited(object sender, PointerRoutedEventArgs args) => AnimatedIcon.SetState(ActiveBackIcon, "Normal");
+    private void OnBackPointerPressed(object sender, PointerRoutedEventArgs args) => AnimatedIcon.SetState(ActiveBackIcon, "Pressed");
+    private void OnBackPointerReleased(object sender, PointerRoutedEventArgs args) => AnimatedIcon.SetState(ActiveBackIcon, "PointerOver");
 
     private bool launchResizeAvailable = true;
 
@@ -871,6 +971,8 @@ public sealed partial class ShellWindow : Window
         StreamDialog.Hide();
         AppWindow.Changed -= OnAppWindowChanged;
         captionTimer.Stop();
+        contentHub.Shutdown();
+        PlayerSettingsStore.Instance.HubMaterialChanged -= OnHubMaterialChanged;
         playerPage.Dispose();
         ViewModel.Dispose();
     }

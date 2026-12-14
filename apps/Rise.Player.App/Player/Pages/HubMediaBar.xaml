@@ -1,0 +1,85 @@
+<UserControl
+    x:Class="Rise.App.Player.HubMediaBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:player="using:Rise.App.Player"
+    xmlns:playerctl="using:Rise.App.Player.Controls"
+    HorizontalAlignment="Stretch">
+
+    <Border
+        x:Name="BarSurface"
+        Height="128"
+        Padding="8"
+        VerticalAlignment="Bottom"
+        CornerRadius="8"
+        BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
+        BorderThickness="1"
+        RenderTransformOrigin="0.5,1"
+        Opacity="0">
+        <Border.Shadow>
+            <ThemeShadow />
+        </Border.Shadow>
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="BarOffset" Y="64" />
+        </Border.RenderTransform>
+        <Border.Background>
+            <AcrylicBrush x:Name="TintBrush" TintOpacity="0.6" FallbackColor="{ThemeResource SolidBackgroundFillColorBaseAlt}" TintColor="#FF202020" />
+        </Border.Background>
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                Grid.Column="0"
+                Padding="0"
+                Background="Transparent"
+                BorderThickness="0"
+                VerticalAlignment="Top"
+                Click="OnNowPlayingClick"
+                x:Uid="ContentHub_NowPlayingButton">
+                <Border
+                    Width="110"
+                    Height="110"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    BorderThickness="0"
+                    Translation="0,0,16">
+                    <Border.Shadow>
+                        <ThemeShadow />
+                    </Border.Shadow>
+                    <Grid>
+                        <player:AlbumArtView Compact="True" Artwork="{x:Bind ViewModel.Properties.AlbumArt, Mode=OneWay}" />
+                        <Image x:Name="VideoThumbnailImage" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+            </Button>
+
+            <Grid Grid.Column="1" Margin="6,0,0,0" RowSpacing="4" VerticalAlignment="Center">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Spacing="2" IsHitTestVisible="False">
+                    <TextBlock Text="{x:Bind ViewModel.Properties.Title, Mode=OneWay}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind ViewModel.TrackArtistAlbum, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                </StackPanel>
+
+                <playerctl:SeekBar
+                    x:Name="SeekBar"
+                    Grid.Row="1"
+                    Margin="12,0"
+                    VerticalAlignment="Center"
+                    ViewModel="{x:Bind ViewModel}" />
+
+                <playerctl:PlaybackTransport
+                    x:Name="Transport"
+                    Grid.Row="2"
+                    Mode="Mini"
+                    ViewModel="{x:Bind ViewModel}" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

@@ -27,9 +27,11 @@ internal static class VideoThumbnailArtwork
         lock (Cache) Cache.Clear();
     }
 
-    public static Task<Uri?> LoadAsync(LibraryHubEntry video, bool cacheToDisk)
+    public static Task<Uri?> LoadAsync(LibraryHubEntry video, bool cacheToDisk) =>
+        LoadAsync(video.Paths.Count > 0 ? video.Paths[0] : null, cacheToDisk);
+
+    public static Task<Uri?> LoadAsync(string? path, bool cacheToDisk)
     {
-        var path = video.Paths.Count > 0 ? video.Paths[0] : null;
         if (path is null) return Task.FromResult<Uri?>(null);
 
         lock (Cache)

@@ -1,12 +1,9 @@
-using Microsoft.UI.Composition.SystemBackdrops;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Rise.Library;
 using Rise.App.Player.Hub;
@@ -15,21 +12,20 @@ using Rise.App.Player.ViewModels;
 
 namespace Rise.App.Player;
 
-public sealed partial class ContentHubWindow : Window
+// Hosted by ShellWindow, which owns the window chrome, backdrop and the shared PlayerViewModel.
+public sealed partial class ContentHubView : UserControl
 {
-    private const int BaseWidth = 1000;
-    private const int BaseHeight = 680;
-
     private const double MinPaneWidth = 160;
     private const double MaxPaneWidth = 420;
     private const double DefaultPaneWidth = 320;
 
+    private readonly PlayerViewModel playerViewModel;
     private readonly IContentHubHost viewModel;
     private readonly IPlayerSettings hubSettings;
     private readonly Action<ElementTheme> onThemeChanged;
-    private readonly Func<PlayerViewModel> playerForSettings;
     private SettingsView? settingsView;
     private HubSongsPage? hubSongsPage;
+    private HubSearchPage? hubSearchPage;
     private HubAlbumsPage? hubAlbumsPage;
     private HubHomePage? hubHomePage;
     private HubArtistsPage? hubArtistsPage;
@@ -37,6 +33,11 @@ public sealed partial class ContentHubWindow : Window
     private ElementTheme requestedArtworkTheme = ElementTheme.Default;
     private bool adaptiveThemeRequested;
     private readonly Stack<UserControl> hubBackStack = new();
+    private const double PaddingAnimationMilliseconds = 200;
+    private Thickness paddingFrom;
+    private Thickness paddingTo;
+    private DateTime paddingStarted;
+    private readonly HubMediaBar hubMediaBar;
     private HubGenresPage? hubGenresPage;
     private HubVideosPage? hubVideosPage;
     private HubPlaylistsPage? hubPlaylistsPage;
@@ -44,71 +45,93 @@ public sealed partial class ContentHubWindow : Window
     private double paneWidth = DefaultPaneWidth;
     private double dragStartWidth = DefaultPaneWidth;
 
-    internal ContentHubWindow(IContentHubHost viewModel, IPlayerSettings hubSettings, Func<PlayerViewModel> playerForSettings, Action<ElementTheme> onThemeChanged)
+    internal ContentHubView(PlayerViewModel playerViewModel, IPlayerSettings hubSettings, PlayerMenus playerMenus, Action<ElementTheme> onThemeChanged)
     {
-        this.viewModel = viewModel;
+        this.playerViewModel = playerViewModel;
+        viewModel = playerViewModel;
         this.hubSettings = hubSettings;
-        this.playerForSettings = playerForSettings;
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
 
-        var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        Title = Strings.Get("ContentHubWindow.Title");
-        ExtendsContentIntoTitleBar = true;
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        SetTitleBar(HubTitleBar);
-
-        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
-        if (File.Exists(iconPath))
-            AppWindow.SetIcon(iconPath);
-
-        var scale = WindowDpi.ResizeScaled(AppWindow, handle, BaseWidth, BaseHeight);
-
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.PreferredMinimumWidth = WindowDpi.Scaled(640, scale);
-            presenter.PreferredMinimumHeight = WindowDpi.Scaled(440, scale);
-        }
+        hubMediaBar = new HubMediaBar(playerViewModel, hubSettings, playerMenus);
+        hubMediaBar.NowPlayingRequested += (_, _) => NowPlayingRequested?.Invoke(this, EventArgs.Empty);
+        hubMediaBar.PlayerActionRequested += (_, action) => PlayerActionRequested?.Invoke(this, action);
+        HubMediaBarHost.Content = hubMediaBar;
+        playerViewModel.PropertyChanged += OnPlayerViewModelChanged;
 
         userTheme = hubSettings.Theme;
         RootGrid.RequestedTheme = userTheme;
         hubSettings.AppThemeChanged += OnAppThemeChanged;
-        Closed += (_, _) => hubSettings.AppThemeChanged -= OnAppThemeChanged;
         hubSettings.AdaptiveAppThemeChanged += OnAdaptiveAppThemeSettingChanged;
-        Closed += (_, _) => hubSettings.AdaptiveAppThemeChanged -= OnAdaptiveAppThemeSettingChanged;
-        ApplyHubMaterial(hubSettings.HubMaterial);
-        hubSettings.HubMaterialChanged += OnHubMaterialChanged;
-        Closed += (_, _) => hubSettings.HubMaterialChanged -= OnHubMaterialChanged;
         hubSettings.WindowGlazeChanged += OnGlazeSettingsChanged;
-        Closed += (_, _) => hubSettings.WindowGlazeChanged -= OnGlazeSettingsChanged;
         layout = HubSidebarStore.LoadLayout();
         paneWidth = Math.Clamp(HubSidebarStore.LoadPaneWidth(DefaultPaneWidth), MinPaneWidth, MaxPaneWidth);
         HubNav.OpenPaneLength = paneWidth;
-        HubNav.DisplayModeChanged += (_, args) => ApplyDisplayMode(args.DisplayMode);
+        HubNav.DisplayModeChanged += OnDisplayModeChanged;
+        ApplyDisplayMode(HubNav.DisplayMode);
         PositionPaneSplitter();
-        viewModel.OwnerWindowHandle = handle;
-        Closed += (_, _) => viewModel.OwnerWindowHandle = App.CurrentWindowHandle;
-        Closed += (_, _) => SavePaneWidth();
         HubSidebarStore.LayoutChanged += OnSidebarLayoutChanged;
-        Closed += (_, _) => HubSidebarStore.LayoutChanged -= OnSidebarLayoutChanged;
         SongRowControl.ArtistRequested += OnSongRowArtistRequested;
         SongRowControl.AlbumRequested += OnSongRowAlbumRequested;
-        Closed += (_, _) =>
-        {
-            SongRowControl.ArtistRequested -= OnSongRowArtistRequested;
-            SongRowControl.AlbumRequested -= OnSongRowAlbumRequested;
-        };
         RebuildSidebar();
-        viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        Closed += (_, _) => viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        playerViewModel.PropertyChanged += OnViewModelPropertyChanged;
         HubTitle.Text = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault()?.Content?.ToString() ?? string.Empty;
         ShowHome();
-        viewModel.Run(viewModel.EnsureLibraryIndexAsync);
+        playerViewModel.Run(playerViewModel.EnsureLibraryIndexAsync);
+    }
+
+    // Raised when the user asks for now playing. The shell shows its player in place of the hub.
+    internal event EventHandler? NowPlayingRequested;
+
+    // Raised when a transport action needs the full player's sidebar or options. The shell opens now playing to show it.
+    internal event EventHandler<HubPlayerAction>? PlayerActionRequested;
+
+    // Unhooks the hub from the shared view model while the shell shows now playing, so it stops reacting to playback.
+    internal void Suspend()
+    {
+        playerViewModel.PropertyChanged -= OnPlayerViewModelChanged;
+        playerViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        hubSettings.AppThemeChanged -= OnAppThemeChanged;
+        hubSettings.AdaptiveAppThemeChanged -= OnAdaptiveAppThemeSettingChanged;
+        hubSettings.WindowGlazeChanged -= OnGlazeSettingsChanged;
+        HubSidebarStore.LayoutChanged -= OnSidebarLayoutChanged;
+        hubMediaBar.Suspend();
+        HubMediaBarHost.Visibility = Visibility.Collapsed;
+    }
+
+    // Rehooks the hub to the shared view model when the shell returns to it.
+    internal void Resume()
+    {
+        playerViewModel.PropertyChanged += OnPlayerViewModelChanged;
+        playerViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        hubSettings.AppThemeChanged += OnAppThemeChanged;
+        hubSettings.AdaptiveAppThemeChanged += OnAdaptiveAppThemeSettingChanged;
+        hubSettings.WindowGlazeChanged += OnGlazeSettingsChanged;
+        HubSidebarStore.LayoutChanged += OnSidebarLayoutChanged;
+        hubMediaBar.Resume();
+        SetMediaBarVisible(playerViewModel.HasMedia);
+    }
+
+    // Unsubscribes from shared services and events. Called by the shell when it closes.
+    internal void Shutdown()
+    {
+        hubMediaBar.Suspend();
+        playerViewModel.PropertyChanged -= OnPlayerViewModelChanged;
+        playerViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        hubSettings.AppThemeChanged -= OnAppThemeChanged;
+        hubSettings.AdaptiveAppThemeChanged -= OnAdaptiveAppThemeSettingChanged;
+        hubSettings.WindowGlazeChanged -= OnGlazeSettingsChanged;
+        HubSidebarStore.LayoutChanged -= OnSidebarLayoutChanged;
+        SongRowControl.ArtistRequested -= OnSongRowArtistRequested;
+        SongRowControl.AlbumRequested -= OnSongRowAlbumRequested;
+        HubNav.DisplayModeChanged -= OnDisplayModeChanged;
+        SavePaneWidth();
     }
 
     private static string Glyph(string id) => id switch
     {
         "home" => "\uE80F",
+        "nowPlaying" => "\uE8D6",
         "network" => "\uE8CE",
         "cd" => "\uF414",
         "devices" => "\uE88E",
@@ -221,6 +244,7 @@ public sealed partial class ContentHubWindow : Window
             {
                 foreach (var item in visibleItems)
                     HubNav.MenuItems.Add(CreateItem(section.Id, item.Id));
+                HubNav.MenuItems.Add(CreateNowPlayingItem());
                 first = false;
                 continue;
             }
@@ -233,6 +257,16 @@ public sealed partial class ContentHubWindow : Window
                 HubNav.MenuItems.Add(CreateItem(section.Id, item.Id));
         }
     }
+
+    // Now playing is a fixed entry rather than a layout item, so it has no move or hide menu.
+    private const string NowPlayingTag = "nowPlaying";
+
+    private NavigationViewItem CreateNowPlayingItem() => new()
+    {
+        Content = Strings.Get("ContentHub_NowPlaying.Content"),
+        Tag = NowPlayingTag,
+        Icon = new FontIcon { Glyph = Glyph(NowPlayingTag) },
+    };
 
     private NavigationViewItem CreateItem(string sectionId, string itemId)
     {
@@ -371,12 +405,46 @@ public sealed partial class ContentHubWindow : Window
 
     private void SavePaneWidth() => HubSidebarStore.SavePaneWidth(paneWidth);
 
+    private void OnDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => ApplyDisplayMode(args.DisplayMode);
+
     // The resize handle only makes sense while the pane is expanded beside the content.
     private void ApplyDisplayMode(NavigationViewDisplayMode mode)
     {
         var expanded = mode == NavigationViewDisplayMode.Expanded;
         PaneSplitter.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        // Minimal padding applies only when neither the expanded nor the compact pane is shown.
+        var minimal = mode == NavigationViewDisplayMode.Minimal;
+        AnimatePadding((Thickness)RootGrid.Resources[minimal ? "HubContentMinimalPadding" : "HubContentPadding"]);
     }
+
+    // WinUI has no thickness animation, so padding is interpolated on each rendered frame.
+    private void AnimatePadding(Thickness target)
+    {
+        paddingFrom = HubContentHost.Padding;
+        paddingTo = target;
+        paddingStarted = DateTime.UtcNow;
+        CompositionTarget.Rendering -= OnPaddingFrame;
+        if (paddingFrom == paddingTo)
+        {
+            HubContentHost.Padding = paddingTo;
+            return;
+        }
+        CompositionTarget.Rendering += OnPaddingFrame;
+    }
+
+    private void OnPaddingFrame(object? sender, object e)
+    {
+        var progress = Math.Min((DateTime.UtcNow - paddingStarted).TotalMilliseconds / PaddingAnimationMilliseconds, 1);
+        var eased = 1 - Math.Pow(1 - progress, 3);
+        HubContentHost.Padding = new Thickness(
+            Lerp(paddingFrom.Left, paddingTo.Left, eased),
+            Lerp(paddingFrom.Top, paddingTo.Top, eased),
+            Lerp(paddingFrom.Right, paddingTo.Right, eased),
+            Lerp(paddingFrom.Bottom, paddingTo.Bottom, eased));
+        if (progress >= 1) CompositionTarget.Rendering -= OnPaddingFrame;
+    }
+
+    private static double Lerp(double from, double to, double t) => from + (to - from) * t;
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
@@ -390,6 +458,9 @@ public sealed partial class ContentHubWindow : Window
         {
             case "home":
                 ShowHome();
+                break;
+            case NowPlayingTag:
+                NowPlayingRequested?.Invoke(this, EventArgs.Empty);
                 break;
             case "settings":
                 ShowSettings();
@@ -432,7 +503,8 @@ public sealed partial class ContentHubWindow : Window
                 viewModel.OpenFilesCommand.Execute(null);
                 break;
             case "addFolders":
-                viewModel.OpenFolderCommand.Execute(null);
+                ShowSettings();
+                settingsView?.ShowLibraryLocations();
                 break;
         }
     }
@@ -466,9 +538,28 @@ public sealed partial class ContentHubWindow : Window
         ShowChrome(homeVisible: true);
     }
 
+    // The bottom bar only appears while media is loaded, so an idle hub keeps its full content area.
+    private void OnPlayerViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PlayerViewModel.HasMedia)) return;
+        DispatcherQueue.TryEnqueue(() => SetMediaBarVisible(playerViewModel.HasMedia));
+    }
+
+    // Shows the mini bar with its slide-in, or slides it out and collapses it when nothing is playing.
+    private void SetMediaBarVisible(bool visible)
+    {
+        if (visible)
+        {
+            HubMediaBarHost.Visibility = Visibility.Visible;
+            hubMediaBar.PlayEnterAnimation();
+            return;
+        }
+        hubMediaBar.PlayExitAnimation(() => HubMediaBarHost.Visibility = Visibility.Collapsed);
+    }
+
     private void ShowSettings()
     {
-        settingsView ??= new SettingsView(playerForSettings(), onThemeChanged, compactSidebar: false);
+        settingsView ??= new SettingsView(playerViewModel, onThemeChanged, compactSidebar: false);
         HubFrame.Content = settingsView;
         HomeContent.Visibility = Visibility.Collapsed;
         HubFrame.Visibility = Visibility.Visible;
@@ -559,6 +650,39 @@ public sealed partial class ContentHubWindow : Window
         ShowHubContent(page);
     }
 
+    private void OnHubSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        EnsureHubSearchPage().UpdateQuery(sender.Text);
+    }
+
+    private void OnHubSearchSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is LibrarySearchSuggestion suggestion) ShowSearch(suggestion.Text);
+    }
+
+    private void OnHubSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) => ShowSearch(args.QueryText);
+
+    // Opens the search page for the query. An empty query leaves the current page as it is.
+    private void ShowSearch(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return;
+        var page = EnsureHubSearchPage();
+        page.Search(query.Trim());
+        HubTitle.Text = Strings.Get("Search_Title");
+        ShowHubContent(page, pushCurrent: true);
+    }
+
+    private HubSearchPage EnsureHubSearchPage()
+    {
+        if (hubSearchPage is not null) return hubSearchPage;
+        hubSearchPage = new HubSearchPage(viewModel, hubSettings);
+        HubSearchBox.DisplayMemberPath = nameof(LibrarySearchSuggestion.Text);
+        HubSearchBox.TextMemberPath = nameof(LibrarySearchSuggestion.Text);
+        hubSearchPage.SuggestionsChanged += (_, suggestions) => HubSearchBox.ItemsSource = suggestions;
+        return hubSearchPage;
+    }
+
     private void ShowHubContent(UserControl content, bool pushCurrent = false, bool forward = true)
     {
         if (pushCurrent && HubFrame.Content is UserControl current && !ReferenceEquals(current, content))
@@ -637,19 +761,6 @@ public sealed partial class ContentHubWindow : Window
         storyboard.Children.Add(Animate(ArtistTintLayer, "Opacity", ArtistTintLayer.Opacity, to));
         storyboard.Begin();
     }
-
-    // Applies the content hub material chosen in settings.
-    private void ApplyHubMaterial(string material)
-    {
-        SystemBackdrop = material switch
-        {
-            "Tabbed" => new MicaBackdrop { Kind = MicaKind.BaseAlt },
-            "Acrylic" => new DesktopAcrylicBackdrop(),
-            _ => new MicaBackdrop { Kind = MicaKind.Base },
-        };
-    }
-
-    private void OnHubMaterialChanged(string material) => DispatcherQueue.TryEnqueue(() => ApplyHubMaterial(material));
 
     // Re-applies the glaze when the user changes its toggle or intensity while a page is open.
     private void OnGlazeSettingsChanged()

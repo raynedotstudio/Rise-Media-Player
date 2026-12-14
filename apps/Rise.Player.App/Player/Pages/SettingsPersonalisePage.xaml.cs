@@ -62,8 +62,6 @@ public sealed partial class SettingsPersonalisePage : UserControl
             AdaptiveThemeCard.IsOn = Preferences.AdaptiveAppTheme;
             SelectByTag(HubMaterialCombo, Preferences.HubMaterial);
             WindowGlazeToggle.IsOn = Preferences.WindowGlazeEnabled;
-            WindowGlazeSlider.Value = Preferences.WindowGlazeOpacity;
-            WindowGlazeSlider.IsEnabled = WindowGlazeToggle.IsOn;
             SelectByTag(BackdropCombo, Preferences.NowPlayingBackdrop);
             NoticePositionCard.IsAtBottom = Preferences.NoticeAtBottom;
             NoticeTimeoutBox.Value = Preferences.NoticeTimeoutSeconds;
@@ -303,13 +301,6 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         if (initializing) return;
         Preferences.WindowGlazeEnabled = WindowGlazeToggle.IsOn;
-        WindowGlazeSlider.IsEnabled = WindowGlazeToggle.IsOn;
-    }
-
-    private void OnWindowGlazeSliderChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (initializing) return;
-        Preferences.WindowGlazeOpacity = (int)Math.Round(e.NewValue);
     }
 
     private void OnBackdropSelectionChanged(object sender, SelectionChangedEventArgs e)

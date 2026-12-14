@@ -36,6 +36,9 @@ public static class SidebarLayout
         [SectionVideos] = new[] { "videos" },
     };
 
+    // Items that start hidden; the user can turn them back on in the sidebar settings.
+    private static readonly HashSet<string> DefaultHiddenItems = new() { "devices", "network", "genres" };
+
     public static List<SidebarSection> Default()
     {
         var sections = new List<SidebarSection>();
@@ -44,7 +47,7 @@ public static class SidebarLayout
             sections.Add(new SidebarSection
             {
                 Id = id,
-                Items = DefaultItems[id].Select(i => new SidebarItem { Id = i }).ToList(),
+                Items = DefaultItems[id].Select(i => new SidebarItem { Id = i, Visible = !DefaultHiddenItems.Contains(i) }).ToList(),
             });
         }
         return sections;

@@ -1,0 +1,101 @@
+<UserControl
+    x:Class="Rise.App.Player.HubSearchPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Rise.App.Player"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    HorizontalAlignment="Stretch"
+    VerticalAlignment="Stretch">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="SearchSongRowTemplate" x:DataType="local:LibraryHubEntry">
+            <local:SongRowControl Entry="{x:Bind}" ShowArt="True" />
+        </DataTemplate>
+        </UserControl.Resources>
+
+    <Grid RowSpacing="8" Margin="0,48,0,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <controls:Segmented x:Name="FilterSegments" SelectedIndex="0">
+                <controls:SegmentedItem x:Uid="Search_Filter_All" Tag="All" />
+                <controls:SegmentedItem x:Uid="Search_Filter_Songs" Tag="Songs" />
+                <controls:SegmentedItem x:Uid="Search_Filter_Albums" Tag="Albums" />
+                <controls:SegmentedItem x:Uid="Search_Filter_Artists" Tag="Artists" />
+                <controls:SegmentedItem x:Uid="Search_Filter_Videos" Tag="Videos" />
+            </controls:Segmented>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <controls:Segmented x:Name="ViewSegments" SelectedIndex="0">
+                    <controls:SegmentedItem x:Uid="Search_View_List" Tag="List">
+                        <controls:SegmentedItem.Icon>
+                            <FontIcon Glyph="&#xE8FD;" FontSize="16" />
+                        </controls:SegmentedItem.Icon>
+                    </controls:SegmentedItem>
+                    <controls:SegmentedItem x:Uid="Search_View_Grid" Tag="Grid">
+                        <controls:SegmentedItem.Icon>
+                            <FontIcon Glyph="&#xF0E2;" FontSize="16" />
+                        </controls:SegmentedItem.Icon>
+                    </controls:SegmentedItem>
+                </controls:Segmented>
+                <DropDownButton x:Name="SortButton" Background="Transparent" BorderBrush="Transparent">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8CB;" FontSize="16" />
+                        <TextBlock>
+                            <Run x:Uid="Hub_SortBy" />
+                            <Run x:Name="SortByText" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        </TextBlock>
+                    </StackPanel>
+                </DropDownButton>
+            </StackPanel>
+        </Grid>
+
+        <local:ContentUnavailableView
+            x:Name="EmptyView"
+            Grid.Row="2"
+            x:Uid="Search_Empty"
+            IsOpen="False">
+            <local:ContentUnavailableView.Content>
+                <FontIcon Glyph="&#xE721;" FontSize="72" />
+            </local:ContentUnavailableView.Content>
+        </local:ContentUnavailableView>
+
+        <ScrollViewer
+            x:Name="ResultsGridHost"
+            Grid.Row="2"
+            Margin="-52,0,-52,0"
+            Padding="52,0"
+            Visibility="Collapsed"
+            ScrollViewer.IsVerticalScrollChainingEnabled="False">
+            <StackPanel x:Name="ResultsGridSections" Spacing="12" />
+        </ScrollViewer>
+
+        <ListView
+            x:Name="ResultsList"
+            Grid.Row="2"
+            Margin="-52,0,-52,0"
+            Padding="52,0"
+            ScrollViewer.IsVerticalScrollChainingEnabled="False"
+            IsItemClickEnabled="True"
+            ItemClick="OnItemClick"
+            RightTapped="OnItemRightTapped"
+            ItemTemplate="{StaticResource SearchSongRowTemplate}"
+            SelectionMode="None"
+            Style="{StaticResource MediaListViewStyle}">
+            <ListView.GroupStyle>
+                <GroupStyle HeaderContainerStyle="{StaticResource LibraryHubListViewHeaderItemStyle}" HeaderTemplate="{StaticResource LibraryHubGroupHeaderTemplate}" HidesIfEmpty="True" />
+            </ListView.GroupStyle>
+            <ListView.Footer>
+                <Border Height="24" />
+            </ListView.Footer>
+        </ListView>
+    </Grid>
+</UserControl>

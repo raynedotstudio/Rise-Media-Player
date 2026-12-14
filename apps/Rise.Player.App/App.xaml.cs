@@ -115,7 +115,9 @@ public sealed partial class App : Application
         window.CompleteStartup();
         if (opening == null)
         {
-            if (PlayerSettingsStore.Instance.LoadStartInContentHub()) window.OpenContentHubAtStartup();
+            // First run shows the welcome in the shell, so the content hub waits until onboarding is done.
+            if (PlayerSettingsStore.Instance.LoadHasSeenWelcome() && PlayerSettingsStore.Instance.LoadStartInContentHub())
+                window.OpenContentHubAtStartup();
             return;
         }
         try

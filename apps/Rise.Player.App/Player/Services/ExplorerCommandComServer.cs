@@ -13,6 +13,7 @@ internal static class ExplorerCommandComServer
     private static readonly Guid SuiteCanonicalGuid = new("8B2E1F40-3C7A-4D5E-9F12-6A3B4C5D6E7F");
     private static readonly Guid PropsCanonicalGuid = new("9C3F2A51-4D8B-4E6F-A023-7B4C5D6E7F80");
     private static readonly Guid ConvertCanonicalGuid = new("AD403B62-5E9C-4F70-B134-8C5D6E7F8091");
+    private static readonly Guid ScrapeCanonicalGuid = new("B6E1C7D2-4A3F-4B8E-9C05-2D7F8A9B0C13");
 
     private const uint CLSCTX_LOCAL_SERVER = 0x4;
     private const uint REGCLS_MULTIPLEUSE = 1;
@@ -110,7 +111,7 @@ internal static class ExplorerCommandComServer
         public int GetTitle(IShellItemArray? psiItemArray, out IntPtr ppszName)
         {
             TouchActivity();
-            ppszName = Marshal.StringToCoTaskMemUni("Advanced Metadata Manager");
+            ppszName = Marshal.StringToCoTaskMemUni("Rise Metadata Manager");
             return 0;
         }
 
@@ -158,16 +159,19 @@ internal static class ExplorerCommandComServer
             var (_, showProps, showConv) = PlayerSettingsStore.Instance.LoadAmmContextMenu();
             var commands = new List<IExplorerCommand>();
             if (showProps)
-                commands.Add(new AmmSubCommand("Properties", "--amm-properties", PropsCanonicalGuid, ShellContextMenuRegistrar.PropertiesIconPath));
+                commands.Add(new AmmSubCommand("Edit metadata (Properties)", "--amm-properties", PropsCanonicalGuid));
             if (showConv)
-                commands.Add(new AmmSubCommand("Convert...", "--amm-convert", ConvertCanonicalGuid, ShellContextMenuRegistrar.ConvertIconPath));
+            {
+                commands.Add(new AmmSubCommand("Scrape", "--amm-convert", ScrapeCanonicalGuid));
+                commands.Add(new AmmSubCommand("Convert to...", "--amm-convert", ConvertCanonicalGuid));
+            }
             ppEnum = new SubCommandEnum(commands);
             return 0;
         }
     }
 
     [ComVisible(true)]
-    public sealed class AmmSubCommand(string title, string flag, Guid canonicalGuid, string iconPath) : IExplorerCommand
+    public sealed class AmmSubCommand(string title, string flag, Guid canonicalGuid) : IExplorerCommand
     {
         public int GetTitle(IShellItemArray? psiItemArray, out IntPtr ppszName)
         {
@@ -177,8 +181,8 @@ internal static class ExplorerCommandComServer
 
         public int GetIcon(IShellItemArray? psiItemArray, out IntPtr ppszIcon)
         {
-            ppszIcon = Marshal.StringToCoTaskMemUni($"{iconPath},0");
-            return 0;
+            ppszIcon = IntPtr.Zero;
+            return unchecked((int)0x80004001); // E_NOTIMPL: no icon for sub-commands
         }
 
         public int GetToolTip(IShellItemArray? psiItemArray, out IntPtr ppszInfotip)

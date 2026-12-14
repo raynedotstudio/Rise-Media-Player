@@ -11,7 +11,7 @@
     <UserControl.Resources>
         <SolidColorBrush x:Name="TextBrush" />
         <DataTemplate x:Key="ArtistSongRowTemplate" x:DataType="local:LibraryHubEntry">
-            <local:SongRowControl Entry="{x:Bind}" TextBrush="{StaticResource TextBrush}" />
+            <local:SongRowControl Entry="{x:Bind}" ShowAlbum="False" TextBrush="{StaticResource TextBrush}" />
         </DataTemplate>
     </UserControl.Resources>
 
@@ -42,7 +42,9 @@
                 <Grid x:Name="Hero" Height="240">
                     <StackPanel VerticalAlignment="Bottom" Margin="56,0" Spacing="12">
                     <Image x:Name="ArtistLogo" MaxHeight="84" MaxWidth="480" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed" />
-                    <TextBlock x:Name="ArtistName" Style="{ThemeResource DisplayTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+                    <Viewbox x:Name="ArtistNameView" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                        <TextBlock x:Name="ArtistName" Style="{ThemeResource DisplayTextBlockStyle}" TextWrapping="NoWrap" Foreground="{StaticResource TextBrush}" />
+                    </Viewbox>
                     <TextBlock x:Name="StatsText" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
                     <StackPanel x:Name="CommandBar" Orientation="Horizontal" Spacing="8">
                         <Button x:Name="HeroPlayButton" Style="{StaticResource AccentButtonStyle}" Click="OnPlayClick">
@@ -116,42 +118,30 @@
                     RightTapped="OnAlbumRightTapped"
                     ContainerContentChanging="OnCardContainerContentChanging"
                     ItemTemplate="{StaticResource SharedAlbumCardTemplate}" />
-                <SemanticZoom x:Name="SongsZoom" Visibility="Collapsed">
-                    <SemanticZoom.ZoomedInView>
-                        <ListView
-                            x:Name="SongsList"
-                            Margin="-52,0,-52,0"
-                            Padding="52,0"
-                            ScrollViewer.IsVerticalScrollChainingEnabled="False"
-                            local:ListViewExtensions.AlternateBackground="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            local:ListViewExtensions.AlternateBorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            local:ListViewExtensions.AlternateBorderThickness="1"
-                            extensions:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
-                            IsItemClickEnabled="True"
-                            ItemClick="OnSongClick"
-                            RightTapped="OnSongRightTapped"
-                            ItemTemplate="{StaticResource ArtistSongRowTemplate}"
-                            SelectionMode="None"
-                            Style="{StaticResource MediaListViewStyle}">
-                            <ListView.GroupStyle>
-                                <GroupStyle HeaderContainerStyle="{StaticResource LibraryHubListViewHeaderItemStyle}" HeaderTemplate="{StaticResource LibraryHubGroupHeaderTemplate}" HidesIfEmpty="True" />
-                            </ListView.GroupStyle>
-                        </ListView>
-                    </SemanticZoom.ZoomedInView>
-                    <SemanticZoom.ZoomedOutView>
-                        <GridView x:Name="SongsZoomedOutList" ItemTemplate="{StaticResource LibraryHubLetterTemplate}" Padding="56,12" HorizontalAlignment="Center" VerticalAlignment="Center" SelectionMode="None">
-                            <GridView.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <ItemsWrapGrid MaximumRowsOrColumns="8" Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </GridView.ItemsPanel>
-                        </GridView>
-                    </SemanticZoom.ZoomedOutView>
-                </SemanticZoom>
+                <ListView
+                    x:Name="SongsList"
+                    Visibility="Collapsed"
+                    Margin="-52,0,-52,0"
+                    Padding="52,0"
+                    ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                    local:ListViewExtensions.AlternateBackground="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    local:ListViewExtensions.AlternateBorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    local:ListViewExtensions.AlternateBorderThickness="1"
+                    extensions:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnSongClick"
+                    RightTapped="OnSongRightTapped"
+                    ItemTemplate="{StaticResource ArtistSongRowTemplate}"
+                    SelectionMode="None"
+                    Style="{StaticResource MediaListViewStyle}">
+                    <ListView.GroupStyle>
+                        <GroupStyle HeaderContainerStyle="{StaticResource LibraryHubListViewHeaderItemStyle}" HeaderTemplate="{StaticResource LibraryHubGroupHeaderTemplate}" HidesIfEmpty="True" />
+                    </ListView.GroupStyle>
+                </ListView>
             </StackPanel>
 
             <!-- Artists sharing the main genre, plus artists Apple lists as similar, split by whether they are in the library. -->
-            <StackPanel Margin="56,0" Spacing="12">
+            <StackPanel x:Name="RelatedArtistsSection" Margin="56,0" Spacing="12" Visibility="Collapsed">
                 <TextBlock x:Uid="Hub_RelatedArtists" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
                 <controls:Segmented x:Name="RelatedSwitch" SelectedIndex="0" HorizontalAlignment="Left" Foreground="{StaticResource TextBrush}" SelectionChanged="OnRelatedSwitchChanged">
                     <controls:SegmentedItem x:Uid="Hub_InLibrary" Tag="InLibrary" Foreground="{StaticResource TextBrush}" />

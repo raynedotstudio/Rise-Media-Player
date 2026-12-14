@@ -10,7 +10,7 @@
     <UserControl.Resources>
         <SolidColorBrush x:Name="TextBrush" />
         <DataTemplate x:Key="AlbumSongRowTemplate" x:DataType="local:LibraryHubEntry">
-            <local:SongRowControl Entry="{x:Bind}" TextBrush="{StaticResource TextBrush}" />
+            <local:SongRowControl Entry="{x:Bind}" ShowAlbum="False" TextBrush="{StaticResource TextBrush}" />
         </DataTemplate>
     </UserControl.Resources>
 
@@ -52,7 +52,9 @@
                             </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="12">
-                            <TextBlock x:Name="TitleText" Style="{ThemeResource TitleLargeTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+                            <Viewbox HorizontalAlignment="Left" StretchDirection="DownOnly">
+                                <TextBlock x:Name="TitleText" Style="{ThemeResource TitleLargeTextBlockStyle}" TextWrapping="NoWrap" Foreground="{StaticResource TextBrush}" />
+                            </Viewbox>
                             <HyperlinkButton x:Name="ArtistButton" Padding="0">
                                 <TextBlock x:Name="SubtitleText" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
                             </HyperlinkButton>

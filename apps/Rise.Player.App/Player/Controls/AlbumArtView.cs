@@ -14,6 +14,7 @@ namespace Rise.App.Player;
 public sealed class AlbumArtView : UserControl
 {
     private readonly Image image = new() { Stretch = Stretch.Uniform, MaxWidth = 640, MaxHeight = 640 };
+    private readonly MediaPlayerElement video = new() { AreTransportControlsEnabled = false, Stretch = Stretch.Uniform, MaxWidth = 640, MaxHeight = 640, Visibility = Visibility.Collapsed };
     private readonly StackPanel placeholder = new()
     {
         HorizontalAlignment = HorizontalAlignment.Center,
@@ -53,8 +54,48 @@ public sealed class AlbumArtView : UserControl
         placeholder.Children.Add(new FontIcon { Glyph = AlbumArtGlyph, FontSize = 96, Opacity = 0.6 });
         var grid = new Grid();
         grid.Children.Add(image);
+        grid.Children.Add(video);
         grid.Children.Add(placeholder);
         Content = grid;
+        Unloaded += (_, _) => StopAnimatedArt();
+    }
+
+    // Plays Apple Music animated art over the still cover. The still stays underneath until the first frame is ready.
+    public void StartAnimatedArt(Uri source)
+    {
+        StopAnimatedArt();
+        var mediaPlayer = new Windows.Media.Playback.MediaPlayer
+        {
+            IsLoopingEnabled = true,
+            IsMuted = true,
+            AutoPlay = false,
+        };
+        mediaPlayer.MediaOpened += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (mediaPlayer != video.MediaPlayer) return;
+            image.Visibility = Visibility.Collapsed;
+            video.Visibility = Visibility.Visible;
+        });
+        mediaPlayer.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (mediaPlayer == video.MediaPlayer) StopAnimatedArt();
+        });
+
+        video.SetMediaPlayer(mediaPlayer);
+        mediaPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(source);
+        mediaPlayer.Play();
+    }
+
+    // Stops and releases any animated video so it does not keep decoding in the background.
+    public void StopAnimatedArt()
+    {
+        var player = video.MediaPlayer;
+        video.Visibility = Visibility.Collapsed;
+        image.Visibility = Visibility.Visible;
+        if (player is null) return;
+        player.Pause();
+        video.SetMediaPlayer(null);
+        player.Dispose();
     }
 
     private static void OnArtworkChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)

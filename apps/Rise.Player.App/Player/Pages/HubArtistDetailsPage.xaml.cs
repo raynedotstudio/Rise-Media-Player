@@ -80,9 +80,6 @@ public sealed partial class HubArtistDetailsPage : UserControl
             .ToList();
         displayedSongs = albumGroups.SelectMany(g => g).ToList();
         SongsList.ItemsSource = new CollectionViewSource { IsSourceGrouped = true, Source = albumGroups }.View;
-        SongsZoomedOutList.ItemsSource = albumGroups;
-        SongsZoom.ViewChangeCompleted -= OnSongsViewChangeCompleted;
-        SongsZoom.ViewChangeCompleted += OnSongsViewChangeCompleted;
         StatsText.Text = LibraryHubRules.StatsText(songs.Count, albums.Count, MainGenre(), TimeSpan.FromTicks(songs.Sum(s => s.Duration.Ticks)));
         // Artists without songs in the library get no discography section, stats or command bar.
         var hasSongs = songs.Count > 0;
@@ -199,7 +196,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
             .Where(a => libraryArtists.Contains(a.Title) == wantInLibrary)
             .ToList();
         RelatedArtistsList.ItemsSource = shown;
-        RelatedArtistsList.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        RelatedArtistsSection.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // The segmented control raises SelectionChanged while InitializeComponent runs, before the library data is set, so ignore it until the page is ready.
@@ -356,7 +353,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         var tinted = await ArtistLogoTint.ForThemeAsync(logo, ActualTheme == ElementTheme.Light);
         ArtistLogo.Source = LibraryHubController.ToBitmap(tinted);
         ArtistLogo.Visibility = Visibility.Visible;
-        ArtistName.Visibility = Visibility.Collapsed;
+        ArtistNameView.Visibility = Visibility.Collapsed;
     }
 
     private async Task LoadAlbumCoversAsync()
@@ -432,16 +429,10 @@ public sealed partial class HubArtistDetailsPage : UserControl
 
     private void OnContentSwitchChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (AlbumsList is null || SongsZoom is null) return;
+        if (AlbumsList is null || SongsList is null) return;
         var showSongs = ContentSwitch.SelectedIndex == 1;
         AlbumsList.Visibility = showSongs ? Visibility.Collapsed : Visibility.Visible;
-        SongsZoom.Visibility = showSongs ? Visibility.Visible : Visibility.Collapsed;
+        SongsList.Visibility = showSongs ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // Clicking an album header in the zoomed-out view scrolls the songs list to that album's first track.
-    private void OnSongsViewChangeCompleted(object? sender, SemanticZoomViewChangedEventArgs e)
-    {
-        if (e.IsSourceZoomedInView || e.DestinationItem.Item is not LibraryHubGroup group || group.Count == 0) return;
-        SongsList.ScrollIntoView(group[0]);
-    }
 }

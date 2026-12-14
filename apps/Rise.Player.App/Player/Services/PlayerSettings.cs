@@ -47,7 +47,7 @@ internal static class PlayerSettings
     private const string KeyNoticeAtBottom = "Player.NoticeAtBottom";
     private const string KeyStartInContentHub = "Player.StartInContentHub";
     private const string KeyNoticeTimeout = "Player.NoticeTimeoutSeconds";
-    internal const int DefaultNoticeTimeoutSeconds = 8;
+    internal const int DefaultNoticeTimeoutSeconds = 5;
     internal const int MaxNoticeTimeoutSeconds = 60;
     private const string KeyTransportPreset = "Player.TransportPreset";
     private const string KeyTimeOnSeekBar = "Player.TimeOnSeekBar";
@@ -78,7 +78,7 @@ internal static class PlayerSettings
     private const string KeyWindowGlazeEnabled = "Hub.WindowGlaze.Enabled";
     private const string KeyWindowGlazeOpacity = "Hub.WindowGlaze.Opacity";
     private const string KeyHubMaterial = "Hub.Material";
-    internal const int DefaultWindowGlazeOpacity = 50;
+    internal const int DefaultWindowGlazeOpacity = 75;
     internal const int MaxWindowGlazeOpacity = 75;
     internal const string DefaultHubMaterial = "Mica";
     internal static readonly string[] SupportedHubMaterials = { "Tabbed", "Mica", "Acrylic" };
@@ -144,7 +144,7 @@ internal static class PlayerSettings
     internal static bool LoadNoticeAtBottom() => Read(KeyNoticeAtBottom, false);
 
     // When on, launching the app opens the content hub instead of the player.
-    internal static bool LoadStartInContentHub() => Read(KeyStartInContentHub, false);
+    internal static bool LoadStartInContentHub() => Read(KeyStartInContentHub, true);
 
     internal static void SaveStartInContentHub(bool enabled) => Write(KeyStartInContentHub, enabled);
 
@@ -293,12 +293,13 @@ internal static class PlayerSettings
         string BackgroundColour,
         int BackgroundOpacity,
         int BottomMargin,
-        int Padding = 8,
+        int                Padding = 12,
+
         int CornerRadius = 6,
         int BlurRadius = 6,
         string FontFamily = "")
     {
-        public static SubtitleStyle Default { get; } = new(55, "#FFFFFF", false, "#000000", 3, 2, false, "#000000", 75, 22, 8, 6, 6, "");
+        public static SubtitleStyle Default { get; } = new(55, "#FFFFFF", false, "#000000", 3, 2, true, "#000000", 75, 22, 12, 6, 6, "");
 
         // mpv property writes for this style, as (name, value) pairs.
         public IEnumerable<(string Name, string Value)> ToMpvProperties()
@@ -336,7 +337,7 @@ internal static class PlayerSettings
                 OutlineColour: ReadColour(v, "Subtitle.OutlineColour", d.OutlineColour),
                 OutlineSize: ReadInt(v, "Subtitle.OutlineSize", d.OutlineSize, 0, 10),
                 ShadowDepth: ReadInt(v, "Subtitle.ShadowDepth", d.ShadowDepth, 0, 10),
-                Background: v.TryGetValue("Subtitle.Background", out var bg) && bg is bool bgb && bgb,
+                Background: !v.TryGetValue("Subtitle.Background", out var bg) || (bg is bool bgb && bgb),
                 BackgroundColour: ReadColour(v, "Subtitle.BackgroundColour", d.BackgroundColour),
                 BackgroundOpacity: ReadInt(v, "Subtitle.BackgroundOpacity", d.BackgroundOpacity, 0, 100),
                 BottomMargin: ReadInt(v, "Subtitle.BottomMargin", d.BottomMargin, 0, 60),
@@ -412,8 +413,7 @@ internal static class PlayerSettings
 
     internal static void SavePlaybackPositionHistory(bool enabled) => Write(KeyPlaybackPositionHistory, enabled);
 
-    // Off by default: artist names are sent to an online service only when the user opts in.
-    internal static bool LoadInternetArtistArt() => Read(KeyInternetArtistArt, false);
+    internal static bool LoadInternetArtistArt() => Read(KeyInternetArtistArt, true);
 
     internal static event Action? InternetArtistArtChanged;
 
@@ -439,7 +439,7 @@ internal static class PlayerSettings
     internal static void SaveCacheVideoThumbnails(bool enabled) => Write(KeyCacheVideoThumbnails, enabled);
 
     // Each of these needs the master internet switch on as well. They are checked by the artist page.
-    internal static bool LoadArtistInfo() => LoadInternetArtistArt() && Read(KeyArtistInfo, false);
+    internal static bool LoadArtistInfo() => LoadInternetArtistArt() && Read(KeyArtistInfo, true);
 
     internal static void SaveArtistInfo(bool enabled) => Write(KeyArtistInfo, enabled);
 

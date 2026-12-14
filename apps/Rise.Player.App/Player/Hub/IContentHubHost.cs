@@ -64,6 +64,10 @@ public interface IContentHubHost : INotifyPropertyChanged
     Task<SavedPlaylist?> CreatePlaylistAsync(string name, IEnumerable<string> paths);
     Task AddPathsToPlaylistAsync(SavedPlaylist playlist, IEnumerable<string> paths);
     void RemoveSavedPlaylist(SavedPlaylist playlist);
+    void RenameSavedPlaylist(SavedPlaylist playlist, string name);
+    Task ExportPlaylistAsync(SavedPlaylist playlist, string destinationPath);
+    Task MovePlaylistEntryAsync(SavedPlaylist playlist, int index, int offset);
+    Task RemovePlaylistEntryAsync(SavedPlaylist playlist, int index);
     Task ExportQueueAsync(string playlistPath);
     Task RefreshDiscAvailabilityAsync();
     void Run(Func<Task> action);

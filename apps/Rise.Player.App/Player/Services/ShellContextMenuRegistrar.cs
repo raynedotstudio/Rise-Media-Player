@@ -18,8 +18,6 @@ internal static class ShellContextMenuRegistrar
 
     internal static string PropertiesIconPath => Path.Combine(IconFolder, "properties.ico");
 
-    internal static string ConvertIconPath => Path.Combine(IconFolder, "convert.ico");
-
     // The shell menu is registered before extensions load, so it checks the installed manifests instead of loaded state.
     private const string AmmManifestId = "risems-ex-amm";
 
@@ -46,19 +44,25 @@ internal static class ShellContextMenuRegistrar
 
                 using var parent = Registry.CurrentUser.CreateSubKey($@"{shellPath}\{MenuKeyName}");
                 if (parent == null) continue;
-                parent.SetValue("MUIVerb", "Advanced Metadata Manager");
+                parent.SetValue("MUIVerb", "Rise Metadata Manager");
                 parent.SetValue("Icon", $"\"{PropertiesIconPath}\",0");
                 parent.SetValue("SubCommands", "");
 
                 if (showProps)
-                    RegisterSubVerb(parent, "01_AmmProperties", "Properties", $"\"{exe}\" --amm-properties \"%1\"", PropertiesIconPath);
+                    RegisterSubVerb(parent, "01_AmmProperties", "Edit metadata (Properties)", $"\"{exe}\" --amm-properties \"%1\"");
                 else
                     parent.DeleteSubKeyTree(@"shell\01_AmmProperties", throwOnMissingSubKey: false);
 
                 if (showConv)
-                    RegisterSubVerb(parent, "02_AmmConvert", "Convert...", $"\"{exe}\" --amm-convert \"%1\"", ConvertIconPath);
+                {
+                    RegisterSubVerb(parent, "02_AmmScrape", "Scrape", $"\"{exe}\" --amm-convert \"%1\"");
+                    RegisterSubVerb(parent, "03_AmmConvert", "Convert to...", $"\"{exe}\" --amm-convert \"%1\"");
+                }
                 else
-                    parent.DeleteSubKeyTree(@"shell\02_AmmConvert", throwOnMissingSubKey: false);
+                {
+                    parent.DeleteSubKeyTree(@"shell\02_AmmScrape", throwOnMissingSubKey: false);
+                    parent.DeleteSubKeyTree(@"shell\03_AmmConvert", throwOnMissingSubKey: false);
+                }
             }
 
             // Notify Windows Explorer immediately so context menu changes apply live.
@@ -66,16 +70,15 @@ internal static class ShellContextMenuRegistrar
         }
         catch (Exception ex)
         {
-            AppLog.Append("extensions.log", $"Unable to register Advanced Metadata Manager context menu: {ex}");
+            AppLog.Append("extensions.log", $"Unable to register Rise Metadata Manager context menu: {ex}");
         }
     }
 
-    private static void RegisterSubVerb(RegistryKey parent, string verb, string label, string command, string iconPath)
+    private static void RegisterSubVerb(RegistryKey parent, string verb, string label, string command)
     {
         using var sub = parent.CreateSubKey($@"shell\{verb}");
         if (sub == null) return;
         sub.SetValue("", label);
-        sub.SetValue("Icon", $"\"{iconPath}\",0");
         using var cmd = sub.CreateSubKey("command");
         cmd?.SetValue("", command);
     }

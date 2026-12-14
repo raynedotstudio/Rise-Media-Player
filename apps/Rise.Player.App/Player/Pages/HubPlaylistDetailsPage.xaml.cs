@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Rise.App.Player.Hub;
 using Rise.App.Player.Services;
@@ -31,6 +32,7 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         this.settings = settings;
         this.playlist = playlist;
         TitleText.Text = playlist.Name;
+        ApplyDefaultTextColor();
         PlayButton.Click += OnPlayClick;
         ShuffleButton.Click += OnShuffleClick;
         AddToButton.Flyout = BuildAddToMenu();
@@ -46,8 +48,8 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         tracks = LibraryHubEntries.FromPaths(paths, viewModel.LibraryIndexer.Items).ToArray();
         TrackList.ItemsSource = tracks;
         EmptyView.IsOpen = tracks.Length == 0;
-        var songText = Strings.Format(tracks.Length == 1 ? "Hub_Stat_Song_One.Text" : "Hub_Stat_Songs_Many.Text", tracks.Length.ToString(CultureInfo.CurrentCulture));
-        StatsText.Text = $"{songText} \u2022 {LibraryHubRules.RuntimeLabel(TimeSpan.FromTicks(tracks.Sum(t => t.Duration.Ticks)))}";
+        var itemText = Strings.Format(tracks.Length == 1 ? "PlaylistDetails_ItemCount_One.Text" : "PlaylistDetails_ItemCount_Many.Text", tracks.Length.ToString(CultureInfo.CurrentCulture));
+        StatsText.Text = $"{itemText} \u2022 {LibraryHubRules.RuntimeLabel(TimeSpan.FromTicks(tracks.Sum(t => t.Duration.Ticks)))}";
         await LoadArtAsync();
     }
 
@@ -101,6 +103,30 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         viewModel.Run(() => viewModel.SetQueuePathsAsync(trackPaths, Math.Max(index, 0)));
     }
 
-    private void OnTrackRightTapped(object sender, RightTappedRoutedEventArgs e) =>
-        LibraryContextMenu.Show(e.OriginalSource, TrackList, e.GetPosition(TrackList), LibraryHubKind.Songs, viewModel, showAlbum: null, showArtist: null);
+    private void OnTrackRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (LibraryContextMenu.FindEntry(e.OriginalSource) is not { } entry) return;
+        var index = Array.IndexOf(tracks, entry);
+        if (index < 0) return;
+        LibraryContextMenu.Show(e.OriginalSource, TrackList, e.GetPosition(TrackList), LibraryHubKind.Songs, viewModel, showAlbum: null, showArtist: null,
+            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemUp.Text"), "\uE74A", index > 0, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, -1))),
+            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemDown.Text"), "\uE74B", index < tracks.Length - 1, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, 1))),
+            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_RemoveFromPlaylist.Text"), "\uE74D", enabled: true, () => Edit(() => viewModel.RemovePlaylistEntryAsync(playlist, index))));
+    }
+
+    // Applies a playlist edit, then reloads so the list and counts match the file on disk.
+    private void Edit(Func<Task> edit) => viewModel.Run(async () =>
+    {
+        await edit();
+        await LoadAsync();
+    });
+
+    // With no cover of its own, text follows the app theme so it stays readable in light and dark mode.
+    private void ApplyDefaultTextColor()
+    {
+        if (Application.Current.Resources.TryGetValue("TextFillColorPrimaryBrush", out var resource) && resource is SolidColorBrush brush)
+            TextBrush.Color = brush.Color;
+        else
+            TextBrush.Color = ActualTheme == ElementTheme.Light ? Windows.UI.Color.FromArgb(255, 0x1A, 0x1A, 0x1A) : Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
+    }
 }

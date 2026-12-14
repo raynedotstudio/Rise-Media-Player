@@ -57,8 +57,15 @@ public sealed partial class HubPlaylistsPage : UserControl
 
     private async void OnNewPlaylistClick(object sender, RoutedEventArgs e)
     {
-        var name = await PlaylistNameDialog.ShowAsync(XamlRoot);
+        var name = await PlaylistNameDialog.ShowAsync(XamlRoot, Strings.Get("Playlists_NewTitle.Text"), Strings.Get("Playlists_NewCreate.Text"));
         if (name is not null) await viewModel.CreatePlaylistAsync(name, []);
+    }
+
+    // The segmented control raises SelectionChanged while it loads, so ignore calls before the grid exists.
+    private void OnCardStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (PlaylistGrid is null) return;
+        PlaylistGrid.ItemTemplate = (DataTemplate)Application.Current.Resources[CardStyleSwitch.SelectedIndex == 1 ? "SharedHorizontalPlaylistCardTemplate" : "SharedPlaylistCardTemplate"];
     }
 
     private MenuFlyout BuildSortMenu()
@@ -106,8 +113,23 @@ public sealed partial class HubPlaylistsPage : UserControl
         flyout.Items.Add(Item(Strings.Get("Menu_Play.Text"), "\uE768", () => viewModel.Run(() => PlayAsync(playlist))));
         flyout.Items.Add(Item(Strings.Get("Menu_Queue.Text"), "\uE8FD", () => viewModel.Run(() => QueueAsync(playlist))));
         flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(Item(Strings.Get("Menu_RenamePlaylist.Text"), "\uE932", () => viewModel.Run(() => RenameAsync(playlist))));
+        flyout.Items.Add(Item(Strings.Get("Menu_ExportPlaylist.Text"), "\uEDE1", () => viewModel.Run(() => ExportAsync(playlist))));
+        flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(Item(Strings.Get("Menu_RemovePlaylist.Text"), "\uE74D", () => viewModel.RemoveSavedPlaylist(playlist)));
         flyout.ShowAt(PlaylistGrid, new FlyoutShowOptions { Position = e.GetPosition(PlaylistGrid) });
+    }
+
+    private async Task RenameAsync(SavedPlaylist playlist)
+    {
+        var name = await PlaylistNameDialog.ShowAsync(XamlRoot, Strings.Get("Playlists_RenameTitle.Text"), Strings.Get("Playlists_RenameConfirm.Text"), playlist.Name);
+        if (name is not null && name != playlist.Name) viewModel.RenameSavedPlaylist(playlist, name);
+    }
+
+    private async Task ExportAsync(SavedPlaylist playlist)
+    {
+        var path = await viewModel.PickPlaylistSaveLocationAsync(playlist.Name);
+        if (path is not null) await viewModel.ExportPlaylistAsync(playlist, path);
     }
 
     private async Task PlayAsync(SavedPlaylist playlist)

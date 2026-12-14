@@ -481,7 +481,7 @@
     <value>Installed extensions</value>
   </data>
   <data name="Settings_Extensions.Description" xml:space="preserve">
-    <value>Install .rmpx extensions to add lyrics, Advanced Metadata Manager and more</value>
+    <value>Install .rmpx extensions to add lyrics, Rise Metadata Manager and more</value>
   </data>
   <data name="Settings_InstallExtensionCommand.Label" xml:space="preserve">
     <value>Install extension</value>
@@ -571,13 +571,13 @@
     <value>Save lyrics into the file's tags when the format supports it (MP3, FLAC, OGG, Opus, M4A, MP4). Files with existing lyrics are not changed.</value>
   </data>
   <data name="Settings_SectionAmm.Text" xml:space="preserve">
-    <value>Advanced Metadata Manager</value>
+    <value>Rise Metadata Manager</value>
   </data>
   <data name="Settings_AmmMenu.Header" xml:space="preserve">
-    <value>Show AMM in Windows context menu</value>
+    <value>Show RiseMM in Windows context menu</value>
   </data>
   <data name="Settings_AmmMenu.Description" xml:space="preserve">
-    <value>Add Advanced Metadata Manager actions to the File Explorer right-click menu for supported media</value>
+    <value>Add Rise Metadata Manager actions to the File Explorer right-click menu for supported media</value>
   </data>
   <data name="Settings_AmmProperties.Header" xml:space="preserve">
     <value>Properties</value>
@@ -676,7 +676,7 @@
     <value>About</value>
   </data>
   <data name="Settings_Segment_Amm.Content" xml:space="preserve">
-    <value>Advanced Metadata Manager</value>
+    <value>Rise Metadata Manager</value>
   </data>
   <data name="Settings_SectionReset.Text" xml:space="preserve">
     <value>Reset</value>
@@ -996,9 +996,6 @@
   <data name="Home_ContentHub.Content" xml:space="preserve">
     <value>Content hub</value>
   </data>
-  <data name="ContentHubWindow.Title" xml:space="preserve">
-    <value>Rise Player</value>
-  </data>
   <data name="ContentHub_Home.Content" xml:space="preserve">
     <value>Home</value>
   </data>
@@ -1007,6 +1004,21 @@
   </data>
   <data name="ContentHub_Playlists.Content" xml:space="preserve">
     <value>Playlists</value>
+  </data>
+  <data name="ContentHub_NowPlayingButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Open now playing</value>
+  </data>
+  <data name="ContentHub_NowPlayingButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open now playing</value>
+  </data>
+  <data name="NowPlaying_Back.AutomationProperties.Name" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="NowPlaying_Back.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="ContentHub_NowPlaying.Content" xml:space="preserve">
+    <value>Now playing</value>
   </data>
   <data name="ContentHub_Devices.Content" xml:space="preserve">
     <value>Devices</value>
@@ -1260,6 +1272,15 @@
   <data name="Hub_Tracks.Text" xml:space="preserve">
     <value>Tracks</value>
   </data>
+  <data name="PlaylistDetails_Items.Text" xml:space="preserve">
+    <value>Items</value>
+  </data>
+  <data name="PlaylistDetails_ItemCount_One.Text" xml:space="preserve">
+    <value>{0} item</value>
+  </data>
+  <data name="PlaylistDetails_ItemCount_Many.Text" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
   <data name="Hub_SortBy.Text" xml:space="preserve">
     <value>Sort by:&#160;</value>
   </data>
@@ -1280,6 +1301,48 @@
   </data>
   <data name="Settings_UnhideAllButton.Content" xml:space="preserve">
     <value>Unhide all</value>
+  </data>
+  <data name="Search_Title" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Search_Filter_All.Content" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Search_Filter_Songs.Content" xml:space="preserve">
+    <value>Songs</value>
+  </data>
+  <data name="Search_Filter_Albums.Content" xml:space="preserve">
+    <value>Albums</value>
+  </data>
+  <data name="Search_Filter_Artists.Content" xml:space="preserve">
+    <value>Artists</value>
+  </data>
+  <data name="Search_Filter_Videos.Content" xml:space="preserve">
+    <value>Videos</value>
+  </data>
+  <data name="Search_View_List.Content" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="Search_View_Grid.Content" xml:space="preserve">
+    <value>Grid</value>
+  </data>
+  <data name="Search_Section_Songs" xml:space="preserve">
+    <value>Songs</value>
+  </data>
+  <data name="Search_Section_Albums" xml:space="preserve">
+    <value>Albums</value>
+  </data>
+  <data name="Search_Section_Artists" xml:space="preserve">
+    <value>Artists</value>
+  </data>
+  <data name="Search_Section_Videos" xml:space="preserve">
+    <value>Videos</value>
+  </data>
+  <data name="Search_Empty.Title" xml:space="preserve">
+    <value>No results</value>
+  </data>
+  <data name="Search_Empty.Message" xml:space="preserve">
+    <value>Try a different search, or change the filter.</value>
   </data>
   <data name="Hub_Sort_Title" xml:space="preserve">
     <value>Title</value>
@@ -1423,10 +1486,16 @@
     <value>Cancel</value>
   </data>
   <data name="Playlists_TrackCount_One.Text" xml:space="preserve">
-    <value>1 track</value>
+    <value>1 item</value>
   </data>
   <data name="Playlists_TrackCount_Many.Text" xml:space="preserve">
-    <value>{0} tracks</value>
+    <value>{0} items</value>
+  </data>
+  <data name="Playlists_RenameTitle.Text" xml:space="preserve">
+    <value>Rename playlist</value>
+  </data>
+  <data name="Playlists_RenameConfirm.Text" xml:space="preserve">
+    <value>Rename</value>
   </data>
   <data name="PlaylistDetails_Empty.Title" xml:space="preserve">
     <value>Empty playlist</value>
@@ -1445,6 +1514,27 @@
   </data>
   <data name="Vm_Playlist_Remove_Failed.Text" xml:space="preserve">
     <value>Could not remove the playlist.</value>
+  </data>
+  <data name="Vm_Playlist_Rename_Failed.Text" xml:space="preserve">
+    <value>Could not rename the playlist.</value>
+  </data>
+  <data name="Vm_Playlist_Edit_Failed.Text" xml:space="preserve">
+    <value>Could not update the playlist: {0}</value>
+  </data>
+  <data name="Menu_MovePlaylistItemUp.Text" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="Menu_MovePlaylistItemDown.Text" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="Menu_RemoveFromPlaylist.Text" xml:space="preserve">
+    <value>Remove from playlist</value>
+  </data>
+  <data name="Menu_RenamePlaylist.Text" xml:space="preserve">
+    <value>Rename playlist</value>
+  </data>
+  <data name="Menu_ExportPlaylist.Text" xml:space="preserve">
+    <value>Export playlist</value>
   </data>
   <data name="Menu_Share.Text" xml:space="preserve">
     <value>Share</value>
@@ -1835,7 +1925,7 @@ Album by {1}</value>
     <value>YouTube links need yt-dlp. Install it with 'winget install yt-dlp.yt-dlp', then restart the app.</value>
   </data>
   <data name="Vm_Amm_Not_Installed.Text" xml:space="preserve">
-    <value>The AMM extension is not installed.</value>
+    <value>The RiseMM extension is not installed.</value>
   </data>
   <data name="Vm_Lyrics_Unison.Text" xml:space="preserve">
     <value>Lyrics from Unison</value>

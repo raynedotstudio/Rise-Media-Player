@@ -121,6 +121,14 @@ public sealed partial class SettingsView : UserControl
 
 
     // Index order matches the menu items: 0 Library, 1 Playback, 2 Personalise, 4 Extensions.
+    // Opens the Library segment with the library locations expander expanded, so folders can be added there.
+    public void ShowLibraryLocations()
+    {
+        SelectSegment(0);
+        ShowPage(0);
+        libraryPage.ExpandLibraryLocations();
+    }
+
     private void SelectSegment(int index)
     {
         var item = index switch

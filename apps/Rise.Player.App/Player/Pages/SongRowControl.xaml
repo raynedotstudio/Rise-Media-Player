@@ -21,17 +21,19 @@
         <!--  Transparent surface so the whole row, including its padding, receives hover.  -->
         <Border Grid.ColumnSpan="7" Background="Transparent" />
 
-        <Grid x:Name="ArtSlot" Grid.Column="0" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
-            <Image x:Name="ArtImage" Stretch="UniformToFill" />
-            <Border x:Name="ArtPlaceholder" Background="{ThemeResource ControlFillColorSecondaryBrush}" />
-            <FontIcon
-                x:Name="PlayIndicatorIcon"
-                FontSize="12"
-                Glyph="&#xE768;"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Visibility="Collapsed" />
-        </Grid>
+        <Border x:Name="ArtSlot" Grid.Column="0" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" CornerRadius="{StaticResource MediaItemCornerRadius}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" BorderThickness="1">
+            <Grid>
+                <FontIcon x:Name="ArtPlaceholderIcon" Glyph="&#xE8D6;" FontSize="12" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Image x:Name="ArtImage" Stretch="UniformToFill" />
+                <FontIcon
+                    x:Name="PlayIndicatorIcon"
+                    FontSize="12"
+                    Glyph="&#xE768;"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed" />
+            </Grid>
+        </Border>
 
         <TextBlock
             x:Name="TrackNumberText"

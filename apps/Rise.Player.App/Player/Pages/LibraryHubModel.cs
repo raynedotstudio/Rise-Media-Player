@@ -35,6 +35,7 @@ public sealed class LibraryHubEntry
     public double? Rating { get; init; }
     public string FileName { get; init; } = string.Empty;
     public IReadOnlyList<string> Paths { get; init; } = Array.Empty<string>();
+    public bool IsVideo { get; init; }
 
     public string YearText => Year == 0 ? string.Empty : Year.ToString();
     public string TrackNumberText => TrackNumber == 0 ? string.Empty : TrackNumber.ToString();
@@ -108,6 +109,7 @@ public static class LibraryHubEntries
         Rating = item.Rating,
         FileName = Path.GetFileName(item.Path),
         Paths = new[] { item.Path },
+        IsVideo = LibraryHubRules.IsVideo(item),
     };
 
     private static List<LibraryHubEntry> Aggregate(IEnumerable<IndexedMediaItem> items, Func<IndexedMediaItem, string> key) =>

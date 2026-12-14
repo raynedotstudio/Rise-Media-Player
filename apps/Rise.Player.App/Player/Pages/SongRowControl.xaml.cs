@@ -11,6 +11,8 @@ namespace Rise.App.Player;
 // breakpoints used by Screenbox's AdaptiveLayoutBreakpointsBehavior (390, 580, 740).
 public sealed partial class SongRowControl : UserControl
 {
+    private const string MusicPlaceholderGlyph = "\uE8D6";
+    private const string VideoPlaceholderGlyph = "\uE714";
     private static readonly double[] Breakpoints = [390, 580, 740];
 
     private LibraryHubEntry? entry;
@@ -40,6 +42,21 @@ public sealed partial class SongRowControl : UserControl
     {
         get => (bool)GetValue(ShowArtProperty);
         set => SetValue(ShowArtProperty, value);
+    }
+
+    // Pages that already show the album (for example, the album page) hide this column.
+    public static readonly DependencyProperty ShowAlbumProperty = DependencyProperty.Register(
+        nameof(ShowAlbum), typeof(bool), typeof(SongRowControl), new PropertyMetadata(true, OnShowAlbumChanged));
+
+    public bool ShowAlbum
+    {
+        get => (bool)GetValue(ShowAlbumProperty);
+        set => SetValue(ShowAlbumProperty, value);
+    }
+
+    private static void OnShowAlbumChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is SongRowControl row && row.level >= 0) row.ApplyLevel(row.level);
     }
 
     private static void OnShowArtChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -91,18 +108,19 @@ public sealed partial class SongRowControl : UserControl
         AlbumText.Text = entry.Album;
         GenreText.Text = entry.Genre;
         DurationText.Text = entry.LengthText;
+        ArtPlaceholderIcon.Glyph = entry.IsVideo ? VideoPlaceholderGlyph : MusicPlaceholderGlyph;
         _ = LoadArtAsync(entry);
     }
 
     private async System.Threading.Tasks.Task LoadArtAsync(LibraryHubEntry source)
     {
         ArtImage.Source = null;
-        ArtPlaceholder.Visibility = Visibility.Visible;
+        ArtPlaceholderIcon.Visibility = Visibility.Visible;
         if (!ShowArt || source.Paths.Count == 0) return;
         var uri = await AlbumCardArtwork.LoadForPathAsync(source.Paths[0], PlayerSettingsStore.Instance.LoadCacheAlbumArt());
         if (uri is null || !ReferenceEquals(entry, source)) return;
         ArtImage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri) { DecodePixelWidth = 56 };
-        ArtPlaceholder.Visibility = Visibility.Collapsed;
+        ArtPlaceholderIcon.Visibility = Visibility.Collapsed;
     }
 
     // Screenbox nudges the row on press through RootGridTranslateTransform.
@@ -114,14 +132,14 @@ public sealed partial class SongRowControl : UserControl
     private void OnRowPointerEntered(object sender, PointerRoutedEventArgs e)
     {
         ArtImage.Opacity = 0;
-        ArtPlaceholder.Opacity = 0;
+        ArtPlaceholderIcon.Opacity = 0;
         PlayIndicatorIcon.Visibility = Visibility.Visible;
     }
 
     private void OnRowPointerExited(object sender, PointerRoutedEventArgs e)
     {
         ArtImage.Opacity = 1;
-        ArtPlaceholder.Opacity = 1;
+        ArtPlaceholderIcon.Opacity = 0.6;
         PlayIndicatorIcon.Visibility = Visibility.Collapsed;
     }
 
@@ -149,11 +167,12 @@ public sealed partial class SongRowControl : UserControl
 
     private void ApplyLevel(int target)
     {
+        bool showAlbum = ShowAlbum && target >= 2;
         ArtistColumn.Width = target >= 1 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        AlbumColumn.Width = target >= 2 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        AlbumColumn.Width = showAlbum ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         GenreColumn.Width = target >= 3 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         ArtistButton.Visibility = target >= 1 ? Visibility.Visible : Visibility.Collapsed;
-        AlbumButton.Visibility = target >= 2 ? Visibility.Visible : Visibility.Collapsed;
+        AlbumButton.Visibility = showAlbum ? Visibility.Visible : Visibility.Collapsed;
         GenreText.Visibility = target >= 3 ? Visibility.Visible : Visibility.Collapsed;
     }
 }

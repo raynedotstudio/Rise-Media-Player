@@ -28,7 +28,7 @@ public static class LibraryContextMenu
         flyout.ShowAt(anchor, new FlyoutShowOptions { Position = position });
     }
 
-    private static LibraryHubEntry? FindEntry(object? source)
+    public static LibraryHubEntry? FindEntry(object? source)
     {
         for (var current = source as DependencyObject; current is not null; current = VisualTreeHelper.GetParent(current))
         {
@@ -70,7 +70,7 @@ public static class LibraryContextMenu
         flyout.Items.Add(Item(Strings.Get("Menu_ShowInFileExplorer.Text"), "\uED25", () => viewModel.RevealInExplorer(entry.Paths[0])));
         if (isSong || isVideo)
         {
-            // Only offered when Advanced Metadata Manager is installed, since it provides the properties window.
+            // Only offered when RiseMM is installed, since it provides the properties window.
             if (viewModel.CanOpenProperties)
                 flyout.Items.Add(Item(Strings.Get(isSong ? "Menu_SongProperties.Text" : "Menu_VideoProperties.Text"), Icons.Properties, () => viewModel.Run(() => viewModel.OpenPropertiesAsync(entry.Paths[0]))));
         }
@@ -202,6 +202,13 @@ public static class LibraryContextMenu
     }
 
     // Play next uses a glyph from the Media Player Fluent Icons font, so it is set on the icon.
+    public static MenuFlyoutItem PlaylistItem(string text, string glyph, bool enabled, Action onClick)
+    {
+        var item = Item(text, glyph, onClick);
+        item.IsEnabled = enabled;
+        return item;
+    }
+
     public static MenuFlyoutItem PlayNextItem(Action onClick)
     {
         var item = Item(Strings.Get("Menu_PlayNext.Text"), Icons.PlayNext, onClick);

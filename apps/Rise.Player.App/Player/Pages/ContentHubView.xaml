@@ -1,4 +1,4 @@
-<Window x:Class="Rise.App.Player.ContentHubWindow"
+<UserControl x:Class="Rise.App.Player.ContentHubView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Rise.App.Player"
@@ -6,8 +6,8 @@
     <Grid x:Name="RootGrid">
         <Grid.Resources>
             <x:Double x:Key="HubTitleFontSize">32</x:Double>
-            <Thickness x:Key="HubContentPadding">56,56,56,0</Thickness>
-            <Thickness x:Key="HubContentMinimalPadding">16,0</Thickness>
+            <Thickness x:Key="HubContentPadding">48,48,48,0</Thickness>
+            <Thickness x:Key="HubContentMinimalPadding">16,48,16,0</Thickness>
             <ctAnimations:ImplicitAnimationSet x:Key="HubFadeInAnimation">
                 <ctAnimations:OpacityAnimation EasingType="Linear" To="1" Duration="0:0:0.150" />
             </ctAnimations:ImplicitAnimationSet>
@@ -15,17 +15,6 @@
                 <ctAnimations:OpacityAnimation EasingType="Linear" To="0" Duration="0:0:0.150" />
             </ctAnimations:ImplicitAnimationSet>
         </Grid.Resources>
-        <TitleBar
-            x:Name="HubTitleBar"
-            x:Uid="ContentHub_TitleBar"
-            Visibility="Collapsed"
-            Height="48"
-            VerticalAlignment="Top"
-            FontFamily="{ThemeResource ContentControlThemeFontFamily}">
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/App/App.ico" />
-            </TitleBar.IconSource>
-        </TitleBar>
 
         <Rectangle
             x:Name="ArtistTintLayer"
@@ -43,7 +32,7 @@
             OpenPaneLength="320"
             CompactPaneLength="48"
             CompactModeThresholdWidth="701"
-            ExpandedModeThresholdWidth="1058"
+            ExpandedModeThresholdWidth="950"
             PaneDisplayMode="Auto"
             SelectionChanged="OnNavSelectionChanged"
             ItemInvoked="OnNavItemInvoked">
@@ -52,7 +41,10 @@
                 <AutoSuggestBox
                     x:Name="HubSearchBox"
                     x:Uid="ContentHub_Search"
-                    QueryIcon="Find" />
+                    QueryIcon="Find"
+                    TextChanged="OnHubSearchTextChanged"
+                    SuggestionChosen="OnHubSearchSuggestionChosen"
+                    QuerySubmitted="OnHubSearchQuerySubmitted" />
             </NavigationView.AutoSuggestBox>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem x:Uid="ContentHub_Open" Tag="open" SelectsOnInvoked="False">
@@ -71,31 +63,40 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
-
-                <Grid  Padding="{StaticResource HubContentPadding}">
-                <TextBlock
-                    x:Name="HubTitle"
-                    VerticalAlignment="Top"
-                    FontSize="{StaticResource HubTitleFontSize}"
-                    FontWeight="SemiBold"
-                    OpticalMarginAlignment="TrimSideBearings"
-                    AutomationProperties.HeadingLevel="Level1" />
                 <Grid>
-                    <Grid x:Name="HomeContent" Visibility="Visible" ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}" ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}">
-                        <ContentControl x:Name="HomeHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-                        <StackPanel x:Name="ComingSoonContent" Margin="0,60,0,0" Spacing="8" Visibility="Collapsed">
-                            <TextBlock x:Uid="ContentHub_ComingSoon" TextWrapping="Wrap" Opacity="0.7" />
-                        </StackPanel>
-                    </Grid>
-                    <ContentControl
-                        x:Name="HubFrame"
-                        Visibility="Collapsed"
-                        HorizontalContentAlignment="Stretch"
-                        VerticalContentAlignment="Stretch"
-                        ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}"
-                        ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}" />
+                    <Grid x:Name="HubContentHost" Padding="{StaticResource HubContentPadding}">
+                        <TextBlock
+    x:Name="HubTitle"
+    VerticalAlignment="Top"
+    FontSize="{StaticResource HubTitleFontSize}"
+    FontWeight="SemiBold"
+    OpticalMarginAlignment="TrimSideBearings"
+    AutomationProperties.HeadingLevel="Level1" />
+                        <Grid>
+                            <Grid x:Name="HomeContent" Visibility="Visible" ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}" ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}">
+                                <ContentControl x:Name="HomeHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                                <StackPanel x:Name="ComingSoonContent" Margin="0,60,0,0" Spacing="8" Visibility="Collapsed">
+                                    <TextBlock x:Uid="ContentHub_ComingSoon" TextWrapping="Wrap" Opacity="0.7" />
+                                </StackPanel>
+                            </Grid>
+                            <ContentControl
+        x:Name="HubFrame"
+        Visibility="Collapsed"
+        HorizontalContentAlignment="Stretch"
+        VerticalContentAlignment="Stretch"
+        ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}"
+        ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}" />
+                        </Grid>
+                        
                 </Grid>
-            </Grid>
+
+                    <ContentControl
+x:Name="HubMediaBarHost"
+Visibility="Collapsed"
+VerticalAlignment="Bottom"
+Margin="16"
+HorizontalContentAlignment="Stretch" />
+                </Grid>
         </NavigationView>
 
         <Border
@@ -110,4 +111,4 @@
             ManipulationDelta="OnPaneSplitterManipulationDelta" />
         </Grid>
     </Grid>
-</Window>
+</UserControl>

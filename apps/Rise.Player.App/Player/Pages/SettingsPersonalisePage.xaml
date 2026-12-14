@@ -17,7 +17,7 @@
             <Setter Property="SelectionMode" Value="None" />
             <Setter Property="IsItemClickEnabled" Value="False" />
             <Setter Property="CanDragItems" Value="True" />
-            <Setter Property="CanReorderItems" Value="True" />
+            <Setter Property="CanReorderItems" Value="False" />
             <Setter Property="AllowDrop" Value="True" />
             <Setter Property="MinHeight" Value="56" />
             <Setter Property="ItemTemplate" Value="{StaticResource TransportChipTemplate}" />
@@ -78,11 +78,6 @@
                     <FontIcon Glyph="&#xE790;" />
                 </controls:SettingsExpander.HeaderIcon>
                 <ToggleSwitch x:Name="WindowGlazeToggle" x:FieldModifier="internal" Toggled="OnWindowGlazeToggled" />
-                <controls:SettingsExpander.Items>
-                    <controls:SettingsCard x:Uid="Settings_WindowGlazeIntensity" ContentAlignment="Left">
-                        <Slider x:Name="WindowGlazeSlider" x:FieldModifier="internal" Width="240" Minimum="0" Maximum="75" StepFrequency="1" ValueChanged="OnWindowGlazeSliderChanged" />
-                    </controls:SettingsCard>
-                </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
         </StackPanel>
 

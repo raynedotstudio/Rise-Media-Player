@@ -9,7 +9,6 @@
     </Window.SystemBackdrop>
     <Grid x:Name="WindowLayout" KeyDown="OnKeyDown">
         <Grid.RowDefinitions>
-            <RowDefinition x:Name="TitleBarRow" Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <ContentDialog x:Name="StreamDialog" Grid.RowSpan="2" x:Uid="StreamDialog" DefaultButton="Primary" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
@@ -48,9 +47,44 @@
         <ContentDialog x:Name="AppUpdateDialog" Grid.RowSpan="2" DefaultButton="Primary" Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" PrimaryButtonClick="OnAppUpdateOpenClick">
             <TextBlock x:Name="AppUpdateMessage" TextWrapping="Wrap" />
         </ContentDialog>
-        <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
+        <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <ProgressRing x:Name="LoadingRing" IsActive="True" Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </ContentControl>
+        <ContentControl x:Name="ContentHubHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        <Grid x:Name="NowPlayingOverlay" Visibility="Collapsed" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="NowPlayingOverlayTransform" />
+            </Grid.RenderTransform>
+            <ContentControl x:Name="NowPlayingHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        </Grid>
+        <TitleBar x:Name="PlayerTitleBar" VerticalAlignment="Top" Title="Rise Player" Height="48" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
+            <TitleBar.LeftHeader>
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <StackPanel x:Name="NavButtons" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0">
+                        <Button x:Name="BackButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Click="OnBackButtonClick" PointerEntered="OnBackPointerEntered" PointerExited="OnBackPointerExited" PointerPressed="OnBackPointerPressed" PointerReleased="OnBackPointerReleased" x:Uid="Shell_Back">
+                            <Grid>
+                                <AnimatedIcon x:Name="BackAnimatedIcon" Width="16" Height="16">
+                                    <animatedvisuals:AnimatedBackVisualSource />
+                                    <AnimatedIcon.FallbackIconSource>
+                                        <FontIconSource Glyph="&#xE72B;" />
+                                    </AnimatedIcon.FallbackIconSource>
+                                </AnimatedIcon>
+                                <AnimatedIcon x:Name="CollapseNowPlayingAnimatedIcon" Width="16" Height="16" Visibility="Collapsed">
+                                    <animatedvisuals:AnimatedChevronDownSmallVisualSource />
+                                    <AnimatedIcon.FallbackIconSource>
+                                        <FontIconSource Glyph="&#xE70D;" />
+                                    </AnimatedIcon.FallbackIconSource>
+                                </AnimatedIcon>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                    <Image x:Name="AppIconImage" Source="ms-appx:///Assets/App/StoreLogo.png" Width="16" Height="20" Margin="16,0,4,0" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.NoMediaVisibility, Mode=OneWay}" />
+                    <Button x:Name="OpenMenuButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Visibility="Collapsed" x:Uid="Shell_Open">
+                        <FontIcon Glyph="&#xE838;" FontSize="14" />
+                    </Button>
+                </StackPanel>
+            </TitleBar.LeftHeader>
+        </TitleBar>
         <ItemsControl x:Name="NotificationList" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="960" Margin="48,56,48,0" Visibility="Collapsed">
             <ItemsControl.RenderTransform>
                 <TranslateTransform x:Name="NotificationListTransform" Y="-18" />
@@ -99,27 +133,5 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TitleBar x:Name="PlayerTitleBar" Title="Rise Player" Height="48" FontFamily="{ThemeResource ContentControlThemeFontFamily}">
-            <TitleBar.LeftHeader>
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <StackPanel x:Name="NavButtons" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0">
-                        <Button x:Name="BackButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Click="OnBackButtonClick" PointerEntered="OnBackPointerEntered" PointerExited="OnBackPointerExited" PointerPressed="OnBackPointerPressed" PointerReleased="OnBackPointerReleased" x:Uid="Shell_Back">
-                            <Grid>
-                                <AnimatedIcon x:Name="BackAnimatedIcon" Width="16" Height="16">
-                                    <animatedvisuals:AnimatedBackVisualSource />
-                                    <AnimatedIcon.FallbackIconSource>
-                                        <FontIconSource Glyph="&#xE72B;" />
-                                    </AnimatedIcon.FallbackIconSource>
-                                </AnimatedIcon>
-                            </Grid>
-                        </Button>
-                    </StackPanel>
-                    <Image x:Name="AppIconImage" Source="ms-appx:///Assets/App/StoreLogo.png" Width="16" Height="20" Margin="16,0,4,0" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.NoMediaVisibility, Mode=OneWay}" />
-                    <Button x:Name="OpenMenuButton" Width="36" Height="36" Background="Transparent" BorderThickness="0" Visibility="Collapsed" x:Uid="Shell_Open">
-                        <FontIcon Glyph="&#xE838;" FontSize="14" />
-                    </Button>
-                </StackPanel>
-            </TitleBar.LeftHeader>
-        </TitleBar>
-    </Grid>
+        </Grid>
 </Window>
