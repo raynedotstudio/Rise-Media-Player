@@ -538,9 +538,7 @@ public sealed partial class ShellWindow : Window
             SetTitleBar(PlayerTitleBar);
         PlayerTitleBar.RequestedTheme = ViewModel.HasMedia && (ViewModel.Properties?.IsVideo == true || ViewModel.IsVisualising) ? ElementTheme.Dark : ElementTheme.Default;
         var video = ViewModel.HasMedia && ViewModel.Properties?.IsVideo == true;
-        PlayerTitleBar.Title = !ViewModel.HasMedia
-            ? "Rise Player"
-            : video ? (ViewModel.Properties?.Title ?? "Rise Player") : "Now playing";
+        PlayerTitleBar.Title = ViewModel.HasMedia ? (ViewModel.Properties?.Title ?? "Rise Player") : "Rise Player";
         PlayerTitleBar.Background = null;
         if (video) captionTimer?.Start(); else captionTimer?.Stop();
         UpdateTitleBarVisibility();

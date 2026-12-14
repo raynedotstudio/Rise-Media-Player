@@ -14,66 +14,71 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid x:Name="Root" Margin="-56,-56,-56,0">
+    <Grid x:Name="Root" Margin="-56,-56,-56,0" SizeChanged="OnRootSizeChanged">
         <Grid.Background>
             <SolidColorBrush x:Name="PageTint" Color="Transparent" />
         </Grid.Background>
 
+        <!-- Background artwork sits behind the scrolling content, sized to 2.5x the header height and faded out, like Screenbox. -->
+        <Grid x:Name="HeroMedia" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="HeroImageOffset" />
+            </Grid.RenderTransform>
+            <Image x:Name="HeroImage" Opacity="0.15" Stretch="UniformToFill" VerticalAlignment="Top" />
+            <MediaPlayerElement x:Name="HeroVideo" Opacity="0.15" AreTransportControlsEnabled="False" VerticalAlignment="Top" Stretch="UniformToFill" Visibility="Collapsed" />
+            <Rectangle x:Name="HeroFade">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="Transparent" Offset="0.0" />
+                        <GradientStop x:Name="HeroFadeBottom" Color="Transparent" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+        </Grid>
+
         <ScrollViewer x:Name="PageScroll" ViewChanged="OnPageScrollChanged">
             <StackPanel Spacing="16">
-                <!-- Hero: streamed album video when Apple Music has one, otherwise the cover art with a parallax offset. -->
-                <Grid x:Name="Hero" Height="240" SizeChanged="OnHeroSizeChanged">
-                    <Grid x:Name="HeroMedia" VerticalAlignment="Top" Opacity="0">
-                        <Grid.RenderTransform>
-                            <TranslateTransform x:Name="HeroImageOffset" />
-                        </Grid.RenderTransform>
-                        <Image x:Name="HeroImage" Stretch="UniformToFill" VerticalAlignment="Top" />
-                        <MediaPlayerElement x:Name="HeroVideo" AreTransportControlsEnabled="False" Stretch="UniformToFill" Visibility="Collapsed" />
-                        <Rectangle x:Name="HeroFade">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="Transparent" Offset="0" />
-                                    <GradientStop x:Name="HeroFadeBottom" Color="Transparent" Offset="0.7" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                    </Grid>
-                    <StackPanel VerticalAlignment="Bottom" Margin="56,0" Spacing="12">
-                        <TextBlock x:Name="TitleText" Style="{ThemeResource TitleLargeTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
-                        <HyperlinkButton x:Name="ArtistButton" Padding="0">
-                            <TextBlock x:Name="SubtitleText" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
-                        </HyperlinkButton>
-                        <TextBlock x:Name="StatsText" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="PlayButton" Style="{StaticResource AccentButtonStyle}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontSize="16" Glyph="&#xE768;" />
-                                    <TextBlock x:Uid="Hub_Play" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="ShuffleButton">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontSize="16" Glyph="&#xE8B1;" />
-                                    <TextBlock x:Uid="Hub_Shuffle" />
-                                </StackPanel>
-                            </Button>
-                            <DropDownButton x:Name="AddToButton">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontSize="16" Glyph="&#xE710;" />
-                                    <TextBlock x:Uid="Hub_AddTo" />
-                                </StackPanel>
-                                <DropDownButton.Flyout>
-                                    <MenuFlyout>
-                                        <MenuFlyoutItem x:Name="AddToQueueItem" x:Uid="Hub_Queue">
-                                            <MenuFlyoutItem.Icon>
-                                                <FontIcon Glyph="&#xE8FD;" />
-                                            </MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                    </MenuFlyout>
-                                </DropDownButton.Flyout>
-                            </DropDownButton>
+                <Grid x:Name="Hero" Height="240">
+                    <Grid VerticalAlignment="Bottom" Margin="56,0" ColumnSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="AlbumArtFrame" Grid.Column="0" Width="180" Height="180" VerticalAlignment="Bottom" CornerRadius="{StaticResource MediaItemCornerRadius}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" BorderThickness="1">
+                            <Grid>
+                                <FontIcon x:Name="AlbumArtPlaceholder" Glyph="&#xE8D6;" FontSize="72" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Image x:Name="AlbumArtImage" Stretch="UniformToFill" />
+                                <MediaPlayerElement x:Name="AlbumArtVideo" AreTransportControlsEnabled="False" Stretch="UniformToFill" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="12">
+                            <TextBlock x:Name="TitleText" Style="{ThemeResource TitleLargeTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+                            <HyperlinkButton x:Name="ArtistButton" Padding="0">
+                                <TextBlock x:Name="SubtitleText" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+                            </HyperlinkButton>
+                            <TextBlock x:Name="StatsText" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="PlayButton" Style="{StaticResource AccentButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xE768;" />
+                                        <TextBlock x:Uid="Hub_Play" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="ShuffleButton">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xE8B1;" />
+                                        <TextBlock x:Uid="Hub_Shuffle" />
+                                    </StackPanel>
+                                </Button>
+                                <DropDownButton x:Name="AddToButton">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xE710;" />
+                                        <TextBlock x:Uid="Hub_AddTo" />
+                                    </StackPanel>
+                                </DropDownButton>
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Grid>
 
                 <!-- Tracks in track-number order. -->

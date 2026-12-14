@@ -58,15 +58,29 @@ public sealed class LibraryHubEntry
 // Builds the rows for each Hub page. Songs and videos are one row per file; albums, artists and genres aggregate files.
 public static class LibraryHubEntries
 {
-    public static List<LibraryHubEntry> Build(LibraryHubKind kind, IEnumerable<IndexedMediaItem> items) => kind switch
+    public static List<LibraryHubEntry> Build(LibraryHubKind kind, IEnumerable<IndexedMediaItem> items, IReadOnlySet<string> hiddenPaths)
     {
-        LibraryHubKind.Songs => items.Where(i => !LibraryHubRules.IsVideo(i)).Select(i => FromFile(i, MusicTitle(i))).ToList(),
-        LibraryHubKind.Videos => items.Where(LibraryHubRules.IsVideo).Select(i => FromFile(i, Path.GetFileName(i.Path))).ToList(),
-        LibraryHubKind.Albums => Aggregate(Music(items).Where(i => !string.IsNullOrWhiteSpace(i.Album)), i => i.Album!),
-        LibraryHubKind.Artists => Aggregate(Music(items).Where(i => !string.IsNullOrWhiteSpace(i.Artist)), i => i.Artist!),
-        LibraryHubKind.Genres => Aggregate(Music(items).Where(i => !string.IsNullOrWhiteSpace(i.Genre)), i => i.Genre!),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
+        var visible = items.Where(i => !hiddenPaths.Contains(i.Path));
+        return kind switch
+        {
+            LibraryHubKind.Songs => visible.Where(i => !LibraryHubRules.IsVideo(i)).Select(i => FromFile(i, MusicTitle(i))).ToList(),
+            LibraryHubKind.Videos => visible.Where(LibraryHubRules.IsVideo).Select(i => FromFile(i, Path.GetFileName(i.Path))).ToList(),
+            LibraryHubKind.Albums => Aggregate(Music(visible).Where(i => !string.IsNullOrWhiteSpace(i.Album)), i => i.Album!),
+            LibraryHubKind.Artists => Aggregate(Music(visible).Where(i => !string.IsNullOrWhiteSpace(i.Artist)), i => i.Artist!),
+            LibraryHubKind.Genres => Aggregate(Music(visible).Where(i => !string.IsNullOrWhiteSpace(i.Genre)), i => i.Genre!),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
+    }
+
+    // One row per playlist track, in playlist order. Tracks missing from the library index still get a row from their file name.
+    public static List<LibraryHubEntry> FromPaths(IEnumerable<string> paths, IReadOnlyList<IndexedMediaItem> indexed)
+    {
+        var byPath = indexed.GroupBy(i => i.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        return paths.Select(path => byPath.TryGetValue(path, out var item)
+                ? FromFile(item, MusicTitle(item))
+                : FromFile(new IndexedMediaItem(path, Path.GetFileName(path), Path.GetExtension(path), 0, default), Path.GetFileName(path)))
+            .ToList();
+    }
 
     public static LibraryHubEntry? FindAlbumContaining(IEnumerable<LibraryHubEntry> albums, LibraryHubEntry song) =>
         albums.FirstOrDefault(a => a.Paths.Intersect(song.Paths, StringComparer.OrdinalIgnoreCase).Any());

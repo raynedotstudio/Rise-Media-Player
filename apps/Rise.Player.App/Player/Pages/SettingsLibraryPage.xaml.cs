@@ -29,6 +29,7 @@ public sealed partial class SettingsLibraryPage : UserControl
             viewModel = value;
             viewModel.LibraryFolders.CollectionChanged += OnLibraryFoldersChanged;
             viewModel.LibraryIndexer.IndexChanged += OnLibraryIndexChanged;
+            LibraryHiddenStore.Changed += OnHiddenItemsChanged;
             UpdateSummary();
         }
     }
@@ -43,6 +44,7 @@ public sealed partial class SettingsLibraryPage : UserControl
     {
         previous.LibraryFolders.CollectionChanged -= OnLibraryFoldersChanged;
         previous.LibraryIndexer.IndexChanged -= OnLibraryIndexChanged;
+        LibraryHiddenStore.Changed -= OnHiddenItemsChanged;
     }
 
     private void OnLibraryFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateSummary();
@@ -50,7 +52,18 @@ public sealed partial class SettingsLibraryPage : UserControl
     private void OnLibraryIndexChanged(object? sender, EventArgs e) =>
         DispatcherQueue.TryEnqueue(UpdateSummary);
 
+    private void OnHiddenItemsChanged(object? sender, EventArgs e) =>
+        DispatcherQueue.TryEnqueue(UpdateUnhideAll);
+
     private void UpdateSummary() => LibraryLocationsExpander.Description = viewModel.LibrarySummary;
+
+    private void UpdateUnhideAll() => UnhideAllCard.Visibility = LibraryHiddenStore.Paths.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnUnhideAllClick(object sender, RoutedEventArgs e)
+    {
+        viewModel.UnhideFiles(LibraryHiddenStore.Paths);
+        UpdateUnhideAll();
+    }
 
     internal void SyncFromState()
     {
@@ -58,6 +71,7 @@ public sealed partial class SettingsLibraryPage : UserControl
         try
         {
             UpdateSummary();
+            UpdateUnhideAll();
             AmmSection.Visibility = ShellContextMenuRegistrar.IsAmmInstalled() ? Visibility.Visible : Visibility.Collapsed;
             ShowRecentToggle.IsOn = Preferences.ShowRecentMedia;
             PositionHistoryToggle.IsOn = Preferences.PlaybackPositionHistory;

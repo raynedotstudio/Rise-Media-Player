@@ -25,19 +25,19 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Padding="32">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <ProgressBar
             x:Name="StepProgress"
-            Grid.Row="0"
+            Grid.Row="3"
             Maximum="100"
-            Value="{x:Bind ViewModel.Progress, Mode=OneWay}"
-            Margin="0,0,0,24" />
+            Value="{x:Bind ViewModel.Progress, Mode=OneWay}"/>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Padding="8">
@@ -134,17 +134,17 @@
             </Grid>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" Margin="0,24,0,0">
+        <Grid Grid.Row="2" Margin="0,0,0,0" Padding="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Uid="Onboarding_Skip" Grid.Column="0" Command="{x:Bind ViewModel.FinishCommand}" />
-            <Button x:Uid="Onboarding_Back" Grid.Column="2" Margin="0,0,8,0" Command="{x:Bind ViewModel.BackCommand}" Visibility="{x:Bind ViewModel.BackVisibility, Mode=OneWay}" />
-            <Button x:Uid="Onboarding_Next" Grid.Column="3" Style="{ThemeResource AccentButtonStyle}" Command="{x:Bind ViewModel.NextCommand}" Visibility="{x:Bind ViewModel.NextVisibility, Mode=OneWay}" />
-            <Button x:Uid="Onboarding_Finish" Grid.Column="3" Style="{ThemeResource AccentButtonStyle}" Command="{x:Bind ViewModel.FinishCommand}" Visibility="{x:Bind ViewModel.FinishVisibility, Mode=OneWay}" />
+            <Button x:Uid="Onboarding_Skip" Padding="32,6" Grid.Column="0" Command="{x:Bind ViewModel.FinishCommand}" />
+            <Button x:Uid="Onboarding_Back" Padding="32,6" Grid.Column="2" Margin="0,0,4,0" Command="{x:Bind ViewModel.BackCommand}" Visibility="{x:Bind ViewModel.BackVisibility, Mode=OneWay}" />
+            <Button x:Uid="Onboarding_Next" Padding="32,6" Grid.Column="3" Style="{ThemeResource AccentButtonStyle}" Command="{x:Bind ViewModel.NextCommand}" Visibility="{x:Bind ViewModel.NextVisibility, Mode=OneWay}" />
+            <Button x:Uid="Onboarding_Finish" Padding="32,6" Grid.Column="3" Style="{ThemeResource AccentButtonStyle}" Command="{x:Bind ViewModel.FinishCommand}" Visibility="{x:Bind ViewModel.FinishVisibility, Mode=OneWay}" />
         </Grid>
     </Grid>
 </UserControl>

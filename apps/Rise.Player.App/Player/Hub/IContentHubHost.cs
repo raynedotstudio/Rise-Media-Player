@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Rise.App.Player;
+using Rise.App.Player.Services;
 using Rise.Library;
 
 namespace Rise.App.Player.Hub;
@@ -33,8 +34,17 @@ public interface IContentHubHost : INotifyPropertyChanged
     bool CanOpenProperties { get; }
     IntPtr OwnerWindowHandle { get; set; }
     Task OpenPropertiesAsync(string path);
-    Task ShareFileAsync(string path, string title);
+    Task ShareFilesAsync(IReadOnlyList<string> paths, string title);
+    Task ShareTextAsync(string text, string title);
+    Task<string?> FindAppleMusicArtistUrlAsync(string artistName);
+    Task<string?> FindAppleMusicAlbumUrlAsync(string albumTitle, string artistName);
     void RevealInExplorer(string path);
+    void OpenWithDialog(string path);
+    void OpenConvert(string path);
+    void HideFiles(IEnumerable<string> paths);
+    void UnhideFiles(IEnumerable<string> paths);
+    Task<IReadOnlyList<string>> MoveFilesToBinAsync(IEnumerable<string> paths);
+    Task DeletePermanentlyAsync(IEnumerable<string> paths);
     Task OpenAsync(IEnumerable<string> paths, bool scanFolder = true);
     Task OpenShuffledAsync(IEnumerable<string> paths);
     Task OpenRecentAsync(RecentlyPlayedItem item);
@@ -43,6 +53,18 @@ public interface IContentHubHost : INotifyPropertyChanged
     void RefreshRecentlyPlayed();
     void ClearRecentlyPlayed();
     void RemoveRecentlyPlayed(RecentlyPlayedItem item);
+    IReadOnlyList<SavedPlaylist> SavedPlaylists { get; }
+    event Action? SavedPlaylistsChanged;
+    IReadOnlyList<string> QueuePaths { get; }
+    Task<string?> PickPlaylistToImportAsync();
+    Task<string?> PickPlaylistSaveLocationAsync(string suggestedName);
+    Task<SavedPlaylist?> ImportPlaylistAsync(string playlistPath);
+    Task<IReadOnlyList<string>> LoadPlaylistEntriesAsync(SavedPlaylist playlist);
+    Task<IReadOnlyList<PlaylistSummary>> LoadPlaylistSummariesAsync();
+    Task<SavedPlaylist?> CreatePlaylistAsync(string name, IEnumerable<string> paths);
+    Task AddPathsToPlaylistAsync(SavedPlaylist playlist, IEnumerable<string> paths);
+    void RemoveSavedPlaylist(SavedPlaylist playlist);
+    Task ExportQueueAsync(string playlistPath);
     Task RefreshDiscAvailabilityAsync();
     void Run(Func<Task> action);
 }

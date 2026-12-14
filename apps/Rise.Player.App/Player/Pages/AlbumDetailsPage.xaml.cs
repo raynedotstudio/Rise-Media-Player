@@ -18,7 +18,8 @@ namespace Rise.App.Player;
 // Album page reached by clicking an album in the artist or albums hub. Mirrors the artist page: a parallax hero, then the tracks.
 public sealed partial class AlbumDetailsPage : UserControl
 {
-    private const double ParallaxFactor = 0.4;
+    private const double ParallaxFactor = 0.8;
+    private const double HeroHeight = 240;
 
     private readonly IContentHubHost viewModel;
     private readonly IPlayerSettings settings;
@@ -36,7 +37,7 @@ public sealed partial class AlbumDetailsPage : UserControl
 
         var albumPaths = new HashSet<string>(album.Paths, StringComparer.OrdinalIgnoreCase);
         tracks = LibraryHubEntries.Build(LibraryHubKind.Songs, libraryItems
-                .Where(i => !LibraryHubRules.IsVideo(i) && albumPaths.Contains(i.Path)))
+                .Where(i => !LibraryHubRules.IsVideo(i) && albumPaths.Contains(i.Path)), LibraryHiddenStore.Paths)
             .OrderBy(t => t.TrackNumber)
             .ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
@@ -51,7 +52,7 @@ public sealed partial class AlbumDetailsPage : UserControl
         Unloaded += OnUnloaded;
         PlayButton.Click += OnPlayClick;
         ShuffleButton.Click += OnShuffleClick;
-        AddToQueueItem.Click += OnAddToQueueClick;
+        AddToButton.Flyout = BuildAddToMenu();
         ArtistButton.Click += OnArtistClick;
         ItemList.ItemClick += OnSongClick;
         ItemList.RightTapped += OnSongRightTapped;
@@ -90,10 +91,17 @@ public sealed partial class AlbumDetailsPage : UserControl
         if (source is { } color) SetPageBackground(color);
         if (cover is not null)
         {
-            HeroImage.Source = LibraryHubController.ToBitmap(cover);
-            FadeInHero();
+            var bitmap = LibraryHubController.ToBitmap(cover);
+            HeroImage.Source = bitmap;
+            AlbumArtImage.Source = bitmap;
+            AlbumArtPlaceholder.Visibility = Visibility.Collapsed;
+            FadeInElement(HeroMedia);
         }
-        if (media?.Video is { } video) StartHeroVideo(video);
+        if (media?.Video is { } video)
+        {
+            StartAnimatedArt(video, HeroVideo, HeroImage, fadeTarget: HeroMedia);
+            StartAnimatedArt(video, AlbumArtVideo, AlbumArtImage);
+        }
     }
 
     // Without an Apple colour, text follows the app theme so it stays readable in light and dark mode.
@@ -118,11 +126,12 @@ public sealed partial class AlbumDetailsPage : UserControl
     {
         if (sourceColor is not { } source) return;
         var (background, text) = ArtistArtColor.ForTheme(source, ActualTheme == ElementTheme.Light);
-        FadeInBackground(background);
-        HeroFadeBottom.Color = background;
+        // Adaptive theme shows Apple's own colour across the page and window, so the generated variant is not used.
+        var pageColour = settings.AdaptiveAppTheme ? source : background;
+        FadeInBackground(pageColour);
+        HeroFadeBottom.Color = pageColour;
         TextBrush.Color = text;
-        // Adaptive theme uses Apple's own colour for the window, so the generated variant never reaches the chrome.
-        TintRequested?.Invoke(this, settings.AdaptiveAppTheme ? source : background);
+        TintRequested?.Invoke(this, pageColour);
         AppThemeRequested?.Invoke(this, ArtistArtColor.IsLight(source) ? ElementTheme.Light : ElementTheme.Dark);
     }
 
@@ -151,41 +160,41 @@ public sealed partial class AlbumDetailsPage : UserControl
         storyboard.Begin();
     }
 
-    // Fades the hero media in once its first frame or cover is ready.
-    private void FadeInHero()
+    // Fades a media surface in once its first frame or cover is ready.
+    private static void FadeInElement(FrameworkElement target)
     {
         var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
         {
             To = 1,
             Duration = new Duration(TimeSpan.FromMilliseconds(400)),
         };
-        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, HeroMedia);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, target);
         Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, "Opacity");
         var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
         storyboard.Children.Add(animation);
         storyboard.Begin();
     }
 
-    // Streams the album's Apple Music animated art. The cover stays underneath until the first frame is ready.
-    private void StartHeroVideo(Uri video)
+    // Streams Apple Music animated art into a player element. The still image stays underneath until the first frame is ready.
+    private void StartAnimatedArt(Uri video, MediaPlayerElement player, Image still, FrameworkElement? fadeTarget = null)
     {
-        var player = new Windows.Media.Playback.MediaPlayer
+        var mediaPlayer = new Windows.Media.Playback.MediaPlayer
         {
             IsLoopingEnabled = true,
             IsMuted = true,
             AutoPlay = false,
         };
-        player.MediaOpened += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        mediaPlayer.MediaOpened += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
-            HeroImage.Visibility = Visibility.Collapsed;
-            HeroVideo.Visibility = Visibility.Visible;
-            FadeInHero();
+            still.Visibility = Visibility.Collapsed;
+            player.Visibility = Visibility.Visible;
+            if (fadeTarget is not null) FadeInElement(fadeTarget);
         });
-        player.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() => HeroVideo.Visibility = Visibility.Collapsed);
+        mediaPlayer.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() => player.Visibility = Visibility.Collapsed);
 
-        HeroVideo.SetMediaPlayer(player);
-        player.Source = Windows.Media.Core.MediaSource.CreateFromUri(video);
-        player.Play();
+        player.SetMediaPlayer(mediaPlayer);
+        mediaPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(video);
+        mediaPlayer.Play();
     }
 
     private void OnCardContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
@@ -195,28 +204,40 @@ public sealed partial class AlbumDetailsPage : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         loadCts?.Cancel();
-        var player = HeroVideo.MediaPlayer;
+        ReleaseAnimatedArt(HeroVideo);
+        ReleaseAnimatedArt(AlbumArtVideo);
+    }
+
+    private static void ReleaseAnimatedArt(MediaPlayerElement element)
+    {
+        var player = element.MediaPlayer;
         if (player is null) return;
         player.Pause();
-        HeroVideo.SetMediaPlayer(null);
+        element.SetMediaPlayer(null);
         player.Dispose();
     }
 
     // Pauses the header video while the hero is off screen, so decoding does not compete with scrolling.
     private void OnPageScrollChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
-        HeroImageOffset.Y = PageScroll.VerticalOffset * ParallaxFactor;
+        HeroImageOffset.Y = -PageScroll.VerticalOffset * (1 - ParallaxFactor);
 
-        var player = HeroVideo.MediaPlayer;
-        if (player is null) return;
         var heroVisible = PageScroll.VerticalOffset < Hero.ActualHeight;
-        if (heroVisible && player.PlaybackSession.PlaybackState != Windows.Media.Playback.MediaPlaybackState.Playing) player.Play();
-        else if (!heroVisible && player.PlaybackSession.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing) player.Pause();
+        SetPlayback(HeroVideo, heroVisible);
     }
 
-    private void OnHeroSizeChanged(object sender, SizeChangedEventArgs e)
+    private static void SetPlayback(MediaPlayerElement element, bool playing)
     {
-        HeroMedia.Height = e.NewSize.Height * (1 + ParallaxFactor);
+        var player = element.MediaPlayer;
+        if (player is null) return;
+        var isPlaying = player.PlaybackSession.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing;
+        if (playing && !isPlaying) player.Play();
+        else if (!playing && isPlaying) player.Pause();
+    }
+
+    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        HeroMedia.Height = HeroHeight * 2.5;
         HeroMedia.Width = e.NewSize.Width;
     }
 
@@ -226,7 +247,15 @@ public sealed partial class AlbumDetailsPage : UserControl
 
     private void OnShuffleClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenShuffledAsync(album.Paths));
 
-    private void OnAddToQueueClick(object sender, RoutedEventArgs e) => viewModel.EnqueuePaths(album.Paths, playNext: false);
+    // Play next first, then the shared Add to submenu, so the album page offers the same queue and playlist choices as the library menus.
+    private MenuFlyout BuildAddToMenu()
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(LibraryContextMenu.PlayNextItem(() => viewModel.EnqueuePaths(album.Paths, playNext: true)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        LibraryContextMenu.AddToItems(flyout.Items, album.Title, album.Paths, viewModel);
+        return flyout;
+    }
 
     private void OnSongClick(object sender, ItemClickEventArgs e)
     {

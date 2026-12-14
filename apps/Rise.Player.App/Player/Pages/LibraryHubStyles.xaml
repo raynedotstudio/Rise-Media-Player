@@ -329,6 +329,24 @@
         </Grid>
     </DataTemplate>
 
+    <!-- Playlist card for the Playlists hub. Playlists have no cover, so a placeholder icon is shown. -->
+    <DataTemplate x:Key="SharedPlaylistCardTemplate">
+        <Grid Width="168" Padding="4" RowSpacing="4" Background="Transparent">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Height="160" BorderThickness="1" CornerRadius="4" BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+                <FontIcon Glyph="&#xE93C;" FontSize="56" Opacity="0.6" />
+            </Grid>
+            <StackPanel Grid.Row="1" Padding="4,0" Spacing="0">
+                <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" LineHeight="20" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding TrackCountText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <TextBlock Text="{Binding RuntimeText}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
     <!-- Wide video card for the Videos hub. Thumbnails are set through Card.Cover. -->
     <DataTemplate x:Key="SharedWideVideoCardTemplate">
         <Grid Width="232" Padding="4" RowSpacing="4" Background="Transparent">

@@ -21,7 +21,8 @@ namespace Rise.App.Player;
 public sealed partial class HubArtistDetailsPage : UserControl
 {
     // The hero image moves at a fraction of the scroll speed to give a parallax effect.
-    private const double ParallaxFactor = 0.4;
+    private const double ParallaxFactor = 0.8;
+    private const double HeroHeight = 240;
 
     private readonly IContentHubHost viewModel;
     private readonly IPlayerSettings settings;
@@ -62,10 +63,10 @@ public sealed partial class HubArtistDetailsPage : UserControl
         artistPaths = tracks.Select(t => t.Path).ToList();
 
         // Albums come from the same aggregation as the Albums hub, limited to this artist's files.
-        albums = LibraryHubEntries.Build(LibraryHubKind.Albums, tracks)
+        albums = LibraryHubEntries.Build(LibraryHubKind.Albums, tracks, LibraryHiddenStore.Paths)
             .OrderBy(a => a.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        songs = LibraryHubEntries.Build(LibraryHubKind.Songs, tracks)
+        songs = LibraryHubEntries.Build(LibraryHubKind.Songs, tracks, LibraryHiddenStore.Paths)
             .OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -328,11 +329,12 @@ public sealed partial class HubArtistDetailsPage : UserControl
     {
         if (sourceColor is not { } source) return;
         var (background, text) = ArtistArtColor.ForTheme(source, ActualTheme == ElementTheme.Light);
-        FadeInBackground(background);
-        HeroFadeBottom.Color = background;
+        // Adaptive theme shows Apple's own colour across the page and window, so the generated variant is not used.
+        var pageColour = settings.AdaptiveAppTheme ? source : background;
+        FadeInBackground(pageColour);
+        HeroFadeBottom.Color = pageColour;
         TextBrush.Color = text;
-        // Adaptive theme uses Apple's own colour for the window, so the generated variant never reaches the chrome.
-        TintRequested?.Invoke(this, settings.AdaptiveAppTheme ? source : background);
+        TintRequested?.Invoke(this, pageColour);
         AppThemeRequested?.Invoke(this, ArtistArtColor.IsLight(source) ? ElementTheme.Light : ElementTheme.Dark);
     }
 
@@ -376,7 +378,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
     // Pauses the header video while the hero is off screen, so decoding does not compete with scrolling.
     private void OnPageScrollChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
-        HeroImageOffset.Y = PageScroll.VerticalOffset * ParallaxFactor;
+        HeroImageOffset.Y = -PageScroll.VerticalOffset * (1 - ParallaxFactor);
 
         var player = HeroVideo.MediaPlayer;
         if (player is null) return;
@@ -385,9 +387,9 @@ public sealed partial class HubArtistDetailsPage : UserControl
         else if (!heroVisible && player.PlaybackSession.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing) player.Pause();
     }
 
-    private void OnHeroSizeChanged(object sender, SizeChangedEventArgs e)
+    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        HeroMedia.Height = e.NewSize.Height * (1 + ParallaxFactor);
+        HeroMedia.Height = HeroHeight * 2.5;
         HeroMedia.Width = e.NewSize.Width;
     }
 
@@ -409,6 +411,8 @@ public sealed partial class HubArtistDetailsPage : UserControl
     private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenAsync(artistPaths.ToArray(), scanFolder: false));
 
     private void OnShuffleClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenShuffledAsync(artistPaths.ToArray()));
+
+    private void OnPlayNextClick(object sender, RoutedEventArgs e) => viewModel.EnqueuePaths(artistPaths.ToArray(), playNext: true);
 
     private void OnAddToQueueClick(object sender, RoutedEventArgs e) => viewModel.EnqueuePaths(artistPaths.ToArray(), playNext: false);
 

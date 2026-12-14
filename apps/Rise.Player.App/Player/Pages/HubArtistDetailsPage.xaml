@@ -15,31 +15,32 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid x:Name="Root" Margin="-56,-56,-56,0">
+    <Grid x:Name="Root" Margin="-56,-56,-56,0" SizeChanged="OnRootSizeChanged">
         <Grid.Background>
             <SolidColorBrush x:Name="PageTint" Color="Transparent" />
         </Grid.Background>
 
-    <ScrollViewer x:Name="PageScroll" ViewChanged="OnPageScrollChanged">
-        <StackPanel Spacing="16">
-            <!-- Hero: streamed header video when Apple Music has one, otherwise the artist photo with a parallax offset. -->
-            <Grid x:Name="Hero" Height="240" SizeChanged="OnHeroSizeChanged">
-                <Grid x:Name="HeroMedia" VerticalAlignment="Top" Opacity="0">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="HeroImageOffset" />
-                    </Grid.RenderTransform>
-                    <Image x:Name="HeroImage" Stretch="UniformToFill" VerticalAlignment="Top" Visibility="Collapsed" />
-                    <MediaPlayerElement x:Name="HeroVideo" AreTransportControlsEnabled="False" Stretch="UniformToFill" Visibility="Collapsed" />
-                    <Rectangle x:Name="HeroFade">
-                        <Rectangle.Fill>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="Transparent" Offset="0" />
-                                <GradientStop x:Name="HeroFadeBottom" Color="Transparent" Offset="0.7" />
-                            </LinearGradientBrush>
-                        </Rectangle.Fill>
-                    </Rectangle>
-                </Grid>
-                <StackPanel VerticalAlignment="Bottom" Margin="56,0" Spacing="12">
+        <!-- Background artwork sits behind the scrolling content, sized to 2.5x the header height and faded out, like Screenbox. -->
+        <Grid x:Name="HeroMedia" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="HeroImageOffset" />
+            </Grid.RenderTransform>
+            <Image x:Name="HeroImage" Opacity="0.15" Stretch="UniformToFill" VerticalAlignment="Top" Visibility="Collapsed" />
+            <MediaPlayerElement x:Name="HeroVideo" Opacity="0.15" AreTransportControlsEnabled="False" Stretch="UniformToFill" Visibility="Collapsed" />
+            <Rectangle x:Name="HeroFade">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="Transparent" Offset="0" />
+                        <GradientStop x:Name="HeroFadeBottom" Color="Transparent" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+        </Grid>
+
+        <ScrollViewer x:Name="PageScroll" ViewChanged="OnPageScrollChanged">
+            <StackPanel Spacing="16">
+                <Grid x:Name="Hero" Height="240">
+                    <StackPanel VerticalAlignment="Bottom" Margin="56,0" Spacing="12">
                     <Image x:Name="ArtistLogo" MaxHeight="84" MaxWidth="480" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed" />
                     <TextBlock x:Name="ArtistName" Style="{ThemeResource DisplayTextBlockStyle}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
                     <TextBlock x:Name="StatsText" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
@@ -76,6 +77,12 @@
                             </StackPanel>
                             <DropDownButton.Flyout>
                                 <MenuFlyout>
+                                    <MenuFlyoutItem Click="OnPlayNextClick" x:Uid="Menu_PlayNext">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xF5EB;" FontFamily="{StaticResource MediaPlayerIcons}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
                                     <MenuFlyoutItem Click="OnAddToQueueClick" x:Uid="Hub_Queue">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE8FD;" />

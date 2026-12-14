@@ -6,7 +6,7 @@
     <Grid x:Name="RootGrid">
         <Grid.Resources>
             <x:Double x:Key="HubTitleFontSize">32</x:Double>
-            <Thickness x:Key="HubContentPadding">56,0</Thickness>
+            <Thickness x:Key="HubContentPadding">56,56,56,0</Thickness>
             <Thickness x:Key="HubContentMinimalPadding">16,0</Thickness>
             <ctAnimations:ImplicitAnimationSet x:Key="HubFadeInAnimation">
                 <ctAnimations:OpacityAnimation EasingType="Linear" To="1" Duration="0:0:0.150" />
@@ -72,17 +72,16 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Grid Margin="0,56,0,0">
+                <Grid  Padding="{StaticResource HubContentPadding}">
                 <TextBlock
                     x:Name="HubTitle"
-                    Margin="56,0,56,12"
                     VerticalAlignment="Top"
                     FontSize="{StaticResource HubTitleFontSize}"
                     FontWeight="SemiBold"
                     OpticalMarginAlignment="TrimSideBearings"
                     AutomationProperties.HeadingLevel="Level1" />
                 <Grid>
-                    <Grid x:Name="HomeContent" Padding="{StaticResource HubContentPadding}" Visibility="Visible" ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}" ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}">
+                    <Grid x:Name="HomeContent" Visibility="Visible" ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}" ctAnimations:Implicit.HideAnimations="{StaticResource HubFadeOutAnimation}">
                         <ContentControl x:Name="HomeHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                         <StackPanel x:Name="ComingSoonContent" Margin="0,60,0,0" Spacing="8" Visibility="Collapsed">
                             <TextBlock x:Uid="ContentHub_ComingSoon" TextWrapping="Wrap" Opacity="0.7" />
@@ -91,7 +90,6 @@
                     <ContentControl
                         x:Name="HubFrame"
                         Visibility="Collapsed"
-                        Padding="{StaticResource HubContentPadding}"
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
                         ctAnimations:Implicit.ShowAnimations="{StaticResource HubFadeInAnimation}"

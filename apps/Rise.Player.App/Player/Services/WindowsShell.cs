@@ -103,11 +103,8 @@ internal sealed class WindowsMediaPropertyStorage(IntPtr owner)
         ShellExecuteEx(ref info);
     }
 
-    public void OpenWithDialog(string path)
-    {
-        if (!File.Exists(path)) return;
-        _ = OpenWithAsync(path);
-    }
+    public void OpenWithDialog(string path) => StartIfExists(path, () =>
+        new ProcessStartInfo("rundll32.exe", $"shell32.dll,OpenAs_RunDLL \"{path}\"") { UseShellExecute = true });
 
     private static void StartIfExists(string path, Func<ProcessStartInfo> start)
     {
@@ -122,17 +119,4 @@ internal sealed class WindowsMediaPropertyStorage(IntPtr owner)
         }
     }
 
-    private static async Task OpenWithAsync(string path)
-    {
-        try
-        {
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            var options = new Windows.System.LauncherOptions { DisplayApplicationPicker = true };
-            await Windows.System.Launcher.LaunchFileAsync(file, options);
-        }
-        catch (Exception ex)
-        {
-            await ErrorDialog.ShowAsync(null, ex);
-        }
-    }
 }

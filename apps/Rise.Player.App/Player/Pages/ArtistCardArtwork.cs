@@ -129,6 +129,35 @@ internal static class ArtistCardArtwork
         return null;
     }
 
+    // Apple Music page for an artist, or null when offline or when iTunes has no exact name match.
+    internal static Task<string?> FindAppleMusicArtistUrlAsync(string artistName, CancellationToken ct = default)
+    {
+        var name = artistName.Trim();
+        return FindAppleMusicLinkAsync(name, "musicArtist", "artistName", "artistLinkUrl", name, ct);
+    }
+
+    // Apple Music page for an album, or null when offline or when iTunes has no exact title match.
+    internal static Task<string?> FindAppleMusicAlbumUrlAsync(string albumTitle, string artistName, CancellationToken ct = default)
+    {
+        var title = albumTitle.Trim();
+        return FindAppleMusicLinkAsync(Uri.EscapeDataString($"{artistName} {title}".Trim()), "album", "collectionName", "collectionViewUrl", title, ct);
+    }
+
+    private static async Task<string?> FindAppleMusicLinkAsync(string escapedTerm, string entity, string nameProperty, string linkProperty, string expectedName, CancellationToken ct)
+    {
+        var search = await GetJsonAsync($"https://itunes.apple.com/search?term={escapedTerm}&entity={entity}&limit=5", ct).ConfigureAwait(false);
+        if (search is null || !search.Value.TryGetProperty("results", out var results)) return null;
+
+        foreach (var result in results.EnumerateArray())
+        {
+            if (!result.TryGetProperty(nameProperty, out var matchName) ||
+                !string.Equals(matchName.GetString(), expectedName, StringComparison.OrdinalIgnoreCase)) continue;
+            if (result.TryGetProperty(linkProperty, out var link) && link.GetString() is { Length: > 0 } url) return url;
+        }
+
+        return null;
+    }
+
     // Fetches the artist's Apple Music biography text, or null when the artist page has none.
     internal static async Task<string?> LoadBioAsync(string artistName, CancellationToken ct = default)
     {

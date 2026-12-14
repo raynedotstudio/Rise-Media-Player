@@ -1239,6 +1239,15 @@
   <data name="Hub_Sort_GroupItems" xml:space="preserve">
     <value>Agrupar elementos</value>
   </data>
+  <data name="Settings_HiddenItems.Header" xml:space="preserve">
+    <value>Elementos ocultos</value>
+  </data>
+  <data name="Settings_HiddenItems.Description" xml:space="preserve">
+    <value>Elementos ocultos de la biblioteca. Desocultarlos para volver a verlos.</value>
+  </data>
+  <data name="Settings_UnhideAllButton.Content" xml:space="preserve">
+    <value>Mostrar todos</value>
+  </data>
   <data name="Hub_Sort_Title" xml:space="preserve">
     <value>Título</value>
   </data>
@@ -1341,11 +1350,87 @@
   <data name="Menu_Queue.Text" xml:space="preserve">
     <value>Cola</value>
   </data>
+  <data name="Menu_RemoveFromRecent.Text" xml:space="preserve">
+    <value>Quitar de reproducidos recientemente</value>
+  </data>
+  <data name="Menu_RemovePlaylist.Text" xml:space="preserve">
+    <value>Eliminar lista</value>
+  </data>
+  <data name="Playlists_Import.Text" xml:space="preserve">
+    <value>Importar</value>
+  </data>
+  <data name="Playlists_ExportQueue.Text" xml:space="preserve">
+    <value>Exportar cola</value>
+  </data>
+  <data name="Playlists_Empty.Title" xml:space="preserve">
+    <value>No hay listas</value>
+  </data>
+  <data name="Playlists_Empty.Message" xml:space="preserve">
+    <value>Importa un archivo M3U, M3U8, PLS o XSPF, o exporta tu cola como lista.</value>
+  </data>
+  <data name="Playlists_QueueFileName.Text" xml:space="preserve">
+    <value>Cola</value>
+  </data>
+  <data name="Playlists_New.Text" xml:space="preserve">
+    <value>Nueva lista</value>
+  </data>
+  <data name="Playlists_NewTitle.Text" xml:space="preserve">
+    <value>Nueva lista</value>
+  </data>
+  <data name="Playlists_NewName.PlaceholderText" xml:space="preserve">
+    <value>Nombre de la lista</value>
+  </data>
+  <data name="Playlists_NewCreate.Text" xml:space="preserve">
+    <value>Crear</value>
+  </data>
+  <data name="Playlists_NewCancel.Text" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Playlists_TrackCount_One.Text" xml:space="preserve">
+    <value>1 pista</value>
+  </data>
+  <data name="Playlists_TrackCount_Many.Text" xml:space="preserve">
+    <value>{0} pistas</value>
+  </data>
+  <data name="PlaylistDetails_Empty.Title" xml:space="preserve">
+    <value>Lista vacia</value>
+  </data>
+  <data name="PlaylistDetails_Empty.Message" xml:space="preserve">
+    <value>Ninguno de los archivos de esta lista esta disponible.</value>
+  </data>
+  <data name="Vm_Playlist_Empty.Text" xml:space="preserve">
+    <value>Esta lista no tiene elementos reproducibles.</value>
+  </data>
+  <data name="Vm_Playlist_Import_Failed.Text" xml:space="preserve">
+    <value>No se pudo importar la lista: {0}</value>
+  </data>
+  <data name="Vm_Playlist_Export_Failed.Text" xml:space="preserve">
+    <value>No se pudo exportar la lista: {0}</value>
+  </data>
+  <data name="Vm_Playlist_Remove_Failed.Text" xml:space="preserve">
+    <value>No se pudo eliminar la lista.</value>
+  </data>
   <data name="Menu_NewPlaylist.Text" xml:space="preserve">
     <value>Nueva lista de reproducción</value>
   </data>
   <data name="Menu_Share.Text" xml:space="preserve">
     <value>Compartir</value>
+  </data>
+  <data name="Menu_ShareAllFiles.Text" xml:space="preserve">
+    <value>Compartir todos los archivos</value>
+  </data>
+  <data name="Menu_ShareAppleMusicLink.Text" xml:space="preserve">
+    <value>Enlace de Apple Music</value>
+  </data>
+  <data name="Menu_ShareInfo.Text" xml:space="preserve">
+    <value>Compartir informacion</value>
+  </data>
+  <data name="Share_AlbumInfo.Text" xml:space="preserve">
+    <value>{0}
+Album de {1}</value>
+  </data>
+  <data name="Share_ArtistInfo.Text" xml:space="preserve">
+    <value>{0}</value>
   </data>
   <data name="Menu_ShowAlbum.Text" xml:space="preserve">
     <value>Mostrar álbum</value>
@@ -1711,6 +1796,9 @@ n del dispositivo</value>
   <data name="Vm_Open_Non_Midi.Text" xml:space="preserve">
     <value>Abra un medio que no sea MIDI antes de usar los controles de mpv.</value>
   </data>
+  <data name="Vm_No_Apple_Music_Link.Text" xml:space="preserve">
+    <value>No se encontró ningún enlace de Apple Music para este elemento.</value>
+  </data>
   <data name="Vm_No_Optical_Drive.Text" xml:space="preserve">
     <value>No se encontró ninguna unidad óptica en este equipo.</value>
   </data>
@@ -1974,6 +2062,42 @@ n del dispositivo</value>
   </data>
   <data name="Menu_Save_As.Text" xml:space="preserve">
     <value>Guardar como...</value>
+  </data>
+  <data name="Menu_HideFromLibrary.Text" xml:space="preserve">
+    <value>Ocultar de la biblioteca</value>
+  </data>
+  <data name="Menu_DeleteFiles.Text" xml:space="preserve">
+    <value>Eliminar archivos...</value>
+  </data>
+  <data name="Delete_Confirm_Title.Text" xml:space="preserve">
+    <value>Eliminar archivos?</value>
+  </data>
+  <data name="Delete_Confirm_Body.Text" xml:space="preserve">
+    <value>{0} archivo(s) se moveran a la Papelera de reciclaje cuando sea posible.</value>
+  </data>
+  <data name="Delete_Permanent_Title.Text" xml:space="preserve">
+    <value>Eliminar permanentemente?</value>
+  </data>
+  <data name="Delete_Permanent_Body.Text" xml:space="preserve">
+    <value>{0} archivo(s) no se pueden enviar a la Papelera de reciclaje en esta unidad. Eliminarlos permanentemente? Esta accion no se puede deshacer.</value>
+  </data>
+  <data name="Delete_Permanent_Primary.Text" xml:space="preserve">
+    <value>Eliminar permanentemente</value>
+  </data>
+  <data name="Delete_Confirm_Primary.Text" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="Delete_Confirm_Close.Text" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Vm_Delete_Failed.Text" xml:space="preserve">
+    <value>No se pudieron eliminar los archivos: {0}</value>
+  </data>
+  <data name="Vm_Hide_Failed.Text" xml:space="preserve">
+    <value>No se pudieron ocultar los archivos: {0}</value>
+  </data>
+  <data name="Vm_Unhide_Failed.Text" xml:space="preserve">
+    <value>No se pudieron mostrar los archivos: {0}</value>
   </data>
   <data name="Menu_Convert.Text" xml:space="preserve">
     <value>Convertir...</value>

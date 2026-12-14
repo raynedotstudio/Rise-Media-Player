@@ -323,7 +323,13 @@ internal sealed class PlayerMenus : IDisposable
 
     private void ShareCurrentMedia() => model.Run(ShareCurrent);
 
-    internal Task ShareCurrent() => ShareService.ShareFileAsync(owner, model.Properties?.Path ?? "", model.Properties?.Title ?? "");
+    internal Task ShareCurrent()
+    {
+        var path = model.Properties?.Path;
+        return string.IsNullOrEmpty(path)
+            ? Task.CompletedTask
+            : ShareService.ShareFilesAsync(owner, new[] { path }, model.Properties?.Title ?? "");
+    }
 
     private static string GroupTitle(string group) => group switch
     {

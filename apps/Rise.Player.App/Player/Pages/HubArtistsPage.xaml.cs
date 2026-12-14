@@ -106,9 +106,8 @@ public sealed partial class HubArtistsPage : UserControl
     {
         // The logo takes the place of the name text when it's on and the artist has one.
         var logoShown = showLogo && entry.Card.Logo is not null;
-        var artShown = showArt && settings.InternetArtistArt;
         entry.Card.ArtVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;
-        entry.Card.ArtContainerVisibility = artShown ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.ArtContainerVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.LogoVisibility = logoShown ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TitleVisibility = showTitle && !logoShown ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TrackCountVisibility = showTrackCount ? Visibility.Visible : Visibility.Collapsed;

@@ -17,9 +17,10 @@ public sealed class AlbumArtView : UserControl
     private readonly StackPanel placeholder = new()
     {
         HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        Spacing = 12
+        VerticalAlignment = VerticalAlignment.Center
     };
+    // Same fallback glyph as the library album cards.
+    private const string AlbumArtGlyph = "\uE8D6";
     private int request;
     private byte[]? lastArtworkData;
 
@@ -37,10 +38,7 @@ public sealed class AlbumArtView : UserControl
         {
             var view = (AlbumArtView)sender;
             var compact = (bool)args.NewValue;
-            view.placeholder.Children[0].SetValue(WidthProperty, compact ? 32d : 96d);
-            view.placeholder.Children[0].SetValue(HeightProperty, compact ? 32d : 96d);
-            view.placeholder.Children[1].Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            view.placeholder.Spacing = compact ? 0 : 12;
+            view.placeholder.Children[0].SetValue(FontIcon.FontSizeProperty, compact ? 32d : 96d);
         }));
 
     public bool Compact
@@ -52,8 +50,7 @@ public sealed class AlbumArtView : UserControl
     public AlbumArtView()
     {
         AutomationProperties.SetName(image, Strings.Get("Ui_Album_Art_Name.Text"));
-        placeholder.Children.Add(new SymbolIcon(Symbol.Audio) { Width = 96, Height = 96 });
-        placeholder.Children.Add(new TextBlock { Text = Strings.Get("Ui_No_Album_Art.Text"), HorizontalAlignment = HorizontalAlignment.Center });
+        placeholder.Children.Add(new FontIcon { Glyph = AlbumArtGlyph, FontSize = 96, Opacity = 0.6 });
         var grid = new Grid();
         grid.Children.Add(image);
         grid.Children.Add(placeholder);
@@ -74,7 +71,7 @@ public sealed class AlbumArtView : UserControl
         var version = ++request;
         image.Source = null;
         placeholder.Visibility = Visibility.Visible;
-        ((TextBlock)placeholder.Children[1]).Text = Strings.Get("Ui_No_Album_Art.Text");
+        ToolTipService.SetToolTip(placeholder, null);
         if (data == null || data.Length == 0) return;
         try
         {
@@ -96,7 +93,7 @@ public sealed class AlbumArtView : UserControl
         {
             Debug.WriteLine(ex);
             if (version != request) return;
-            ((TextBlock)placeholder.Children[1]).Text = Strings.Get("Ui_Album_Art_Failed.Text");
+            ToolTipService.SetToolTip(placeholder, Strings.Get("Ui_Album_Art_Failed.Text"));
         }
     }
 }

@@ -6,6 +6,7 @@ using Windows.Storage;
 using Windows.System;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Hub;
+using Rise.App.Player.Playlists;
 using Rise.App.Player.Services;
 using Rise.Library;
 using System;
@@ -261,12 +262,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         scanningDiscs = true;
         try
         {
-            var hasOptical = await Task.Run(() => DiscHelper.GetOpticalDrives().Count > 0);
+            // Only offer a disc type when that disc is actually inserted and ready, matching what its Open command would play.
+            var (hasAudioCd, hasDvd) = await Task.Run(() =>
+                (DiscHelper.FindReadyDrive(dvd: false) != null, DiscHelper.FindReadyDrive(dvd: true) != null));
             dispatcher.Enqueue(() =>
             {
                 if (disposed) return;
-                HasAudioCd = hasOptical;
-                HasDvd = hasOptical;
+                HasAudioCd = hasAudioCd;
+                HasDvd = hasDvd;
             });
         }
         // A failed optical drive probe means no disc is shown as available, which is the safe default.
@@ -2381,13 +2384,59 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
 
     public async Task OpenPropertiesAsync(string path) => await ExtensionRegistry.OpenPropertiesForPathAsync(path);
 
-    public Task ShareFileAsync(string path, string title) => ShareService.ShareFileAsync(OwnerWindowHandle, path, title);
+    public Task ShareFilesAsync(IReadOnlyList<string> paths, string title) => ShareService.ShareFilesAsync(OwnerWindowHandle, paths, title);
+
+    public Task ShareTextAsync(string text, string title) => ShareService.ShareTextAsync(OwnerWindowHandle, text, title);
+
+    public Task<string?> FindAppleMusicArtistUrlAsync(string artistName) => ArtistCardArtwork.FindAppleMusicArtistUrlAsync(artistName);
+
+    public Task<string?> FindAppleMusicAlbumUrlAsync(string albumTitle, string artistName) => ArtistCardArtwork.FindAppleMusicAlbumUrlAsync(albumTitle, artistName);
 
     public void RevealInExplorer(string path) => ShellLauncher.RevealInExplorer(path);
 
+    public void OpenWithDialog(string path) => new WindowsMediaPropertyStorage(App.CurrentWindowHandle).OpenWithDialog(path);
+
+    public void OpenConvert(string path) => ShellLauncher.OpenConvert(path);
+
+    public void HideFiles(IEnumerable<string> paths) => ReportFailure(() => LibraryHiddenStore.Hide(paths), "Vm_Hide_Failed.Text");
+
+    public void UnhideFiles(IEnumerable<string> paths) => ReportFailure(() => LibraryHiddenStore.Unhide(paths), "Vm_Unhide_Failed.Text");
+
+    private void ReportFailure(Action action, string messageKey)
+    {
+        try { action(); }
+        catch (Exception ex) { Error = Strings.Format(messageKey, ex.Message); }
+    }
+
+    // Sends files to the Recycle Bin and returns those that could not go there, so the caller can confirm a permanent delete.
+    public async Task<IReadOnlyList<string>> MoveFilesToBinAsync(IEnumerable<string> paths)
+    {
+        var list = paths.ToArray();
+        IReadOnlyList<string> blocked = [];
+        await GuardAsync(async () =>
+        {
+            blocked = await Task.Run(() => RecycleBin.MoveToBin(list));
+            LibraryHiddenStore.Unhide(list.Except(blocked, StringComparer.OrdinalIgnoreCase));
+            await RefreshLibraryIndexAsync();
+        }, ex => Error = Strings.Format("Vm_Delete_Failed.Text", ex.Message));
+        return blocked;
+    }
+
+    public Task DeletePermanentlyAsync(IEnumerable<string> paths) => GuardAsync(async () =>
+    {
+        var list = paths.ToArray();
+        await Task.Run(() =>
+        {
+            foreach (var path in list) File.Delete(path);
+        });
+        LibraryHiddenStore.Unhide(list);
+        await RefreshLibraryIndexAsync();
+    }, ex => Error = Strings.Format("Vm_Delete_Failed.Text", ex.Message));
+
     public void RefreshRecentlyPlayed()
     {
-        RecentlyPlayed = RecentlyPlayedStore.Load();
+        var hidden = LibraryHiddenStore.Paths;
+        RecentlyPlayed = RecentlyPlayedStore.Load().Where(item => !hidden.Contains(item.Path)).ToArray();
         OnPropertyChanged(nameof(RecentlyPlayed));
         OnPropertyChanged(nameof(HasRecentlyPlayed));
     }
@@ -2402,6 +2451,108 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         RecentlyPlayedStore.Remove(item);
         RefreshRecentlyPlayed();
+    }
+
+    public IReadOnlyList<SavedPlaylist> SavedPlaylists => PlaylistStore.Load();
+
+    public event Action? SavedPlaylistsChanged
+    {
+        add => PlaylistStore.Changed += value;
+        remove => PlaylistStore.Changed -= value;
+    }
+
+    public async Task<string?> PickPlaylistToImportAsync()
+    {
+        var paths = await picker.PickFilesAsync(PlaylistFormats.Extensions);
+        return paths.Count == 0 ? null : paths[0];
+    }
+
+    public Task<string?> PickPlaylistSaveLocationAsync(string suggestedName) =>
+        picker.PickSaveFileAsync(suggestedName, new Dictionary<string, IReadOnlyList<string>> { ["M3U8 Playlist"] = new[] { ".m3u8" } });
+
+    // Creates a playlist file in the library's playlist folder and saves a reference to it.
+    public async Task<SavedPlaylist?> CreatePlaylistAsync(string name, IEnumerable<string> paths)
+    {
+        SavedPlaylist? created = null;
+        var snapshot = paths.ToArray();
+        await GuardAsync(async () =>
+        {
+            var file = Path.Combine(PlaylistStore.FolderPath, $"{PlaylistStore.SafeFileName(name)}.m3u8");
+            await Task.Run(() =>
+            {
+                Directory.CreateDirectory(PlaylistStore.FolderPath);
+                PlaylistWriter.Write(file, snapshot);
+            });
+            created = new SavedPlaylist(name, file);
+            PlaylistStore.Add(created);
+        }, ex => Error = Strings.Format("Vm_Playlist_Export_Failed.Text", ex.Message));
+        return created;
+    }
+
+    // Appends tracks to an existing playlist file, skipping tracks it already contains.
+    public Task AddPathsToPlaylistAsync(SavedPlaylist playlist, IEnumerable<string> paths)
+    {
+        var additions = paths.ToArray();
+        return GuardAsync(() => Task.Run(() =>
+        {
+            var existing = PlaylistParser.Parse(playlist.FilePath);
+            var merged = existing.Concat(additions.Where(p => !existing.Contains(p, StringComparer.OrdinalIgnoreCase))).ToArray();
+            PlaylistWriter.Write(playlist.FilePath, merged);
+        }), ex => Error = Strings.Format("Vm_Playlist_Export_Failed.Text", ex.Message));
+    }
+
+    // Parses the file first so an unreadable or empty playlist is rejected before it is saved.
+    public async Task<SavedPlaylist?> ImportPlaylistAsync(string playlistPath)
+    {
+        SavedPlaylist? imported = null;
+        await GuardAsync(async () =>
+        {
+            var entries = await Task.Run(() => PlaylistParser.Parse(playlistPath));
+            if (entries.Count == 0)
+            {
+                Error = Strings.Get("Vm_Playlist_Empty.Text");
+                return;
+            }
+            imported = new SavedPlaylist(Path.GetFileNameWithoutExtension(playlistPath), playlistPath);
+            PlaylistStore.Add(imported);
+        }, ex => Error = Strings.Format("Vm_Playlist_Import_Failed.Text", ex.Message));
+        return imported;
+    }
+
+    public async Task<IReadOnlyList<string>> LoadPlaylistEntriesAsync(SavedPlaylist playlist)
+    {
+        IReadOnlyList<string> entries = [];
+        await GuardAsync(async () => entries = await Task.Run(() => PlaylistParser.Parse(playlist.FilePath)),
+            ex => Error = Strings.Format("Vm_Playlist_Import_Failed.Text", ex.Message));
+        return entries;
+    }
+
+    // Counts each playlist's tracks and sums their runtime from the library index. Files are read off the UI thread.
+    public async Task<IReadOnlyList<PlaylistSummary>> LoadPlaylistSummariesAsync()
+    {
+        var playlists = SavedPlaylists;
+        var durations = LibraryIndexer.Items
+            .GroupBy(i => i.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Duration, StringComparer.OrdinalIgnoreCase);
+        var summaries = new List<PlaylistSummary>(playlists.Count);
+        foreach (var playlist in playlists)
+        {
+            var entries = await LoadPlaylistEntriesAsync(playlist);
+            var duration = TimeSpan.FromTicks(entries.Sum(path => durations.TryGetValue(path, out var d) ? d.Ticks : 0));
+            summaries.Add(new PlaylistSummary(playlist, entries.Count, duration));
+        }
+        return summaries;
+    }
+
+    // Removes only the saved reference. The playlist file stays on disk.
+    public void RemoveSavedPlaylist(SavedPlaylist playlist) => ReportFailure(() => PlaylistStore.Remove(playlist), "Vm_Playlist_Remove_Failed.Text");
+
+    // Copies the queue on the UI thread so the background write never reads a queue that playback is changing.
+    public Task ExportQueueAsync(string playlistPath)
+    {
+        var snapshot = queue.Files.ToArray();
+        return GuardAsync(() => Task.Run(() => PlaylistWriter.Write(playlistPath, snapshot)),
+            ex => Error = Strings.Format("Vm_Playlist_Export_Failed.Text", ex.Message));
     }
 
     public async Task OpenRecentAsync(RecentlyPlayedItem item)

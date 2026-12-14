@@ -1272,6 +1272,15 @@
   <data name="Hub_Sort_GroupItems" xml:space="preserve">
     <value>Group items</value>
   </data>
+  <data name="Settings_HiddenItems.Header" xml:space="preserve">
+    <value>Hidden items</value>
+  </data>
+  <data name="Settings_HiddenItems.Description" xml:space="preserve">
+    <value>Items hidden from the library. Unhide them to show them again.</value>
+  </data>
+  <data name="Settings_UnhideAllButton.Content" xml:space="preserve">
+    <value>Unhide all</value>
+  </data>
   <data name="Hub_Sort_Title" xml:space="preserve">
     <value>Title</value>
   </data>
@@ -1377,8 +1386,84 @@
   <data name="Menu_NewPlaylist.Text" xml:space="preserve">
     <value>New playlist</value>
   </data>
+  <data name="Menu_RemoveFromRecent.Text" xml:space="preserve">
+    <value>Remove from recently played</value>
+  </data>
+  <data name="Menu_RemovePlaylist.Text" xml:space="preserve">
+    <value>Remove playlist</value>
+  </data>
+  <data name="Playlists_Import.Text" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Playlists_ExportQueue.Text" xml:space="preserve">
+    <value>Export queue</value>
+  </data>
+  <data name="Playlists_Empty.Title" xml:space="preserve">
+    <value>No playlists</value>
+  </data>
+  <data name="Playlists_Empty.Message" xml:space="preserve">
+    <value>Import an M3U, M3U8, PLS or XSPF file, or export your queue as a playlist.</value>
+  </data>
+  <data name="Playlists_QueueFileName.Text" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="Playlists_New.Text" xml:space="preserve">
+    <value>New playlist</value>
+  </data>
+  <data name="Playlists_NewTitle.Text" xml:space="preserve">
+    <value>New playlist</value>
+  </data>
+  <data name="Playlists_NewName.PlaceholderText" xml:space="preserve">
+    <value>Playlist name</value>
+  </data>
+  <data name="Playlists_NewCreate.Text" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="Playlists_NewCancel.Text" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Playlists_TrackCount_One.Text" xml:space="preserve">
+    <value>1 track</value>
+  </data>
+  <data name="Playlists_TrackCount_Many.Text" xml:space="preserve">
+    <value>{0} tracks</value>
+  </data>
+  <data name="PlaylistDetails_Empty.Title" xml:space="preserve">
+    <value>Empty playlist</value>
+  </data>
+  <data name="PlaylistDetails_Empty.Message" xml:space="preserve">
+    <value>None of this playlist's files are available.</value>
+  </data>
+  <data name="Vm_Playlist_Empty.Text" xml:space="preserve">
+    <value>This playlist has no playable items.</value>
+  </data>
+  <data name="Vm_Playlist_Import_Failed.Text" xml:space="preserve">
+    <value>Could not import the playlist: {0}</value>
+  </data>
+  <data name="Vm_Playlist_Export_Failed.Text" xml:space="preserve">
+    <value>Could not export the playlist: {0}</value>
+  </data>
+  <data name="Vm_Playlist_Remove_Failed.Text" xml:space="preserve">
+    <value>Could not remove the playlist.</value>
+  </data>
   <data name="Menu_Share.Text" xml:space="preserve">
     <value>Share</value>
+  </data>
+  <data name="Menu_ShareAllFiles.Text" xml:space="preserve">
+    <value>Share all files</value>
+  </data>
+  <data name="Menu_ShareAppleMusicLink.Text" xml:space="preserve">
+    <value>Apple Music link</value>
+  </data>
+  <data name="Menu_ShareInfo.Text" xml:space="preserve">
+    <value>Share info</value>
+  </data>
+  <data name="Share_AlbumInfo.Text" xml:space="preserve">
+    <value>{0}
+Album by {1}</value>
+  </data>
+  <data name="Share_ArtistInfo.Text" xml:space="preserve">
+    <value>{0}</value>
   </data>
   <data name="Menu_ShowAlbum.Text" xml:space="preserve">
     <value>Show album</value>
@@ -1729,6 +1814,9 @@
   <data name="Vm_Open_Non_Midi.Text" xml:space="preserve">
     <value>Open non-MIDI media before using mpv controls.</value>
   </data>
+  <data name="Vm_No_Apple_Music_Link.Text" xml:space="preserve">
+    <value>No Apple Music link was found for this item.</value>
+  </data>
   <data name="Vm_No_Optical_Drive.Text" xml:space="preserve">
     <value>No optical disc drive was found on this PC.</value>
   </data>
@@ -2019,6 +2107,42 @@
   </data>
   <data name="Menu_Save_As.Text" xml:space="preserve">
     <value>Save as...</value>
+  </data>
+  <data name="Menu_HideFromLibrary.Text" xml:space="preserve">
+    <value>Hide from library</value>
+  </data>
+  <data name="Menu_DeleteFiles.Text" xml:space="preserve">
+    <value>Delete files...</value>
+  </data>
+  <data name="Delete_Confirm_Title.Text" xml:space="preserve">
+    <value>Delete files?</value>
+  </data>
+  <data name="Delete_Confirm_Body.Text" xml:space="preserve">
+    <value>{0} file(s) will be moved to the Recycle Bin where possible.</value>
+  </data>
+  <data name="Delete_Permanent_Title.Text" xml:space="preserve">
+    <value>Delete permanently?</value>
+  </data>
+  <data name="Delete_Permanent_Body.Text" xml:space="preserve">
+    <value>{0} file(s) cannot go to the Recycle Bin on this drive. Delete them permanently? This cannot be undone.</value>
+  </data>
+  <data name="Delete_Permanent_Primary.Text" xml:space="preserve">
+    <value>Delete permanently</value>
+  </data>
+  <data name="Delete_Confirm_Primary.Text" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Delete_Confirm_Close.Text" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Vm_Delete_Failed.Text" xml:space="preserve">
+    <value>Could not delete the files: {0}</value>
+  </data>
+  <data name="Vm_Hide_Failed.Text" xml:space="preserve">
+    <value>Could not hide the files: {0}</value>
+  </data>
+  <data name="Vm_Unhide_Failed.Text" xml:space="preserve">
+    <value>Could not unhide the files: {0}</value>
   </data>
   <data name="Menu_Convert.Text" xml:space="preserve">
     <value>Convert...</value>

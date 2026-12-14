@@ -8,6 +8,7 @@ public static class Icons
     public const string Shuffle = "\uE8B1";
     public const string Add = "\uE710";
     public const string Queue = "\uE8FD";
+    public const string PlayNext = "\uF5EB";
     public const string Info = "\uE946";
     public const string Artist = "\uE77B";
     public const string Album = "\uE93C";

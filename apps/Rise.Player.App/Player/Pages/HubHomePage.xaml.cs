@@ -6,8 +6,10 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Rise.App.Player.Hub;
+using Rise.Library;
 using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
@@ -28,6 +30,8 @@ public sealed partial class HubHomePage : UserControl
     private bool showArt = true;
     private bool showTitle = true;
     private RecentSort sortField = RecentSort.Recent;
+    private MenuFlyoutItem? audioCdOpenItem;
+    private MenuFlyoutItem? dvdOpenItem;
 
     internal HubHomePage(IContentHubHost viewModel, IPlayerSettings settings)
     {
@@ -39,7 +43,12 @@ public sealed partial class HubHomePage : UserControl
         SortButton.Flyout = BuildSortMenu();
         ViewButton.Flyout = BuildViewMenu();
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        Unloaded += (_, _) => viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        LibraryHiddenStore.Changed += OnHiddenItemsChanged;
+        Unloaded += (_, _) =>
+        {
+            viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            LibraryHiddenStore.Changed -= OnHiddenItemsChanged;
+        };
     }
 
     // Reloads the recent list each time the page is shown, so it always matches the store.
@@ -49,10 +58,16 @@ public sealed partial class HubHomePage : UserControl
         RebuildCards();
     }
 
+    private void OnHiddenItemsChanged(object? sender, EventArgs e) => Refresh();
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(IContentHubHost.RecentlyPlayed) or nameof(IContentHubHost.HasRecentlyPlayed))
             RebuildCards();
+        else if (e.PropertyName == nameof(IContentHubHost.HasAudioCd) && audioCdOpenItem != null)
+            audioCdOpenItem.Visibility = viewModel.HasAudioCd ? Visibility.Visible : Visibility.Collapsed;
+        else if (e.PropertyName == nameof(IContentHubHost.HasDvd) && dvdOpenItem != null)
+            dvdOpenItem.Visibility = viewModel.HasDvd ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RebuildCards()
@@ -133,8 +148,12 @@ public sealed partial class HubHomePage : UserControl
         flyout.Items.Add(CreateCommandItem(Strings.Get("Hub_Home_Menu_OpenFolder"), "\uE838", viewModel.OpenFolderCommand));
         flyout.Items.Add(CreateCommandItem(Strings.Get("Hub_Home_Menu_OpenUrl"), "\uE774", viewModel.RequestStreamCommand));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(CreateCommandItem(Strings.Get("Hub_Home_Menu_AudioCd"), "\uF414", viewModel.OpenAudioCdCommand));
-        flyout.Items.Add(CreateCommandItem(Strings.Get("Hub_Home_Menu_Dvd"), "\uE958", viewModel.OpenDvdCommand));
+        audioCdOpenItem = CreateCommandItem(Strings.Get("Hub_Home_Menu_AudioCd"), "\uF414", viewModel.OpenAudioCdCommand);
+        dvdOpenItem = CreateCommandItem(Strings.Get("Hub_Home_Menu_Dvd"), "\uE958", viewModel.OpenDvdCommand);
+        audioCdOpenItem.Visibility = viewModel.HasAudioCd ? Visibility.Visible : Visibility.Collapsed;
+        dvdOpenItem.Visibility = viewModel.HasDvd ? Visibility.Visible : Visibility.Collapsed;
+        flyout.Items.Add(audioCdOpenItem);
+        flyout.Items.Add(dvdOpenItem);
         flyout.Opening += (_, _) => _ = viewModel.RefreshDiscAvailabilityAsync();
         return flyout;
     }
@@ -201,5 +220,22 @@ public sealed partial class HubHomePage : UserControl
     private void OnItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is LibraryHubEntry entry) entry.OpenCommand?.Execute(null);
+    }
+
+    private void OnRecentRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (e.OriginalSource is not FrameworkElement { DataContext: LibraryHubEntry entry }) return;
+        var kind = videoCards.Contains(entry) ? LibraryHubKind.Videos : LibraryHubKind.Songs;
+        var recentItem = viewModel.RecentlyPlayed.FirstOrDefault(item => item.Path == entry.Paths[0]);
+        var removeRecent = new MenuFlyoutItem
+        {
+            Text = Strings.Get("Menu_RemoveFromRecent.Text"),
+            Icon = new FontIcon { Glyph = "\uE74D" },
+        };
+        removeRecent.Click += (_, _) =>
+        {
+            if (recentItem is not null) viewModel.RemoveRecentlyPlayed(recentItem);
+        };
+        LibraryContextMenu.Show(e.OriginalSource, RecentList, e.GetPosition(RecentList), kind, viewModel, null, null, removeRecent);
     }
 }

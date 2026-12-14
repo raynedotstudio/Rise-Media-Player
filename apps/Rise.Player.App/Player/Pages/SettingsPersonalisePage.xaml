@@ -156,7 +156,7 @@
 
         <TextBlock x:Name="SubtitlesHeader" x:FieldModifier="internal" Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_Subtitles" />
 
-        <Border x:Name="SubtitlePreviewHost" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" CornerRadius="6" Padding="12" HorizontalAlignment="Stretch" MinHeight="110" Margin="0,0,0,8">
+        <Border x:Name="SubtitlePreviewHost" Background="{ThemeResource AccentAAFillColorDefaultBrush}" CornerRadius="6" Padding="12" HorizontalAlignment="Stretch" MinHeight="110" Margin="0,0,0,8">
             <Border x:Name="SubtitlePreviewBox" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="8" CornerRadius="6">
                 <Grid>
                     <TextBlock x:Name="SubtitlePreviewShadow" Text="Every time God closes a door, he opens up the opportunity for a much bigger wedding venue." TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">

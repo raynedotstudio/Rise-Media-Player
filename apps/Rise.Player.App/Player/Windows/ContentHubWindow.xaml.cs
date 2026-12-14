@@ -39,6 +39,7 @@ public sealed partial class ContentHubWindow : Window
     private readonly Stack<UserControl> hubBackStack = new();
     private HubGenresPage? hubGenresPage;
     private HubVideosPage? hubVideosPage;
+    private HubPlaylistsPage? hubPlaylistsPage;
     private List<SidebarSection> layout = new();
     private double paneWidth = DefaultPaneWidth;
     private double dragStartWidth = DefaultPaneWidth;
@@ -409,6 +410,8 @@ public sealed partial class ContentHubWindow : Window
                 ShowHubPage(ref hubVideosPage, () => new HubVideosPage(viewModel, hubSettings));
                 break;
             case "playlists":
+                ShowHubPage(ref hubPlaylistsPage, CreatePlaylistsPage);
+                break;
             case "devices":
             case "network":
                 ShowComingSoon();
@@ -500,6 +503,19 @@ public sealed partial class ContentHubWindow : Window
         return page;
     }
 
+    private HubPlaylistsPage CreatePlaylistsPage()
+    {
+        var page = new HubPlaylistsPage(viewModel);
+        page.PlaylistOpened += (_, playlist) => OpenPlaylistPage(playlist);
+        return page;
+    }
+
+    private void OpenPlaylistPage(SavedPlaylist playlist)
+    {
+        var details = new HubPlaylistDetailsPage(viewModel, hubSettings, playlist);
+        ShowHubContent(details, pushCurrent: true);
+    }
+
     private HubAlbumsPage CreateAlbumsPage()
     {
         var page = new HubAlbumsPage(viewModel, hubSettings);
@@ -535,7 +551,7 @@ public sealed partial class ContentHubWindow : Window
 
     // Album entries are built from the library index once per lookup, not once per callback.
     private IReadOnlyList<LibraryHubEntry> Albums() =>
-        LibraryHubEntries.Build(LibraryHubKind.Albums, viewModel.LibraryIndexer.Items);
+        LibraryHubEntries.Build(LibraryHubKind.Albums, viewModel.LibraryIndexer.Items, LibraryHiddenStore.Paths);
 
     private void ShowHubPage<T>(ref T? page, Func<T> create) where T : UserControl
     {
@@ -551,7 +567,7 @@ public sealed partial class ContentHubWindow : Window
         if (content is not HubArtistDetailsPage) ClearArtistTint();
         if (content is not (HubArtistDetailsPage or AlbumDetailsPage)) ClearAdaptiveTheme();
         HubNav.IsBackEnabled = hubBackStack.Count > 0;
-        ShowChrome(homeVisible: false, showHubTitle: content is not (HubArtistDetailsPage or AlbumDetailsPage));
+        ShowChrome(homeVisible: false, showHubTitle: content is not (HubArtistDetailsPage or AlbumDetailsPage or HubPlaylistDetailsPage));
         PlayPageTransition(content, forward);
     }
 
