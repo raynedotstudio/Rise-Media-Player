@@ -19,10 +19,10 @@ namespace Rise.App.Player;
 public static class LibraryContextMenu
 {
     // Shows the menu for the item under the pointer. The item's container carries the entry as its DataContext.
-    public static void Show(object? originalSource, UIElement anchor, Point position, LibraryHubKind kind, IContentHubHost viewModel, Action<string>? showAlbum, Action<string>? showArtist, params MenuFlyoutItemBase[] extraItems)
+    public static void Show(object? originalSource, UIElement anchor, Point position, LibraryHubKind kind, IContentHubHost viewModel, Action<string>? showAlbum, Action<string>? showArtist, Action? removeFromRecent = null, params MenuFlyoutItemBase[] extraItems)
     {
         if (FindEntry(originalSource) is not { } entry) return;
-        var flyout = Build(entry, kind, viewModel, showAlbum, showArtist, anchor.XamlRoot);
+        var flyout = Build(entry, kind, viewModel, showAlbum, showArtist, anchor.XamlRoot, removeFromRecent);
         for (var i = 0; i < extraItems.Length; i++) flyout.Items.Insert(i, extraItems[i]);
         if (extraItems.Length > 0) flyout.Items.Insert(extraItems.Length, new MenuFlyoutSeparator());
         flyout.ShowAt(anchor, new FlyoutShowOptions { Position = position });
@@ -37,7 +37,7 @@ public static class LibraryContextMenu
         return null;
     }
 
-    private static MenuFlyout Build(LibraryHubEntry entry, LibraryHubKind kind, IContentHubHost viewModel, Action<string>? showAlbum, Action<string>? showArtist, XamlRoot xamlRoot)
+    private static MenuFlyout Build(LibraryHubEntry entry, LibraryHubKind kind, IContentHubHost viewModel, Action<string>? showAlbum, Action<string>? showArtist, XamlRoot xamlRoot, Action? removeFromRecent)
     {
         var flyout = new MenuFlyout();
         var isVideo = kind == LibraryHubKind.Videos;
@@ -81,7 +81,7 @@ public static class LibraryContextMenu
         if (isArtist) flyout.Items.Add(Disabled(Strings.Get("Menu_ArtistProperties.Text"), "\uE946"));
         flyout.Items.Add(new MenuFlyoutSeparator());
         if (isSong || isVideo) flyout.Items.Add(MoreOptionsSubMenu(entry, viewModel));
-        flyout.Items.Add(RemoveSubMenu(entry, viewModel, xamlRoot));
+        flyout.Items.Add(RemoveSubMenu(entry, viewModel, xamlRoot, removeFromRecent));
         RemoveRedundantSeparators(flyout);
         return flyout;
     }
@@ -157,9 +157,14 @@ public static class LibraryContextMenu
     }
 
     // Hide keeps the files on disk and only removes them from the library. Delete sends them to the Recycle Bin after confirmation.
-    private static MenuFlyoutSubItem RemoveSubMenu(LibraryHubEntry entry, IContentHubHost viewModel, XamlRoot xamlRoot)
+    private static MenuFlyoutSubItem RemoveSubMenu(LibraryHubEntry entry, IContentHubHost viewModel, XamlRoot xamlRoot, Action? removeFromRecent)
     {
         var remove = new MenuFlyoutSubItem { Text = Strings.Get("Menu_Remove.Text"), Icon = new FontIcon { Glyph = "\uE74D" } };
+        if (removeFromRecent is not null)
+        {
+            remove.Items.Add(Item(Strings.Get("Menu_RemoveFromRecent.Text"), "\uE74D", removeFromRecent));
+            remove.Items.Add(new MenuFlyoutSeparator());
+        }
         remove.Items.Add(Item(Strings.Get("Menu_HideFromLibrary.Text"), "\uED1A", () => viewModel.HideFiles(entry.Paths)));
         remove.Items.Add(Item(Strings.Get("Menu_DeleteFiles.Text"), "\uE74D", () => viewModel.Run(() => ConfirmAndDeleteAsync(entry, viewModel, xamlRoot))));
         return remove;

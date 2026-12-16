@@ -8,5 +8,6 @@
 
         <ResourceDictionary Source="ms-appx:///Player/Controls/ContentUnavailableView_themeresources.xaml" />
         <ResourceDictionary Source="ms-appx:///Player/Controls/ContentUnavailableView.xaml" />
+        <ResourceDictionary Source="ms-appx:///Player/Controls/OpacityMaskView.xaml" />
     </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

@@ -22,22 +22,16 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="ImportButton" Click="OnImportClick">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="16" Glyph="&#xE8E5;" />
-                        <TextBlock x:Uid="Playlists_Import" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="NewPlaylistButton" Click="OnNewPlaylistClick">
+                <Button x:Name="NewPlaylistButton" Click="OnNewPlaylistClick" Style="{ThemeResource AccentButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="16" Glyph="&#xE710;" />
                         <TextBlock x:Uid="Playlists_New" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="ExportQueueButton" Click="OnExportQueueClick">
+                <Button x:Name="ImportButton" Click="OnImportClick">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="16" Glyph="&#xEDE1;" />
-                        <TextBlock x:Uid="Playlists_ExportQueue" />
+                        <FontIcon FontSize="16" Glyph="&#xE8E5;" />
+                        <TextBlock x:Uid="Playlists_Import" />
                     </StackPanel>
                 </Button>
             </StackPanel>

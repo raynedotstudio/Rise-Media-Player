@@ -1,7 +1,8 @@
 <UserControl x:Class="Rise.App.Player.SettingsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:local="using:Rise.App.Player">
 
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
@@ -9,54 +10,22 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <NavigationView
-            x:Name="SettingsNavView"
-            Grid.Row="0"
-            IsBackButtonVisible="Collapsed"
-            IsSettingsVisible="False"
-            PaneDisplayMode="Top"
-            SelectionChanged="OnSettingsNavSelectionChanged">
-            <NavigationView.Resources>
-                <!-- Remove NavigationView content border -->
-                <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0,0,0,0</Thickness>
-                <!-- Remove TopNavGrid side margins -->
-                <Thickness x:Key="TopNavigationViewTopNavGridMargin">0,0</Thickness>
-                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
-                <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
-            </NavigationView.Resources>
-            <NavigationView.PaneHeader>
-                <TextBlock x:Name="SettingsTitle" Margin="0,0,0,0" FontSize="32" FontWeight="SemiBold" OpticalMarginAlignment="TrimSideBearings" x:Uid="Settings_Title" />
-            </NavigationView.PaneHeader>
-            <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="LibrarySegment" Tag="0">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEA69;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="PlaybackSegment" Tag="1">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE768;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="PersonaliseSegment" Tag="2">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE771;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.MenuItems>
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Name="ExtensionsSegment" Tag="4">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEA86;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="AboutSegment" Tag="3">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE946;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.FooterMenuItems>
-        </NavigationView>
+        <StackPanel Grid.Row="0" Spacing="12">
+            <TextBlock x:Name="SettingsTitle" FontSize="32" FontWeight="SemiBold" OpticalMarginAlignment="TrimSideBearings" x:Uid="Settings_Title" />
+            <controls:TokenView
+                x:Name="SettingsTokenView"
+                SelectionMode="Single"
+                SelectionChanged="OnSettingsTokenViewSelectionChanged">
+                <controls:TokenView.ItemTemplate>
+                    <DataTemplate x:DataType="local:SettingsSegment">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="14" />
+                            <TextBlock Text="{x:Bind Label}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </controls:TokenView.ItemTemplate>
+            </controls:TokenView>
+        </StackPanel>
 
         <ScrollViewer Grid.Row="1" Padding="0" Margin="0,12,-56,0" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
             <Grid HorizontalAlignment="Stretch" VerticalAlignment="Top">

@@ -19,7 +19,6 @@ internal static class PlayerSettings
     private const string KeyAppTheme = "App.Theme";
     private const string KeyLanguage = "App.Language";
     private const string KeyVolume = "Player.Volume";
-    private const string KeyNowPlayingBackdrop = "Player.NowPlayingBackdrop";
     private const string KeyVisualiserColourSource = "Player.VisualiserColourSource";
     private const string KeyCustomVisualiserColours = "Player.CustomVisualiserColours";
     private const string KeySidebarWidth = "Player.SidebarWidth";
@@ -84,7 +83,6 @@ internal static class PlayerSettings
     internal static readonly string[] SupportedHubMaterials = { "Tabbed", "Mica", "Acrylic" };
 
     private const string DefaultLanguage = "en-GB";
-    private const string DefaultBackdrop = "Mica";
     private const string DefaultColourSource = "AlbumArt";
     internal const string DefaultCustomColour = "#FF3B30";
     private const int DefaultCrossfadeSeconds = 3;
@@ -381,10 +379,20 @@ internal static class PlayerSettings
     // Comma-separated language codes in preference order, for mpv's alang and slang. Empty means no preference.
     internal static (string AudioLanguages, string SubtitleLanguages) LoadPreferredTrackLanguages()
     {
-        var audio = Read<string?>(KeyPreferredAudioLanguages, null, s => s) ?? "";
-        var subs = Read<string?>(KeyPreferredSubtitleLanguages, null, s => s) ?? "";
+        var defaults = DefaultPreferredTrackLanguages();
+        var audio = Read<string?>(KeyPreferredAudioLanguages, null, s => s) ?? defaults;
+        var subs = Read<string?>(KeyPreferredSubtitleLanguages, null, s => s) ?? defaults;
         return (NormaliseLanguageList(audio), NormaliseLanguageList(subs));
     }
+
+    // Ordered so the system region's English variant comes first; other regions fall back to en-GB.
+    private static string DefaultPreferredTrackLanguages() =>
+        RegionInfo.CurrentRegion.TwoLetterISORegionName switch
+        {
+            "US" => "en-US,en-CA,en-GB,en,ja",
+            "CA" => "en-CA,en-GB,en-US,en,ja",
+            _ => "en-GB,en-CA,en-US,en,ja"
+        };
 
     internal static void SavePreferredTrackLanguages(string audioLanguages, string subtitleLanguages)
     {
@@ -500,11 +508,6 @@ internal static class PlayerSettings
         Read<string?>(KeyAutoResize, null, s => s is "never" or "always" or "launch" ? s : null) ?? "never";
 
     internal static void SaveAutoResize(string mode) => Write(KeyAutoResize, mode);
-
-    internal static string LoadNowPlayingBackdrop() =>
-        Read<string?>(KeyNowPlayingBackdrop, null, s => s is "Acrylic" or "Mica" or "Tabbed" ? s : null) ?? DefaultBackdrop;
-
-    internal static void SaveNowPlayingBackdrop(string backdrop) => Write(KeyNowPlayingBackdrop, backdrop);
 
     internal static (bool ShowMenu, bool ShowProperties, bool ShowConvert) LoadAmmContextMenu()
     {

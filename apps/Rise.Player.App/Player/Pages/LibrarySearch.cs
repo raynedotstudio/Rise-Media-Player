@@ -55,6 +55,24 @@ public static class LibrarySearch
         return sections;
     }
 
+    // Which sections have any match for the query, regardless of the active filter. Drives which filter tokens are enabled.
+    public static IReadOnlySet<LibrarySearchFilter> AvailableFilters(
+        IReadOnlyDictionary<LibrarySearchFilter, IReadOnlyList<LibraryHubEntry>> entries,
+        string query)
+    {
+        var term = query.Trim();
+        // Nothing to match against yet, so every filter stays enabled.
+        if (term.Length == 0) return Enum.GetValues<LibrarySearchFilter>().ToHashSet();
+
+        var available = new HashSet<LibrarySearchFilter>();
+        foreach (var (section, _) in SectionKinds)
+        {
+            if (entries.TryGetValue(section, out var all) && all.Any(e => Matches(e, term))) available.Add(section);
+        }
+        if (available.Count > 0) available.Add(LibrarySearchFilter.All);
+        return available;
+    }
+
     private static readonly (LibrarySearchFilter Section, LibraryHubKind Kind)[] SectionKinds =
     {
         (LibrarySearchFilter.Songs, LibraryHubKind.Songs),

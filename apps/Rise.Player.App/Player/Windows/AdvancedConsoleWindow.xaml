@@ -1,0 +1,77 @@
+<Window x:Class="Rise.App.Player.AdvancedConsoleWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Rise.App.Player"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    x:Uid="AdvancedConsoleWindow">
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <controls:TitleBar
+            x:Name="ConsoleTitleBar"
+            x:Uid="ContentHub_TitleBar"
+            Height="48"
+            FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+            DisplayMode="Tall">
+            <controls:TitleBar.Icon>
+                <BitmapIcon UriSource="ms-appx:///Assets/App/App.ico" ShowAsMonochrome="False" />
+            </controls:TitleBar.Icon>
+        </controls:TitleBar>
+
+        <ScrollViewer Grid.Row="1" Padding="24" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8">
+                <TextBlock x:Uid="Advanced_Title" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                <TextBlock x:Uid="Advanced_Warning" TextWrapping="Wrap" />
+                <TextBox x:Uid="Advanced_Command" Text="{x:Bind ViewModel.AdvancedCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Command="{x:Bind ViewModel.ExecuteAdvancedInputCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE768;" />
+                        <TextBlock x:Uid="Advanced_Run" />
+                    </StackPanel>
+                </Button>
+                <TextBox x:Uid="Advanced_Property" Text="{x:Bind ViewModel.AdvancedProperty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Uid="Advanced_Value" Text="{x:Bind ViewModel.AdvancedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Command="{x:Bind ViewModel.ReadAdvancedInputCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8A5;" />
+                            <TextBlock x:Uid="Advanced_Read" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.WriteAdvancedInputCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE74E;" />
+                            <TextBlock x:Uid="Advanced_Set" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="property-list">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8A5;" />
+                            <TextBlock x:Uid="Advanced_Properties" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="command-list">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE756;" />
+                            <TextBlock x:Uid="Advanced_Commands" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="options">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE713;" />
+                            <TextBlock x:Uid="Advanced_Options" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock x:Uid="Advanced_Help" TextWrapping="Wrap" />
+                <TextBox x:Uid="Advanced_Result" Text="{x:Bind ViewModel.AdvancedOutput, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="100" MaxHeight="220" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

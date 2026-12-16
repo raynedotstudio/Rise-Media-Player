@@ -70,6 +70,8 @@ internal static class PlayerHostServices
         services["host.invokeFirst"] = payload =>
             ExtensionRegistry.InvokeFirst(Str(payload, "request"), Get(payload, "payload"));
 
+        services[PlayerEvents.WindowBackdropRequest] = _ => Task.FromResult<JsonElement?>(Json(PlayerSettingsStore.Instance.HubMaterial));
+
         services["host.convert"] = ConvertAsync;
         services["host.convertCancel"] = payload =>
         {

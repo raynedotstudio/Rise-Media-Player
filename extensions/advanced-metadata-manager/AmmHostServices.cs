@@ -17,7 +17,18 @@ public sealed class AmmHostServices
     {
         this.host = host;
         host.Subscribe("host.convertProgress", OnConvertProgress);
+        host.Subscribe("player.windowBackground", payload => WindowBackdropChanged?.Invoke(AsString(payload) ?? "Mica"));
     }
+
+    // The player's window background ("Tabbed", "Mica" or "Acrylic"). Defaults to Mica when the player does not answer.
+    public async Task<string> GetWindowBackdropAsync()
+    {
+        var result = await host.Request("host.windowBackdrop", null);
+        return AsString(result) ?? "Mica";
+    }
+
+    // Fires with the new window background whenever the player changes it.
+    public event Action<string>? WindowBackdropChanged;
 
     public async Task<byte[]?> PickArtworkAsync()
     {

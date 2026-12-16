@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using Rise.App.Player.Extensions;
 using Rise.App.Player.Services;
@@ -27,8 +28,63 @@ public sealed partial class SettingsExtensionsPage : UserControl
         }
     }
 
+    internal PlayerViewModel PlayerViewModel
+    {
+        set
+        {
+            AddPluginCard.Command = value.AddMpvPluginCommand;
+            OpenPluginsFolderCard.Command = value.OpenMpvPluginsFolderCommand;
+            value.MpvPluginsChanged += (_, _) => RebuildMpvPlugins();
+        }
+    }
+
     // Loads the list each time the page is shown, so it reflects installs and removals made elsewhere.
-    internal void Refresh() => viewModel.Run(viewModel.RefreshAsync);
+    internal void Refresh()
+    {
+        viewModel.Run(viewModel.RefreshAsync);
+        RebuildMpvPlugins();
+    }
+
+    private void RebuildMpvPlugins()
+    {
+        MpvPluginsList.Children.Clear();
+        foreach (var path in MpvPluginStore.ListPlugins())
+        {
+            var card = new MpvPluginCard(path);
+            card.RemoveRequested += OnRemovePluginRequested;
+            MpvPluginsList.Children.Add(card);
+        }
+    }
+
+    private void OnRemovePluginRequested(object? sender, string path)
+    {
+        _ = RemovePluginAsync(path);
+    }
+
+    private async Task RemovePluginAsync(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        var confirm = new ContentDialog
+        {
+            Title = Strings.Get("Settings_RemoveExtensionConfirm.Title"),
+            Content = Strings.Format("Settings_RemoveExtensionConfirm.Content", fileName),
+            PrimaryButtonText = Strings.Get("Settings_RemoveExtensionConfirm.PrimaryButtonText"),
+            CloseButtonText = Strings.Get("Settings_RemoveExtensionConfirm.CloseButtonText"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+
+        try
+        {
+            MpvPluginStore.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            await ErrorDialog.ShowAsync(XamlRoot, ex);
+        }
+        RebuildMpvPlugins();
+    }
 
     private void OnImportLocalClick(object sender, RoutedEventArgs e)
     {

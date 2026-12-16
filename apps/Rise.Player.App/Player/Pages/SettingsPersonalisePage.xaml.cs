@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using CommunityToolkit.WinUI.Controls;
 using System;
 using System.Collections.Generic;
@@ -18,6 +19,7 @@ namespace Rise.App.Player;
 public sealed partial class SettingsPersonalisePage : UserControl
 {
     private bool initializing;
+    private Brush? accentPreviewBackground;
 
     private readonly Dictionary<TransportSection, ObservableCollection<TransportChip>> layoutItems = new();
     private TransportControl? draggedLayoutControl;
@@ -58,19 +60,18 @@ public sealed partial class SettingsPersonalisePage : UserControl
         initializing = true;
         try
         {
-            ThemeCard.SelectedTheme = Preferences.Theme.ToString();
-            AdaptiveThemeCard.IsOn = Preferences.AdaptiveAppTheme;
-            SelectByTag(HubMaterialCombo, Preferences.HubMaterial);
+            ComboBoxTagHelper.SelectByTag(ThemeCombo, Preferences.Theme.ToString(), selectFirstWhenMissing: true);
+            AdaptiveThemeToggle.IsOn = Preferences.AdaptiveAppTheme;
+            ComboBoxTagHelper.SelectByTag(WindowBackgroundCombo, Preferences.HubMaterial, selectFirstWhenMissing: true);
             WindowGlazeToggle.IsOn = Preferences.WindowGlazeEnabled;
-            SelectByTag(BackdropCombo, Preferences.NowPlayingBackdrop);
             NoticePositionCard.IsAtBottom = Preferences.NoticeAtBottom;
             NoticeTimeoutBox.Value = Preferences.NoticeTimeoutSeconds;
             ShowControlsWhenPausedToggle.IsOn = Preferences.ControlsShowWhenPaused;
             StartInContentHubToggle.IsOn = Preferences.StartInContentHub;
-            SelectByTag(DismissControlsCombo, Preferences.ControlsDismissSeconds.ToString());
-            SelectByTag(VisualisationCombo, ViewModel.Visualisation.ToString());
+            ComboBoxTagHelper.SelectByTag(DismissControlsCombo, Preferences.ControlsDismissSeconds.ToString(), selectFirstWhenMissing: true);
+            ComboBoxTagHelper.SelectByTag(VisualisationCombo, ViewModel.Visualisation.ToString(), selectFirstWhenMissing: true);
             VisualiserModeToggle.IsOn = ViewModel.VisualiserMode;
-            SelectByTag(VisualiserColourSourceCombo, Preferences.VisualiserColourSource);
+            ComboBoxTagHelper.SelectByTag(VisualiserColourSourceCombo, Preferences.VisualiserColourSource, selectFirstWhenMissing: true);
             RebuildCustomColourSwatches();
             SyncSubtitleControls(Settings.SubtitleStyle);
             SyncSidebarToggles();
@@ -109,7 +110,8 @@ public sealed partial class SettingsPersonalisePage : UserControl
             (SidebarPlaylistsToggle, SidebarPlaylistsCard, "playlists"),
             (SidebarDevicesToggle, SidebarDevicesCard, "devices"),
             (SidebarNetworkToggle, SidebarNetworkCard, "network"),
-            (SidebarAudioCdToggle, SidebarAudioCdCard, "cd"));
+            (SidebarAudioCdToggle, SidebarAudioCdCard, "cd"),
+            (SidebarSearchToggle, SidebarSearchCard, "search"));
         SetSidebarSection(layout, SidebarLayout.SectionMusic, SidebarMusicToggle, SidebarMusicExpander, SidebarMusicHeaderToggle,
             (SidebarSongsToggle, SidebarSongsCard, "songs"),
             (SidebarAlbumsToggle, SidebarAlbumsCard, "albums"),
@@ -175,6 +177,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
         "devices" => SidebarDevicesToggle,
         "network" => SidebarNetworkToggle,
         "cd" => SidebarAudioCdToggle,
+        "search" => SidebarSearchToggle,
         "songs" => SidebarSongsToggle,
         "albums" => SidebarAlbumsToggle,
         "artists" => SidebarArtistsToggle,
@@ -235,8 +238,8 @@ public sealed partial class SettingsPersonalisePage : UserControl
                 if (control != TransportControl.Time || !ViewModel.TimeOnSeekBar) items.Add(TransportChip.For(control));
         }
         PresetPicker.SelectedItem = ViewModel.TransportPreset;
-        TimeOnSeekBarCheck.IsChecked = ViewModel.TimeOnSeekBar;
-        ShuffleRepeatInQueueCheck.IsChecked = ViewModel.ShuffleRepeatInQueue;
+        TimeOnSeekBarCheck.IsOn = ViewModel.TimeOnSeekBar;
+        ShuffleRepeatInQueueCheck.IsOn = ViewModel.ShuffleRepeatInQueue;
     }
 
     // The position, among the other chips in reading order, that the pointer is in front of.
@@ -261,10 +264,10 @@ public sealed partial class SettingsPersonalisePage : UserControl
     }
 
     private void OnTimeOnSeekBarClick(object sender, RoutedEventArgs e) =>
-        ViewModel.SetTimeOnSeekBar(TimeOnSeekBarCheck.IsChecked == true);
+        ViewModel.SetTimeOnSeekBar(TimeOnSeekBarCheck.IsOn);
 
     private void OnShuffleRepeatInQueueClick(object sender, RoutedEventArgs e) =>
-        ViewModel.SetShuffleRepeatInQueue(ShuffleRepeatInQueueCheck.IsChecked == true);
+        ViewModel.SetShuffleRepeatInQueue(ShuffleRepeatInQueueCheck.IsOn);
 
     internal event Action? SubtitleOptionsRequested;
 
@@ -280,18 +283,18 @@ public sealed partial class SettingsPersonalisePage : UserControl
         VisualiserSection.Opacity = visualiserInstalled ? 1 : 0.4;
     }
 
-    private void OnThemeSelected(string tag)
+    private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (initializing || !Enum.TryParse<ElementTheme>(tag, out var theme)) return;
+        if (initializing || ThemeCombo.SelectedItem is not ComboBoxItem { Tag: string tag } || !Enum.TryParse<ElementTheme>(tag, out var theme)) return;
         Preferences.Theme = theme;
         ThemeChanged?.Invoke(theme);
     }
 
     internal event Action<ElementTheme>? ThemeChanged;
 
-    private void OnHubMaterialSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnWindowBackgroundSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (initializing || HubMaterialCombo.SelectedItem is not ComboBoxItem item) return;
+        if (initializing || WindowBackgroundCombo.SelectedItem is not ComboBoxItem item) return;
         var tag = item.Tag?.ToString();
         if (string.IsNullOrEmpty(tag)) return;
         Preferences.HubMaterial = tag;
@@ -301,17 +304,6 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         if (initializing) return;
         Preferences.WindowGlazeEnabled = WindowGlazeToggle.IsOn;
-    }
-
-    private void OnBackdropSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (initializing || BackdropCombo.SelectedItem is not ComboBoxItem item) return;
-        var tag = item.Tag?.ToString();
-        if (!string.IsNullOrEmpty(tag))
-        {
-            Preferences.NowPlayingBackdrop = tag;
-            ViewModel.NotifyBackdropChanged();
-        }
     }
 
     private void OnNoticePositionChanged(object sender, EventArgs e)
@@ -374,10 +366,10 @@ public sealed partial class SettingsPersonalisePage : UserControl
         ViewModel.VisualiserMode = VisualiserModeToggle.IsOn;
     }
 
-    private void OnAdaptiveThemeChanged(object sender, EventArgs e)
+    private void OnAdaptiveThemeToggled(object sender, RoutedEventArgs e)
     {
         if (initializing) return;
-        Preferences.AdaptiveAppTheme = AdaptiveThemeCard.IsOn;
+        Preferences.AdaptiveAppTheme = AdaptiveThemeToggle.IsOn;
     }
 
     private void OnVisualiserColourSourceChanged(object sender, SelectionChangedEventArgs e)
@@ -397,7 +389,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
         for (var i = 0; i < colours.Count; i++)
         {
             var index = i;
-            var colour = new SolidColorBrush(ParseHexColor(colours[i]));
+            var colour = new SolidColorBrush(SubtitleStyling.ParseColour(colours[i]));
             var swatch = new Button
             {
                 Padding = new Thickness(0),
@@ -438,42 +430,24 @@ public sealed partial class SettingsPersonalisePage : UserControl
         }
     }
 
-    private void OpenCustomColourPicker(int index, Button anchor)
-    {
-        var colours = Settings.CustomVisualiserColours;
-        var picker = new ColorPicker
-        {
-            IsAlphaEnabled = false,
-            IsColorChannelTextInputVisible = false,
-            IsHexInputVisible = true,
-            Color = ParseHexColor(colours[index]),
-        };
-        var flyout = new Flyout { Content = picker };
-        picker.ColorChanged += (_, args) =>
-            Settings.SetCustomColour(index, $"#{args.NewColor.R:X2}{args.NewColor.G:X2}{args.NewColor.B:X2}");
-        flyout.ShowAt(anchor);
-    }
+    private void OpenCustomColourPicker(int index, Button anchor) =>
+        HexColourPicker.Show(anchor, Settings.CustomVisualiserColours[index], hex => Settings.SetCustomColour(index, hex));
 
-    private static Color ParseHexColor(string hex)
-    {
-        var text = hex.TrimStart('#');
-        return Color.FromArgb(0xFF,
-            Convert.ToByte(text[..2], 16),
-            Convert.ToByte(text[2..4], 16),
-            Convert.ToByte(text[4..6], 16));
-    }
-
-    internal static void SelectByTag(ComboBox combo, string tag)
-    {
-        foreach (var item in combo.Items.OfType<ComboBoxItem>())
+    private void PickSubtitleColour(ComboBox combo, object sender) =>
+        HexColourPicker.Show((FrameworkElement)sender, (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? "#FFFFFF", hex =>
         {
-            if (item.Tag?.ToString() == tag)
-            {
-                combo.SelectedItem = item;
-                return;
-            }
-        }
-    }
+            var wasInitializing = initializing;
+            initializing = true;
+            try { FillColourCombo(combo, hex); }
+            finally { initializing = wasInitializing; }
+            SaveSubtitleFromControls();
+        });
+
+    private void OnSubtitleTextColourPickClick(object sender, RoutedEventArgs e) => PickSubtitleColour(SubtitleTextColourCombo, sender);
+
+    private void OnSubtitleOutlineColourPickClick(object sender, RoutedEventArgs e) => PickSubtitleColour(SubtitleOutlineColourCombo, sender);
+
+    private void OnSubtitleBackgroundColourPickClick(object sender, RoutedEventArgs e) => PickSubtitleColour(SubtitleBackgroundColourCombo, sender);
 
     private static readonly (string Name, string Hex)[] SubtitleColours =
     [
@@ -511,7 +485,9 @@ public sealed partial class SettingsPersonalisePage : UserControl
     private void UpdateSubtitleDependentControls()
     {
         SubtitleOutlineColourCombo.IsEnabled = SubtitleOutlineToggle.IsOn;
+        SubtitleOutlineColourPickButton.IsEnabled = SubtitleOutlineToggle.IsOn;
         SubtitleBackgroundColourCombo.IsEnabled = SubtitleBackgroundToggle.IsOn;
+        SubtitleBackgroundColourPickButton.IsEnabled = SubtitleBackgroundToggle.IsOn;
         SubtitleBackgroundOpacitySlider.IsEnabled = SubtitleBackgroundToggle.IsOn;
     }
 
@@ -560,6 +536,9 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         combo.Items.Clear();
         foreach (var (name, value) in SubtitleColours) combo.Items.Add(new ComboBoxItem { Content = name, Tag = value });
+        // Custom colours chosen with the picker aren't in the preset list; show them as their hex value.
+        if (!SubtitleColours.Any(c => string.Equals(c.Hex, hex, StringComparison.OrdinalIgnoreCase)))
+            combo.Items.Add(new ComboBoxItem { Content = hex, Tag = hex });
         ComboBoxTagHelper.SelectByTag(combo, hex);
     }
 
@@ -603,6 +582,18 @@ public sealed partial class SettingsPersonalisePage : UserControl
             CornerRadius: (int)SubtitleCornerRadiusSlider.Value,
             BlurRadius: (int)SubtitleBlurSlider.Value,
             FontFamily: (SubtitleFontCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty);
+    }
+
+    // Switches the preview backdrop between the accent colour and the sample picture. Preview only; it isn't saved.
+    private void OnSubtitlePreviewBackgroundChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Fires while the XAML is still loading (SelectedIndex="0"), before later elements are assigned.
+        if (SubtitlePreviewHost is null) return;
+        var showPicture = SubtitlePreviewBackgroundSegments.SelectedItem is SegmentedItem { Tag: "Picture" };
+        accentPreviewBackground ??= SubtitlePreviewHost.Background;
+        SubtitlePreviewHost.Background = showPicture
+            ? new ImageBrush { ImageSource = new BitmapImage(new Uri("ms-appx:///Assets/App/SubtitlesBG.png")), Stretch = Stretch.UniformToFill }
+            : accentPreviewBackground;
     }
 
     // Mirrors PlayerPage.ApplySubtitleOverlayStyle so the preview matches the rendered overlay.

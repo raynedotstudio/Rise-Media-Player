@@ -19,4 +19,7 @@ internal static class PlayerEvents
     internal const string OpenSettingsService = "player.openSettings";
     // Request an extension handles to declare that it provides the sidebar.
     internal const string SidebarCapability = "player.sidebar";
+    // Current window background ("Tabbed", "Mica" or "Acrylic"), requested by extensions that open their own windows.
+    internal const string WindowBackdropRequest = "host.windowBackdrop";
+    internal const string WindowBackgroundChanged = "player.windowBackground";
 }

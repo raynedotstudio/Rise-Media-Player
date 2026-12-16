@@ -24,8 +24,32 @@
             <Grid.RenderTransform>
                 <TranslateTransform x:Name="HeroImageOffset" />
             </Grid.RenderTransform>
-            <Image x:Name="HeroImage" Opacity="0.15" Stretch="UniformToFill" VerticalAlignment="Top" />
-            <MediaPlayerElement x:Name="HeroVideo" Opacity="0.15" AreTransportControlsEnabled="False" VerticalAlignment="Top" Stretch="UniformToFill" Visibility="Collapsed" />
+            <local:OpacityMaskView x:Name="HeroMaskView">
+                <local:OpacityMaskView.Content>
+                    <Image x:Name="HeroImage" Opacity="0.15" Stretch="UniformToFill" Visibility="Collapsed" />
+                </local:OpacityMaskView.Content>
+                <local:OpacityMaskView.OpacityMask>
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="White" Offset="0" />
+                                <GradientStop Color="Transparent" Offset="1" />
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                </local:OpacityMaskView.OpacityMask>
+            </local:OpacityMaskView>
+            <MediaPlayerElement x:Name="HeroVideo" Opacity="0.3" Stretch="UniformToFill" AreTransportControlsEnabled="False" Visibility="Collapsed" />
+            <Rectangle x:Name="HeroVideoFade" Visibility="Collapsed" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" IsHitTestVisible="False">
+                <Rectangle.Fill>
+                    <LinearGradientBrush x:Name="HeroVideoFadeBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Offset="0.00" />
+                        <GradientStop Offset="0.35" />
+                        <GradientStop Offset="0.65" />
+                        <GradientStop Offset="1.00" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
             <Rectangle x:Name="HeroFade">
                 <Rectangle.Fill>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">

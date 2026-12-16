@@ -11,9 +11,6 @@
         <ToggleSwitch x:Name="EnabledToggle" x:FieldModifier="internal" Toggled="OnToggled" />
         <controls:SettingsExpander.Items>
             <controls:SettingsCard x:Uid="Settings_CrossfadeLength">
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE916;" />
-                </controls:SettingsCard.HeaderIcon>
                 <ComboBox x:Name="LengthCombo" x:FieldModifier="internal" MinWidth="120" SelectionChanged="OnLengthChanged" />
             </controls:SettingsCard>
         </controls:SettingsExpander.Items>

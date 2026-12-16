@@ -82,23 +82,28 @@
                 </controls:SettingsExpander.HeaderIcon>
                 <ToggleSwitch x:Name="LyricsInternetToggle" x:FieldModifier="internal" IsOn="{x:Bind Lyrics.IsInternetFallbackEnabled, Mode=TwoWay}" />
                 <controls:SettingsExpander.Items>
-                    <controls:SettingsCard x:Uid="Settings_LyricsUnison">
-                        <CheckBox IsChecked="{x:Bind Lyrics.IsUnisonEnabled, Mode=TwoWay}" />
-                    </controls:SettingsCard>
-                    <controls:SettingsCard x:Uid="Settings_LyricsLrclib">
-                        <CheckBox IsChecked="{x:Bind Lyrics.IsLrclibEnabled, Mode=TwoWay}" />
+                    <controls:SettingsCard x:Uid="Settings_LyricsProviders">
+                        <Button x:Name="ManageLyricsProvidersButton" x:Uid="Settings_ManageLyricsProvidersButton" Click="OnManageLyricsProvidersClick" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_LyricsInternetUntimed">
                         <ToggleSwitch IsOn="{x:Bind Lyrics.IsInternetUntimedEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_LyricsEmbed">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8F1;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch IsOn="{x:Bind Lyrics.IsEmbedEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
+
+            <ContentDialog x:Name="LyricsProvidersDialog" x:Uid="Settings_LyricsProvidersDialog" CloseButtonText="">
+                <StackPanel Spacing="2">
+                    <controls:SettingsCard x:Uid="Settings_LyricsUnison">
+                        <ToggleSwitch IsOn="{x:Bind Lyrics.IsUnisonEnabled, Mode=TwoWay}" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_LyricsLrclib">
+                        <ToggleSwitch IsOn="{x:Bind Lyrics.IsLrclibEnabled, Mode=TwoWay}" />
+                    </controls:SettingsCard>
+                </StackPanel>
+            </ContentDialog>
         </StackPanel>
 
         <!-- Streaming -->
@@ -142,41 +147,6 @@
                 x:Uid="Settings_OpenEqualiser"
                 IsClickEnabled="True"
                >
-            </controls:SettingsCard>
-        </StackPanel>
-
-        <!-- Advanced features -->
-        <StackPanel Spacing="2">
-            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAdvancedFeatures" />
-
-            <controls:SettingsCard
-                x:Name="AddPluginCard"
-                x:Uid="Settings_AddPlugin"
-                IsClickEnabled="True"
-               >
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE710;" />
-                </controls:SettingsCard.HeaderIcon>
-            </controls:SettingsCard>
-
-            <controls:SettingsCard
-                x:Name="OpenPluginsFolderCard"
-                x:Uid="Settings_OpenPluginsFolder"
-                IsClickEnabled="True"
-               >
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE838;" />
-                </controls:SettingsCard.HeaderIcon>
-            </controls:SettingsCard>
-
-            <controls:SettingsCard
-                x:Name="ConsoleCard"
-                x:Uid="Settings_Console"
-                IsClickEnabled="True"
-               >
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE756;" />
-                </controls:SettingsCard.HeaderIcon>
             </controls:SettingsCard>
         </StackPanel>
     </StackPanel>

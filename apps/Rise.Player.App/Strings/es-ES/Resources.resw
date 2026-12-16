@@ -168,20 +168,20 @@
   <data name="Settings_Language_EsES.Content" xml:space="preserve">
     <value>Español (España)</value>
   </data>
-  <data name="Settings_Backdrop.Header" xml:space="preserve">
-    <value>Fondo de reproducción actual</value>
+  <data name="Settings_WindowBackground.Header" xml:space="preserve">
+    <value>Fondo de ventana</value>
   </data>
-  <data name="Settings_Backdrop.Description" xml:space="preserve">
-    <value>Fondo de la ventana cuando no se reproducen visualizadores ni vídeos</value>
+  <data name="Settings_WindowBackground.Description" xml:space="preserve">
+    <value>Fondo usado por el centro de contenido, la reproduccion actual y todas las demas ventanas</value>
   </data>
-  <data name="Settings_Backdrop_Acrylic.Content" xml:space="preserve">
-    <value>Acrílico</value>
+  <data name="Settings_WindowBackground_Acrylic.Content" xml:space="preserve">
+    <value>Acrilico</value>
   </data>
-  <data name="Settings_Backdrop_Mica.Content" xml:space="preserve">
+  <data name="Settings_WindowBackground_Mica.Content" xml:space="preserve">
     <value>Mica</value>
   </data>
-  <data name="Settings_Backdrop_Tabbed.Content" xml:space="preserve">
-    <value>Con pestañas</value>
+  <data name="Settings_WindowBackground_Tabbed.Content" xml:space="preserve">
+    <value>Con pestanas</value>
   </data>
   <data name="Settings_NoticePosition.Header" xml:space="preserve">
     <value>Notice position</value>
@@ -258,6 +258,9 @@
   <data name="Settings_AudioDevice_Default.Text" xml:space="preserve">
     <value>Predeterminado del sistema</value>
   </data>
+  <data name="Settings_AudioDevice_None.Text" xml:space="preserve">
+    <value>No se ha detectado ningún dispositivo de salida de audio</value>
+  </data>
   <data name="Settings_PreservePitch.Description" xml:space="preserve">
     <value>Mantiene el tono de voces e instrumentos al cambiar la velocidad</value>
   </data>
@@ -278,6 +281,12 @@
   </data>
   <data name="Settings_SubtitleTextColour.Header" xml:space="preserve">
     <value>Color del texto</value>
+  </data>
+  <data name="Settings_SubtitleCustomColour.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Elegir un color personalizado</value>
+  </data>
+  <data name="Settings_SubtitleCustomColour.AutomationProperties.Name" xml:space="preserve">
+    <value>Elegir un color personalizado</value>
   </data>
   <data name="Settings_SubtitleOutline.Header" xml:space="preserve">
     <value>Contorno</value>
@@ -314,6 +323,12 @@
   </data>
   <data name="Settings_SubtitleFont_Default.Text" xml:space="preserve">
     <value>Fuente predeterminada</value>
+  </data>
+  <data name="Settings_SubtitlePreviewAccent.Content" xml:space="preserve">
+    <value>Acento</value>
+  </data>
+  <data name="Settings_SubtitlePreviewPicture.Content" xml:space="preserve">
+    <value>Imagen</value>
   </data>
   <data name="Settings_CrossfadeLength.Description" xml:space="preserve">
     <value>Duración del fundido en segundos</value>
@@ -378,9 +393,6 @@
   <data name="Settings_SectionStreaming.Text" xml:space="preserve">
     <value>Streaming</value>
   </data>
-  <data name="Settings_SectionAdvancedFeatures.Text" xml:space="preserve">
-    <value>Advanced features</value>
-  </data>
   <data name="Settings_SoundProfile.Header" xml:space="preserve">
     <value>Perfil de sonido</value>
   </data>
@@ -427,13 +439,16 @@
     <value>Añadir complemento de mpv...</value>
   </data>
   <data name="Settings_AddPlugin.Description" xml:space="preserve">
-    <value>Importa un complemento .lua, .js o .dll</value>
+    <value>Importa un complemento .lua, .js, .so, .dll o .dylib</value>
   </data>
   <data name="Settings_OpenPluginsFolder.Header" xml:space="preserve">
     <value>Abrir carpeta de complementos</value>
   </data>
   <data name="Settings_OpenPluginsFolder.Description" xml:space="preserve">
     <value>Abre la carpeta de scripts de mpv en el Explorador de archivos</value>
+  </data>
+  <data name="Settings_PluginPath.Header" xml:space="preserve">
+    <value>Ruta</value>
   </data>
   <data name="Settings_Console.Header" xml:space="preserve">
     <value>Consola de comandos y propiedades</value>
@@ -442,7 +457,10 @@
     <value>Ejecuta comandos de mpv o consulta propiedades en tiempo de ejecución</value>
   </data>
   <data name="Settings_SectionExtensions.Text" xml:space="preserve">
-    <value>Extensiones</value>
+    <value>Extensiones de Rise</value>
+  </data>
+  <data name="Settings_SectionMpvPlugins.Text" xml:space="preserve">
+    <value>Complementos de mpv</value>
   </data>
   <data name="Settings_Extensions.Header" xml:space="preserve">
     <value>Extensiones instaladas</value>
@@ -530,6 +548,18 @@
   </data>
   <data name="Settings_LyricsLrclib.Description" xml:space="preserve">
     <value>Letras sincronizadas desde lrclib.net</value>
+  </data>
+  <data name="Settings_LyricsProviders.Header" xml:space="preserve">
+    <value>Proveedores de letras</value>
+  </data>
+  <data name="Settings_ManageLyricsProvidersButton.Content" xml:space="preserve">
+    <value>Administrar proveedores de letras</value>
+  </data>
+  <data name="Settings_LyricsProvidersDialog.Title" xml:space="preserve">
+    <value>Proveedores de letras</value>
+  </data>
+  <data name="Settings_LyricsProvidersDialog.CloseButtonText" xml:space="preserve">
+    <value>Listo</value>
   </data>
   <data name="Settings_LyricsEmbed.Header" xml:space="preserve">
     <value>Incrustar las letras encontradas en los archivos</value>
@@ -1110,6 +1140,12 @@
   <data name="Settings_SidebarItem_Network.Header" xml:space="preserve">
     <value>Red</value>
   </data>
+  <data name="Settings_SidebarItem_Search.Header" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
+  <data name="ContentHub_Search.Content" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
   <data name="Settings_SidebarItem_AudioCd.Header" xml:space="preserve">
     <value>CD de audio</value>
   </data>
@@ -1268,6 +1304,9 @@
   </data>
   <data name="Settings_UnhideAllButton.Content" xml:space="preserve">
     <value>Mostrar todos</value>
+  </data>
+  <data name="Search_Box.PlaceholderText" xml:space="preserve">
+    <value>Buscar en tu biblioteca</value>
   </data>
   <data name="Search_Title" xml:space="preserve">
     <value>Buscar</value>
@@ -1889,6 +1928,9 @@ n del dispositivo</value>
   <data name="Vm_No_Apple_Music_Link.Text" xml:space="preserve">
     <value>No se encontró ningún enlace de Apple Music para este elemento.</value>
   </data>
+  <data name="Vm_Advanced_Console_Unavailable.Text" xml:space="preserve">
+    <value>La consola avanzada necesita una sesión de reproducción activa.</value>
+  </data>
   <data name="Vm_No_Optical_Drive.Text" xml:space="preserve">
     <value>No se encontró ninguna unidad óptica en este equipo.</value>
   </data>
@@ -1921,6 +1963,9 @@ n del dispositivo</value>
   </data>
   <data name="Vm_Loaded_Plugins.Text" xml:space="preserve">
     <value>Se cargaron {0} complemento(s) de mpv.</value>
+  </data>
+  <data name="Vm_Rejected_Plugins.Text" xml:space="preserve">
+    <value>No son complementos de mpv validos, omitidos: {0}</value>
   </data>
   <data name="Vm_Installed_Extension.Text" xml:space="preserve">
     <value>Se instaló {0} {1}.</value>

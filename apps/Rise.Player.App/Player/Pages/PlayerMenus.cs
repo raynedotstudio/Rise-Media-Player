@@ -317,8 +317,7 @@ internal sealed class PlayerMenus : IDisposable
                 Add(submenu.Items, Strings.Get("Menu_Clear_Ab_Loop.Text"), "\uE8EE", model.ClearAbLoopCommand,
                     enabled: () => model.CanUseAdvanced);
         }
-        Add(advancedSub.Items, Strings.Get("Menu_Console.Text"), "\uE756", model.RequestAdvancedConsoleCommand,
-            enabled: () => model.CanUseAdvanced);
+        Add(advancedSub.Items, Strings.Get("Menu_Console.Text"), "\uE756", model.RequestAdvancedConsoleCommand);
     }
 
     private void ShareCurrentMedia() => model.Run(ShareCurrent);

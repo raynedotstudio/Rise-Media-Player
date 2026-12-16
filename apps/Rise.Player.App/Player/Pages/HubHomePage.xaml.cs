@@ -227,15 +227,7 @@ public sealed partial class HubHomePage : UserControl
         if (e.OriginalSource is not FrameworkElement { DataContext: LibraryHubEntry entry }) return;
         var kind = videoCards.Contains(entry) ? LibraryHubKind.Videos : LibraryHubKind.Songs;
         var recentItem = viewModel.RecentlyPlayed.FirstOrDefault(item => item.Path == entry.Paths[0]);
-        var removeRecent = new MenuFlyoutItem
-        {
-            Text = Strings.Get("Menu_RemoveFromRecent.Text"),
-            Icon = new FontIcon { Glyph = "\uE74D" },
-        };
-        removeRecent.Click += (_, _) =>
-        {
-            if (recentItem is not null) viewModel.RemoveRecentlyPlayed(recentItem);
-        };
+        Action? removeRecent = recentItem is null ? null : () => viewModel.RemoveRecentlyPlayed(recentItem);
         LibraryContextMenu.Show(e.OriginalSource, RecentList, e.GetPosition(RecentList), kind, viewModel, null, null, removeRecent);
     }
 }

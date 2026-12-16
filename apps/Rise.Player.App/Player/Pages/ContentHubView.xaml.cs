@@ -42,8 +42,12 @@ public sealed partial class ContentHubView : UserControl
     private HubVideosPage? hubVideosPage;
     private HubPlaylistsPage? hubPlaylistsPage;
     private List<SidebarSection> layout = new();
-    private double paneWidth = DefaultPaneWidth;
-    private double dragStartWidth = DefaultPaneWidth;
+
+    internal Window? TitleBarWindow
+    {
+        get => HubTitleBar.Window;
+        set => HubTitleBar.Window = value;
+    }
 
     internal ContentHubView(PlayerViewModel playerViewModel, IPlayerSettings hubSettings, PlayerMenus playerMenus, Action<ElementTheme> onThemeChanged)
     {
@@ -65,11 +69,10 @@ public sealed partial class ContentHubView : UserControl
         hubSettings.AdaptiveAppThemeChanged += OnAdaptiveAppThemeSettingChanged;
         hubSettings.WindowGlazeChanged += OnGlazeSettingsChanged;
         layout = HubSidebarStore.LoadLayout();
-        paneWidth = Math.Clamp(HubSidebarStore.LoadPaneWidth(DefaultPaneWidth), MinPaneWidth, MaxPaneWidth);
-        HubNav.OpenPaneLength = paneWidth;
+        HubNav.OpenPaneLength = Math.Clamp(HubSidebarStore.LoadPaneWidth(DefaultPaneWidth), MinPaneWidth, MaxPaneWidth);
         HubNav.DisplayModeChanged += OnDisplayModeChanged;
+        HubNav.SizeChanged += OnHubNavSizeChanged;
         ApplyDisplayMode(HubNav.DisplayMode);
-        PositionPaneSplitter();
         HubSidebarStore.LayoutChanged += OnSidebarLayoutChanged;
         SongRowControl.ArtistRequested += OnSongRowArtistRequested;
         SongRowControl.AlbumRequested += OnSongRowAlbumRequested;
@@ -125,13 +128,14 @@ public sealed partial class ContentHubView : UserControl
         SongRowControl.ArtistRequested -= OnSongRowArtistRequested;
         SongRowControl.AlbumRequested -= OnSongRowAlbumRequested;
         HubNav.DisplayModeChanged -= OnDisplayModeChanged;
+        HubNav.SizeChanged -= OnHubNavSizeChanged;
         SavePaneWidth();
     }
 
     private static string Glyph(string id) => id switch
     {
         "home" => "\uE80F",
-        "nowPlaying" => "\uE8D6",
+        "search" => "\uE721",
         "network" => "\uE8CE",
         "cd" => "\uF414",
         "devices" => "\uE88E",
@@ -160,6 +164,7 @@ public sealed partial class ContentHubView : UserControl
     {
         "videos" => "ContentHub_AllVideos",
         "cd" => "ContentHub_AudioCd",
+        "search" => "ContentHub_Search",
         _ => "ContentHub_" + char.ToUpperInvariant(id[0]) + id[1..],
     };
 
@@ -244,7 +249,6 @@ public sealed partial class ContentHubView : UserControl
             {
                 foreach (var item in visibleItems)
                     HubNav.MenuItems.Add(CreateItem(section.Id, item.Id));
-                HubNav.MenuItems.Add(CreateNowPlayingItem());
                 first = false;
                 continue;
             }
@@ -257,16 +261,6 @@ public sealed partial class ContentHubView : UserControl
                 HubNav.MenuItems.Add(CreateItem(section.Id, item.Id));
         }
     }
-
-    // Now playing is a fixed entry rather than a layout item, so it has no move or hide menu.
-    private const string NowPlayingTag = "nowPlaying";
-
-    private NavigationViewItem CreateNowPlayingItem() => new()
-    {
-        Content = Strings.Get("ContentHub_NowPlaying.Content"),
-        Tag = NowPlayingTag,
-        Icon = new FontIcon { Glyph = Glyph(NowPlayingTag) },
-    };
 
     private NavigationViewItem CreateItem(string sectionId, string itemId)
     {
@@ -385,27 +379,11 @@ public sealed partial class ContentHubView : UserControl
     private void CommitLayout() => HubSidebarStore.SaveLayout(layout);
 
 
-    private void OnPaneSplitterManipulationStarted(object sender, Microsoft.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e)
-    {
-        dragStartWidth = HubNav.OpenPaneLength;
-    }
-
-    private void OnPaneSplitterManipulationDelta(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
-    {
-        paneWidth = Math.Clamp(dragStartWidth + e.Cumulative.Translation.X, MinPaneWidth, MaxPaneWidth);
-        HubNav.OpenPaneLength = paneWidth;
-        PositionPaneSplitter();
-    }
-
-    // Keeps the splitter grip on the pane's right edge.
-    private void PositionPaneSplitter()
-    {
-        PaneSplitter.Margin = new Thickness(paneWidth - PaneSplitter.Width / 2, 0, 0, 0);
-    }
-
-    private void SavePaneWidth() => HubSidebarStore.SavePaneWidth(paneWidth);
+    private void SavePaneWidth() => HubSidebarStore.SavePaneWidth(HubNav.OpenPaneLength);
 
     private void OnDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => ApplyDisplayMode(args.DisplayMode);
+
+    private void OnHubNavSizeChanged(object sender, SizeChangedEventArgs e) => ApplyDisplayMode(HubNav.DisplayMode);
 
     // The resize handle only makes sense while the pane is expanded beside the content.
     private void ApplyDisplayMode(NavigationViewDisplayMode mode)
@@ -459,11 +437,11 @@ public sealed partial class ContentHubView : UserControl
             case "home":
                 ShowHome();
                 break;
-            case NowPlayingTag:
-                NowPlayingRequested?.Invoke(this, EventArgs.Empty);
-                break;
             case "settings":
                 ShowSettings();
+                break;
+            case "search":
+                ShowHubPage(ref hubSearchPage, () => new HubSearchPage(viewModel, hubSettings));
                 break;
             case "songs":
                 ShowHubPage(ref hubSongsPage, CreateSongsPage);
@@ -509,15 +487,17 @@ public sealed partial class ContentHubView : UserControl
         }
     }
 
-    private void OnBackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args)
+    private void OnTitleBarBackClick(object sender, RoutedEventArgs e) => GoBack();
+
+    private void OnTitleBarPaneClick(object sender, RoutedEventArgs e) => HubNav.IsPaneOpen = !HubNav.IsPaneOpen;
+
+    private void GoBack()
     {
         if (hubBackStack.Count > 0)
         {
             ShowHubContent(hubBackStack.Pop(), pushCurrent: false, forward: false);
             return;
         }
-        HubNav.IsBackEnabled = false;
-
         var home = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == "home");
         if (home != null && !ReferenceEquals(HubNav.SelectedItem, home))
             HubNav.SelectedItem = home;
@@ -530,12 +510,13 @@ public sealed partial class ContentHubView : UserControl
         hubBackStack.Clear();
         ClearArtistTint();
         ClearAdaptiveTheme();
-        HubNav.IsBackEnabled = false;
         hubHomePage ??= new HubHomePage(viewModel, hubSettings);
         hubHomePage.Refresh();
         HomeHost.Content = hubHomePage;
         ComingSoonContent.Visibility = Visibility.Collapsed;
         ShowChrome(homeVisible: true);
+        UpdateBackButton();
+        PlayPageTransition(hubHomePage, forward: false);
     }
 
     // The bottom bar only appears while media is loaded, so an idle hub keeps its full content area.
@@ -564,6 +545,7 @@ public sealed partial class ContentHubView : UserControl
         HomeContent.Visibility = Visibility.Collapsed;
         HubFrame.Visibility = Visibility.Visible;
         HubTitle.Visibility = Visibility.Collapsed;
+        PlayPageTransition(settingsView, forward: true);
     }
 
     private HubArtistsPage CreateArtistsPage()
@@ -650,39 +632,6 @@ public sealed partial class ContentHubView : UserControl
         ShowHubContent(page);
     }
 
-    private void OnHubSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
-    {
-        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
-        EnsureHubSearchPage().UpdateQuery(sender.Text);
-    }
-
-    private void OnHubSearchSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
-    {
-        if (args.SelectedItem is LibrarySearchSuggestion suggestion) ShowSearch(suggestion.Text);
-    }
-
-    private void OnHubSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) => ShowSearch(args.QueryText);
-
-    // Opens the search page for the query. An empty query leaves the current page as it is.
-    private void ShowSearch(string query)
-    {
-        if (string.IsNullOrWhiteSpace(query)) return;
-        var page = EnsureHubSearchPage();
-        page.Search(query.Trim());
-        HubTitle.Text = Strings.Get("Search_Title");
-        ShowHubContent(page, pushCurrent: true);
-    }
-
-    private HubSearchPage EnsureHubSearchPage()
-    {
-        if (hubSearchPage is not null) return hubSearchPage;
-        hubSearchPage = new HubSearchPage(viewModel, hubSettings);
-        HubSearchBox.DisplayMemberPath = nameof(LibrarySearchSuggestion.Text);
-        HubSearchBox.TextMemberPath = nameof(LibrarySearchSuggestion.Text);
-        hubSearchPage.SuggestionsChanged += (_, suggestions) => HubSearchBox.ItemsSource = suggestions;
-        return hubSearchPage;
-    }
-
     private void ShowHubContent(UserControl content, bool pushCurrent = false, bool forward = true)
     {
         if (pushCurrent && HubFrame.Content is UserControl current && !ReferenceEquals(current, content))
@@ -690,10 +639,12 @@ public sealed partial class ContentHubView : UserControl
         HubFrame.Content = content;
         if (content is not HubArtistDetailsPage) ClearArtistTint();
         if (content is not (HubArtistDetailsPage or AlbumDetailsPage)) ClearAdaptiveTheme();
-        HubNav.IsBackEnabled = hubBackStack.Count > 0;
-        ShowChrome(homeVisible: false, showHubTitle: content is not (HubArtistDetailsPage or AlbumDetailsPage or HubPlaylistDetailsPage));
+        ShowChrome(homeVisible: false, showHubTitle: content is not (HubArtistDetailsPage or AlbumDetailsPage or HubPlaylistDetailsPage or HubSearchPage));
+        UpdateBackButton();
         PlayPageTransition(content, forward);
     }
+
+    private void UpdateBackButton() => HubTitleBar.IsBackButtonVisible = hubBackStack.Count > 0 || HubFrame.Visibility == Visibility.Visible;
 
     // Switches between the home/coming-soon area and the hub frame. Detail pages have their own large title, so the hub title is hidden for them.
     private void ShowChrome(bool homeVisible, bool showHubTitle = true)
@@ -704,7 +655,7 @@ public sealed partial class ContentHubView : UserControl
     }
 
     // Slides the incoming page in from the side it is navigating toward, with a fade.
-    private void PlayPageTransition(UserControl content, bool forward)
+    private void PlayPageTransition(FrameworkElement content, bool forward)
     {
         var offset = forward ? 48d : -48d;
         content.Opacity = 0;
@@ -736,10 +687,11 @@ public sealed partial class ContentHubView : UserControl
         hubBackStack.Clear();
         ClearArtistTint();
         ClearAdaptiveTheme();
-        HubNav.IsBackEnabled = false;
         HomeHost.Content = null;
         ComingSoonContent.Visibility = Visibility.Visible;
         ShowChrome(homeVisible: true);
+        UpdateBackButton();
+        PlayPageTransition(ComingSoonContent, forward: true);
     }
 
     // Fades the artist colour in behind the navigation view at the window glaze opacity.

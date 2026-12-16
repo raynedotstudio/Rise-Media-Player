@@ -94,9 +94,15 @@
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE790;" />
                         </controls:SettingsCard.HeaderIcon>
-                        <local:ThemeSettingCard x:Name="ThemeCard" SelectedTheme="{x:Bind ViewModel.SelectedThemeTag, Mode=TwoWay}" />
+                        <ComboBox MinWidth="180" SelectedValuePath="Tag" SelectedValue="{x:Bind ViewModel.SelectedThemeTag, Mode=TwoWay}">
+                            <ComboBoxItem x:Uid="Settings_Theme_Default" Tag="Default" />
+                            <ComboBoxItem x:Uid="Settings_Theme_Light" Tag="Light" />
+                            <ComboBoxItem x:Uid="Settings_Theme_Dark" Tag="Dark" />
+                        </ComboBox>
                     </controls:SettingsCard>
-                    <local:AdaptiveThemeSettingCard IsOn="{x:Bind ViewModel.AdaptiveAppTheme, Mode=TwoWay}" />
+                    <controls:SettingsCard x:Uid="Onboarding_AdaptiveTheme">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.AdaptiveAppTheme, Mode=TwoWay}" />
+                    </controls:SettingsCard>
 
                     <local:AutoResumeSettingCard IsOn="{x:Bind ViewModel.AutoResume, Mode=TwoWay}" />
                     <local:CrossfadeSettingExpander IsEnabled="{x:Bind ViewModel.CrossfadeEnabled, Mode=TwoWay}" Seconds="{x:Bind ViewModel.CrossfadeSeconds, Mode=TwoWay}" MinSeconds="{x:Bind ViewModel.MinCrossfadeSeconds}" MaxSeconds="{x:Bind ViewModel.MaxCrossfadeSeconds}" />

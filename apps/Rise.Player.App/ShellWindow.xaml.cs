@@ -76,7 +76,6 @@ public sealed partial class ShellWindow : Window
         ViewModel.WaitForDiscRequested += async (_, dvd) => await playerPage.ShowWaitForDiscDialogAsync(dvd, WindowLayout.XamlRoot);
         ViewModel.SettingsRequested += OnSettingsRequested;
         ViewModel.VideoSizeReady += OnVideoSizeReady;
-        ViewModel.BackdropChanged += (_, _) => DispatcherQueue.TryEnqueue(ShowPage);
         mediaControls = TryCreateMediaControls(handle);
         if (mediaControls != null)
         {
@@ -87,9 +86,10 @@ public sealed partial class ShellWindow : Window
         PlayerSettingsStore.Instance.AppThemeChanged += OnAppThemeChanged;
         WindowLayout.ActualThemeChanged += OnWindowActualThemeChanged;
         AppWindow.Changed += OnAppWindowChanged;
+        PlayerTitleBar.Window = this;
+        contentHub.TitleBarWindow = this;
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        SetTitleBar(PlayerTitleBar);
         var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
         if (System.IO.File.Exists(iconPath))
             AppWindow.SetIcon(iconPath);
@@ -247,7 +247,9 @@ public sealed partial class ShellWindow : Window
 
     private void OnNoticeCardPointerExited(object sender, PointerRoutedEventArgs args)
     {
-        if (((FrameworkElement)sender).DataContext is NoticeItem notice) notice.IsPaused = false;
+        if (((FrameworkElement)sender).DataContext is not NoticeItem notice) return;
+        notice.IsPaused = false;
+        if (notice.ShowProgress == Visibility.Visible) StartNoticeTimer();
     }
 
     // Vertical offset for slide animations: the notice moves away from its edge (up when at the top, down at the bottom).
@@ -583,16 +585,7 @@ public sealed partial class ShellWindow : Window
         if (ViewModel.IsFullScreen && !ViewModel.HasMedia) SetFullScreen(false);
         var musicAcrylic = ViewModel.HasMedia && ViewModel.Properties?.IsVideo != true
             && !ViewModel.IsVisualising;
-        SystemBackdrop targetBackdrop = contentHubOpen && !inShellSettingsOpen
-            ? HubBackdrop()
-            : musicAcrylic
-                ? PlayerSettingsStore.Instance.LoadNowPlayingBackdrop() switch
-                {
-                    "Mica" => micaBackdrop,
-                    "Tabbed" => tabbedBackdrop,
-                    _ => acrylicBackdrop
-                }
-                : micaBackdrop;
+        var targetBackdrop = HubBackdrop();
         if (!ReferenceEquals(SystemBackdrop, targetBackdrop))
             SystemBackdrop = targetBackdrop;
         WindowLayout.Background = ViewModel.IsFullScreen && !musicAcrylic ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black) : null;
@@ -622,8 +615,6 @@ public sealed partial class ShellWindow : Window
         }
         NavButtons.Visibility = (ViewModel.HasMedia || inShellSettingsOpen).ToVisibility();
         OpenMenuButton.Visibility = ViewModel.HasMedia.ToVisibility();
-        if (!ViewModel.IsFullScreen)
-            SetTitleBar(PlayerTitleBar);
         PlayerTitleBar.RequestedTheme = ViewModel.HasMedia && (ViewModel.Properties?.IsVideo == true || ViewModel.IsVisualising) ? ElementTheme.Dark : ElementTheme.Default;
         var video = ViewModel.HasMedia && ViewModel.Properties?.IsVideo == true;
         PlayerTitleBar.Title = ViewModel.HasMedia ? (ViewModel.Properties?.Title ?? "Rise Player") : "Rise Player";
@@ -826,7 +817,7 @@ public sealed partial class ShellWindow : Window
         if (fullScreen)
         {
             windowedPresenter = AppWindow.Presenter;
-            SetTitleBar(null);
+            PlayerTitleBar.Window = null;
             ExtendsContentIntoTitleBar = false;
             AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         }
@@ -836,7 +827,7 @@ public sealed partial class ShellWindow : Window
             else AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
             windowedPresenter = null;
             ExtendsContentIntoTitleBar = true;
-            SetTitleBar(PlayerTitleBar);
+            PlayerTitleBar.Window = this;
         }
         ViewModel.IsFullScreen = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
         ShowPage();

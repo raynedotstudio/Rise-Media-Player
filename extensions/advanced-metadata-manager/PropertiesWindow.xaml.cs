@@ -40,14 +40,15 @@ public sealed class PropertiesWindow : Window
         ViewModel.SaveFailed += OnSaveFailed;
 
         Title = ResourceStrings.Get("Properties_Title");
-        SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
+        UiHelpers.ApplyWindowBackdrop(this, host);
 
-        var titleBar = new TitleBar
+        var titleBar = new CommunityToolkit.WinUI.Controls.TitleBar
         {
             Title = ResourceStrings.Get("Properties_Title"),
-            Height = 48,
             FontFamily = UiHelpers.Theme<FontFamily>("ContentControlThemeFontFamily"),
-            };
+            DisplayMode = CommunityToolkit.WinUI.Controls.DisplayMode.Standard,
+            Window = this
+        };
 
         detailsItem = new SegmentedItem { Content = ResourceStrings.Get("Properties_Tab_Details"), Tag = "Details", Icon = new FontIcon { Glyph = "\uE946" } };
         lyricsItem = new SegmentedItem { Content = ResourceStrings.Get("Properties_Tab_Lyrics"), Tag = "Lyrics", Icon = new FontIcon { Glyph = "\uF12E" } };
@@ -112,7 +113,7 @@ public sealed class PropertiesWindow : Window
         };
 
         var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -126,8 +127,7 @@ public sealed class PropertiesWindow : Window
         Content = root;
 
         ExtendsContentIntoTitleBar = true;
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        SetTitleBar(titleBar);
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
         if (File.Exists(iconPath))

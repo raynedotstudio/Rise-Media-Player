@@ -6,6 +6,11 @@
     xmlns:vm="using:Rise.App.Player.ViewModels">
 
     <StackPanel Spacing="2" HorizontalAlignment="Stretch">
+        <StackPanel.ChildrenTransitions>
+            <TransitionCollection>
+                <RepositionThemeTransition />
+            </TransitionCollection>
+        </StackPanel.ChildrenTransitions>
         <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionExtensions" />
 
         <controls:SettingsCard x:Uid="Settings_ImportLocalExtensionCard" Margin="0,0,0,8">
@@ -21,5 +26,28 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionMpvPlugins" />
+
+        <controls:SettingsCard
+            x:Name="AddPluginCard"
+            x:Uid="Settings_AddPlugin"
+            IsClickEnabled="True">
+            <controls:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE710;" />
+            </controls:SettingsCard.HeaderIcon>
+        </controls:SettingsCard>
+
+        <controls:SettingsCard
+            x:Name="OpenPluginsFolderCard"
+            x:Uid="Settings_OpenPluginsFolder"
+            IsClickEnabled="True"
+            Margin="0,0,0,8">
+            <controls:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE838;" />
+            </controls:SettingsCard.HeaderIcon>
+        </controls:SettingsCard>
+
+        <StackPanel x:Name="MpvPluginsList" Spacing="2" />
     </StackPanel>
 </UserControl>

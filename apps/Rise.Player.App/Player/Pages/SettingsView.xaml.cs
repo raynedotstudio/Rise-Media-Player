@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,24 +51,10 @@ public sealed partial class SettingsView : UserControl
         personalisePage.SubtitleOptionsRequested += () => ShowSubtitleOptions(1, () => playbackPage.ScrollToSubtitles());
         playbackPage.SubtitleOptionsRequested += () => ShowSubtitleOptions(2, () => personalisePage.ScrollToSubtitles());
         libraryPage = new SettingsLibraryPage { ViewModel = viewModel, Settings = settings, Preferences = preferences };
-        extensionsPage = new SettingsExtensionsPage { ViewModel = new ExtensionsSettingsViewModel(catalog) };
+        extensionsPage = new SettingsExtensionsPage { ViewModel = new ExtensionsSettingsViewModel(catalog), PlayerViewModel = viewModel };
         aboutPage = new SettingsAboutPage();
 
-        var segmentLabels = new (NavigationViewItem Segment, string Label)[]
-        {
-            (LibrarySegment, Strings.Get("Settings_Segment_Library.Content")),
-            (PlaybackSegment, Strings.Get("Settings_Segment_Playback.Content")),
-            (PersonaliseSegment, Strings.Get("Settings_Segment_Personalise.Content")),
-        };
-        foreach (var (segment, label) in segmentLabels)
-        {
-            segment.Content = label;
-            ToolTipService.SetToolTip(segment, label);
-            AutomationProperties.SetName(segment, label);
-        }
-        var extensionsLabel = Strings.Get("Settings_Segment_Extensions.Content");
-        ToolTipService.SetToolTip(ExtensionsSegment, extensionsLabel);
-        AutomationProperties.SetName(ExtensionsSegment, extensionsLabel);
+        SettingsTokenView.ItemsSource = segments;
 
         ViewModel.ExtensionsReloaded += OnExtensionsReloaded;
         Unloaded += (_, _) => ViewModel.ExtensionsReloaded -= OnExtensionsReloaded;
@@ -86,11 +73,9 @@ public sealed partial class SettingsView : UserControl
             personalisePage.SetInitializing(false);
             libraryPage.SetInitializing(false);
         }
-        ToolTipService.SetToolTip(AboutSegment, Strings.Get("Settings_AboutCommand.Label"));
-        AutomationProperties.SetName(AboutSegment, Strings.Get("Settings_AboutCommand.Label"));
         UpdateComponentStates();
-        SettingsNavView.SelectedItem = PlaybackSegment;
-        ShowPage(1);
+        SettingsTokenView.SelectedItem = segments[0];
+        ShowPage(0);
     }
 
     private void SyncAllFromState()
@@ -113,14 +98,12 @@ public sealed partial class SettingsView : UserControl
         extensionsPage.Refresh();
     }
 
-    private void OnSettingsNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private void OnSettingsTokenViewSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (args.SelectedItemContainer is NavigationViewItem { Tag: string tag } && int.TryParse(tag, out var index))
-            ShowPage(index);
+        if (SettingsTokenView.SelectedItem is SettingsSegment segment)
+            ShowPage(segment.Page);
     }
 
-
-    // Index order matches the menu items: 0 Library, 1 Playback, 2 Personalise, 4 Extensions.
     // Opens the Library segment with the library locations expander expanded, so folders can be added there.
     public void ShowLibraryLocations()
     {
@@ -129,26 +112,19 @@ public sealed partial class SettingsView : UserControl
         libraryPage.ExpandLibraryLocations();
     }
 
-    private void SelectSegment(int index)
+    private void SelectSegment(int page)
     {
-        var item = index switch
-        {
-            0 => LibrarySegment,
-            1 => PlaybackSegment,
-            4 => ExtensionsSegment,
-            _ => PersonaliseSegment,
-        };
-        if (!ReferenceEquals(SettingsNavView.SelectedItem, item))
-            SettingsNavView.SelectedItem = item;
+        var segment = segments.First(s => s.Page == page);
+        if (!ReferenceEquals(SettingsTokenView.SelectedItem, segment))
+            SettingsTokenView.SelectedItem = segment;
     }
 
-    // Index order matches the menu items: 0 Library, 1 Playback, 2 Personalise.
-    private void ShowPage(int index)
+    private void ShowPage(int page)
     {
         // SelectionChanged can fire during InitializeComponent, before the page fields are assigned.
         if (SettingsFrame is null || libraryPage is null || playbackPage is null || personalisePage is null || aboutPage is null) return;
 
-        SettingsFrame.Content = index switch
+        UIElement? content = page switch
         {
             0 => libraryPage,
             1 => playbackPage,
@@ -157,6 +133,34 @@ public sealed partial class SettingsView : UserControl
             4 => RefreshAndReturn(extensionsPage),
             _ => null,
         };
+        SettingsFrame.Content = content;
+        if (content is not null)
+            SlidePageUp(content);
+    }
+
+    // Fades the page in while sliding it up from slightly below its final position.
+    private static void SlidePageUp(UIElement page)
+    {
+        const double offset = 24;
+        var transform = new TranslateTransform { Y = offset };
+        page.RenderTransform = transform;
+        page.Opacity = 0;
+
+        var duration = new Duration(TimeSpan.FromMilliseconds(250));
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        var slide = new DoubleAnimation { From = offset, To = 0, Duration = duration, EasingFunction = easing };
+        Storyboard.SetTarget(slide, transform);
+        Storyboard.SetTargetProperty(slide, nameof(TranslateTransform.Y));
+
+        var fade = new DoubleAnimation { From = 0, To = 1, Duration = duration, EasingFunction = easing };
+        Storyboard.SetTarget(fade, page);
+        Storyboard.SetTargetProperty(fade, nameof(UIElement.Opacity));
+
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(slide);
+        storyboard.Children.Add(fade);
+        storyboard.Begin();
     }
 
     private static SettingsExtensionsPage RefreshAndReturn(SettingsExtensionsPage page)
@@ -178,16 +182,25 @@ public sealed partial class SettingsView : UserControl
         public string Label => Strings.Get(LabelKey);
     }
 
+    private readonly SettingsSegment[] segments =
+    {
+        new(0, "\uEA69", "Settings_Segment_Library.Content"),
+        new(1, "\uE768", "Settings_Segment_Playback.Content"),
+        new(2, "\uE771", "Settings_Segment_Personalise.Content"),
+        new(4, "\uEA86", "Settings_Segment_Extensions.Content"),
+        new(3, "\uE946", "Settings_AboutCommand.Label"),
+    };
+
     private static readonly SettingTarget[] searchTargets =
     {
-        new("Settings_Theme.Header", 2, v => v.personalisePage.ThemeCard.ThemeCombo),
+        new("Settings_Theme.Header", 2, v => v.personalisePage.ThemeCombo),
         new("Settings_NoticePosition.Header", 2, v => v.personalisePage.NoticePositionCard.PositionCombo),
-        new("Settings_Backdrop.Header", 2, v => v.personalisePage.BackdropCombo),
+        new("Settings_WindowBackground.Header", 2, v => v.personalisePage.WindowBackgroundCombo),
         new("Settings_SectionVisualiser.Header", 2, v => v.personalisePage.VisualiserSection),
         new("Settings_Subtitles.Text", 2, v => v.personalisePage.SubtitlesHeader),
         new("Settings_SubtitleFont.Header", 2, v => v.personalisePage.SubtitleFontCombo),
         new("Settings_Crossfade.Header", 1, v => v.playbackPage.CrossfadeExpander.EnabledToggle),
-        new("Settings_AlwaysResume.Header", 0, v => v.libraryPage.AutoResumeCard.Toggle),
+        new("Settings_AlwaysResume.Header", 0, v => v.libraryPage.AutoResumeToggle),
         new("Settings_ShowRecentMedia.Header", 0, v => v.libraryPage.ShowRecentToggle),
         new("Settings_PlaybackPositionHistory.Header", 0, v => v.libraryPage.PositionHistoryToggle),
         new("Settings_VolumeBoost.Header", 1, v => v.playbackPage.VolumeBoostSlider),
@@ -233,6 +246,7 @@ public sealed partial class SettingsView : UserControl
         var element = target.Element(this);
         DispatcherQueue.TryEnqueue(() => element.StartBringIntoView());
     }
+
     // About is reached only from the overflow menu, so it is not a segment.
     private void OnAboutClick(object sender, RoutedEventArgs e)
     {

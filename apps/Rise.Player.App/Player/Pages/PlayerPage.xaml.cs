@@ -35,6 +35,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private CancellationTokenSource? animatedArtCts;
     private readonly IntPtr windowHandle;
     private readonly PlayerMenus menus;
+    private AdvancedConsoleWindow? advancedConsoleWindow;
     private long lastInteraction = System.Diagnostics.Stopwatch.GetTimestamp();
     private long leftTimestamp;
     private bool keyboardControls;
@@ -110,7 +111,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ViewModel.QueueChanged += (_, _) => OnQueueRefreshed();
         ViewModel.ControlsVisibilityChanged += (_, _) => UpdateControls();
         ViewModel.QueueShuffleChanging += (_, _) => AnimateQueueShuffle();
-        WindowLayout.SizeChanged += (_, _) => { UpdateVideoBounds(); UpdatePopupSizes(); UpdateMusicNowPlayingShift(); };
+        WindowLayout.SizeChanged += (_, _) => { UpdateVideoBounds(); UpdateMusicNowPlayingShift(); };
         MediaSpace.SizeChanged += (_, _) => { UpdateVideoBounds(); UpdateControls(); };
         Root.LayoutUpdated += (_, _) => UpdateVideoBounds();
         VideoView.AddHandler(UIElement.RightTappedEvent, new RightTappedEventHandler(OnVideoRightTapped), true);
@@ -123,7 +124,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         VideoArea.PointerWheelChanged += OnSphericalPointerWheel;
         foreach (var flyout in menus.Flyouts) TrackFlyout(flyout);
         TrackFlyout(OpenFilesFlyout);
-        TrackFlyout(AdvancedConsoleAnchor.Flyout);
         Root.SizeChanged += (_, _) => UpdateMusicNowPlayingShift();
         // The toolkit splitter has no drag-complete event, so save when the pointer is released over it.
         PanelSplitter.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => sidebarColumn.RememberWidth()), handledEventsToo: true);
@@ -692,13 +692,6 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void StopWaveformAnimation() => queueAnimator?.StopWaveform();
 
-    private void UpdatePopupSizes()
-    {
-        var console = (ScrollViewer)((Flyout)AdvancedConsoleAnchor.Flyout).Content;
-        console.Width = Math.Clamp(WindowLayout.ActualWidth - 64, 200, 440);
-        console.MaxHeight = Math.Clamp(WindowLayout.ActualHeight - 96, 120, 480);
-    }
-
     private void OnPlaybackEnded(object? sender, EventArgs args)
     {
         touchControls = true;
@@ -709,8 +702,12 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private void OnAdvancedConsoleRequested(object? sender, EventArgs args)
     {
         menus.Hide();
-        UpdatePopupSizes();
-        AdvancedConsoleAnchor.Flyout.ShowAt(Transport.OptionsButtonAnchor);
+        if (advancedConsoleWindow is null)
+        {
+            advancedConsoleWindow = new AdvancedConsoleWindow(ViewModel);
+            advancedConsoleWindow.Closed += (_, _) => advancedConsoleWindow = null;
+        }
+        advancedConsoleWindow.Activate();
     }
 
     private void OnSkipIntroClick(object sender, RoutedEventArgs args) => ViewModel.SkipIntro();
@@ -1208,7 +1205,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ViewModel.AdvancedConsoleRequested -= OnAdvancedConsoleRequested;
         ViewModel.PlaybackEnded -= OnPlaybackEnded;
         menus.Hide();
-        AdvancedConsoleAnchor.Flyout.Hide();
+        advancedConsoleWindow?.Close();
         Transport.HideFlyouts();
         menus.Dispose();
         VideoView.Dispose();

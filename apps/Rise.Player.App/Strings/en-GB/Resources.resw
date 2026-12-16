@@ -168,19 +168,19 @@
   <data name="Settings_Language_EsES.Content" xml:space="preserve">
     <value>Español (España)</value>
   </data>
-  <data name="Settings_Backdrop.Header" xml:space="preserve">
-    <value>Now playing background</value>
+  <data name="Settings_WindowBackground.Header" xml:space="preserve">
+    <value>Window background</value>
   </data>
-  <data name="Settings_Backdrop.Description" xml:space="preserve">
-    <value>Window backdrop when no visualisers or videos are playing</value>
+  <data name="Settings_WindowBackground.Description" xml:space="preserve">
+    <value>Backdrop used by the content hub, now playing and every other window</value>
   </data>
-  <data name="Settings_Backdrop_Acrylic.Content" xml:space="preserve">
+  <data name="Settings_WindowBackground_Acrylic.Content" xml:space="preserve">
     <value>Acrylic</value>
   </data>
-  <data name="Settings_Backdrop_Mica.Content" xml:space="preserve">
+  <data name="Settings_WindowBackground_Mica.Content" xml:space="preserve">
     <value>Mica</value>
   </data>
-  <data name="Settings_Backdrop_Tabbed.Content" xml:space="preserve">
+  <data name="Settings_WindowBackground_Tabbed.Content" xml:space="preserve">
     <value>Tabbed</value>
   </data>
   <data name="Settings_NoticePosition.Header" xml:space="preserve">
@@ -257,6 +257,9 @@
   </data>
   <data name="Settings_AudioDevice_Default.Text" xml:space="preserve">
     <value>System default</value>
+  </data>
+  <data name="Settings_AudioDevice_None.Text" xml:space="preserve">
+    <value>No audio output device detected</value>
   </data>
   <data name="Settings_PreservePitch.Description" xml:space="preserve">
     <value>Keep vocal and instrument pitch unchanged when changing speed</value>
@@ -348,6 +351,12 @@
   <data name="Settings_SubtitleFont_Default.Text" xml:space="preserve">
     <value>Default font</value>
   </data>
+  <data name="Settings_SubtitlePreviewAccent.Content" xml:space="preserve">
+    <value>Accent</value>
+  </data>
+  <data name="Settings_SubtitlePreviewPicture.Content" xml:space="preserve">
+    <value>Picture</value>
+  </data>
   <data name="Settings_CrossfadeLength.Description" xml:space="preserve">
     <value>Length of the fade in seconds</value>
   </data>
@@ -405,14 +414,17 @@
   <data name="Settings_CustomColours_Add.Content" xml:space="preserve">
     <value>Add</value>
   </data>
+  <data name="Settings_SubtitleCustomColour.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Choose a custom colour</value>
+  </data>
+  <data name="Settings_SubtitleCustomColour.AutomationProperties.Name" xml:space="preserve">
+    <value>Choose a custom colour</value>
+  </data>
   <data name="Settings_SectionAudio.Text" xml:space="preserve">
     <value>Audio processing</value>
   </data>
   <data name="Settings_SectionStreaming.Text" xml:space="preserve">
     <value>Streaming</value>
-  </data>
-  <data name="Settings_SectionAdvancedFeatures.Text" xml:space="preserve">
-    <value>Advanced features</value>
   </data>
   <data name="Settings_SoundProfile.Header" xml:space="preserve">
     <value>Sound profile</value>
@@ -460,13 +472,16 @@
     <value>Add mpv plugin...</value>
   </data>
   <data name="Settings_AddPlugin.Description" xml:space="preserve">
-    <value>Import a .lua, .js, or .dll plugin</value>
+    <value>Import a .lua, .js, .so, .dll or .dylib plugin</value>
   </data>
   <data name="Settings_OpenPluginsFolder.Header" xml:space="preserve">
     <value>Open plugins folder</value>
   </data>
   <data name="Settings_OpenPluginsFolder.Description" xml:space="preserve">
     <value>Browse the mpv scripts folder in File Explorer</value>
+  </data>
+  <data name="Settings_PluginPath.Header" xml:space="preserve">
+    <value>Path</value>
   </data>
   <data name="Settings_Console.Header" xml:space="preserve">
     <value>Command and property console</value>
@@ -475,7 +490,10 @@
     <value>Run mpv commands or inspect runtime properties</value>
   </data>
   <data name="Settings_SectionExtensions.Text" xml:space="preserve">
-    <value>Extensions</value>
+    <value>Rise Extensions</value>
+  </data>
+  <data name="Settings_SectionMpvPlugins.Text" xml:space="preserve">
+    <value>MPV Plugins</value>
   </data>
   <data name="Settings_Extensions.Header" xml:space="preserve">
     <value>Installed extensions</value>
@@ -563,6 +581,21 @@
   </data>
   <data name="Settings_LyricsLrclib.Description" xml:space="preserve">
     <value>Synced lyrics from lrclib.net</value>
+  </data>
+  <data name="Settings_LyricsProviders.Header" xml:space="preserve">
+    <value>Lyrics providers</value>
+  </data>
+  <data name="Settings_LyricsProviders.Description" xml:space="preserve">
+    <value>Choose which online sources are used for lyrics</value>
+  </data>
+  <data name="Settings_ManageLyricsProvidersButton.Content" xml:space="preserve">
+    <value>Manage lyrics providers</value>
+  </data>
+  <data name="Settings_LyricsProvidersDialog.Title" xml:space="preserve">
+    <value>Lyrics providers</value>
+  </data>
+  <data name="Settings_LyricsProvidersDialog.CloseButtonText" xml:space="preserve">
+    <value>Done</value>
   </data>
   <data name="Settings_LyricsEmbed.Header" xml:space="preserve">
     <value>Embed found lyrics into files</value>
@@ -1146,6 +1179,12 @@
   <data name="Settings_SidebarItem_AudioCd.Header" xml:space="preserve">
     <value>Audio CD</value>
   </data>
+  <data name="Settings_SidebarItem_Search.Header" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="ContentHub_Search.Content" xml:space="preserve">
+    <value>Search</value>
+  </data>
   <data name="Settings_SidebarItem_Songs.Header" xml:space="preserve">
     <value>Songs</value>
   </data>
@@ -1304,6 +1343,9 @@
   </data>
   <data name="Search_Title" xml:space="preserve">
     <value>Search</value>
+  </data>
+  <data name="Search_Box.PlaceholderText" xml:space="preserve">
+    <value>Search your library</value>
   </data>
   <data name="Search_Filter_All.Content" xml:space="preserve">
     <value>All</value>
@@ -1907,6 +1949,9 @@ Album by {1}</value>
   <data name="Vm_No_Apple_Music_Link.Text" xml:space="preserve">
     <value>No Apple Music link was found for this item.</value>
   </data>
+  <data name="Vm_Advanced_Console_Unavailable.Text" xml:space="preserve">
+    <value>The advanced console needs an active playback session.</value>
+  </data>
   <data name="Vm_No_Optical_Drive.Text" xml:space="preserve">
     <value>No optical disc drive was found on this PC.</value>
   </data>
@@ -1939,6 +1984,9 @@ Album by {1}</value>
   </data>
   <data name="Vm_Loaded_Plugins.Text" xml:space="preserve">
     <value>Loaded {0} mpv plugin(s).</value>
+  </data>
+  <data name="Vm_Rejected_Plugins.Text" xml:space="preserve">
+    <value>Not valid mpv plugins, skipped: {0}</value>
   </data>
   <data name="Vm_Installed_Extension.Text" xml:space="preserve">
     <value>Installed {0} {1}.</value>
@@ -2244,7 +2292,7 @@ Album by {1}</value>
     <value>mpv plugins</value>
   </data>
   <data name="Menu_Add_Mpv_Plugin.Text" xml:space="preserve">
-    <value>Add mpv plugin (.lua, .js, .dll)...</value>
+    <value>Add mpv plugin (.lua, .js, .so, .dll, .dylib)...</value>
   </data>
   <data name="Menu_Open_Plugins_Folder.Text" xml:space="preserve">
     <value>Open plugins folder</value>
@@ -2740,18 +2788,6 @@ Album by {1}</value>
   </data>
   <data name="Settings_AutoResize_OnLaunch.Content" xml:space="preserve">
     <value>On launch</value>
-  </data>
-  <data name="Settings_HubMaterial.Header" xml:space="preserve">
-    <value>Content hub window material</value>
-  </data>
-  <data name="Settings_HubMaterial_Tabbed.Content" xml:space="preserve">
-    <value>Tabbed</value>
-  </data>
-  <data name="Settings_HubMaterial_Mica.Content" xml:space="preserve">
-    <value>Mica</value>
-  </data>
-  <data name="Settings_HubMaterial_Acrylic.Content" xml:space="preserve">
-    <value>Acrylic</value>
   </data>
   <data name="Settings_WindowGlaze.Header" xml:space="preserve">
     <value>Window glaze</value>

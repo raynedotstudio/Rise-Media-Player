@@ -108,7 +108,7 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         if (LibraryContextMenu.FindEntry(e.OriginalSource) is not { } entry) return;
         var index = Array.IndexOf(tracks, entry);
         if (index < 0) return;
-        LibraryContextMenu.Show(e.OriginalSource, TrackList, e.GetPosition(TrackList), LibraryHubKind.Songs, viewModel, showAlbum: null, showArtist: null,
+        LibraryContextMenu.Show(e.OriginalSource, TrackList, e.GetPosition(TrackList), LibraryHubKind.Songs, viewModel, showAlbum: null, showArtist: null, removeFromRecent: null,
             LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemUp.Text"), "\uE74A", index > 0, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, -1))),
             LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemDown.Text"), "\uE74B", index < tracks.Length - 1, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, 1))),
             LibraryContextMenu.PlaylistItem(Strings.Get("Menu_RemoveFromPlaylist.Text"), "\uE74D", enabled: true, () => Edit(() => viewModel.RemovePlaylistEntryAsync(playlist, index))));

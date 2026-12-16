@@ -93,13 +93,18 @@ public sealed partial class AlbumDetailsPage : UserControl
         {
             var bitmap = LibraryHubController.ToBitmap(cover);
             HeroImage.Source = bitmap;
+            HeroImage.Visibility = Visibility.Visible;
             AlbumArtImage.Source = bitmap;
             AlbumArtPlaceholder.Visibility = Visibility.Collapsed;
             FadeInElement(HeroMedia);
         }
+        else
+        {
+            AlbumArtFrame.Visibility = Visibility.Collapsed;
+        }
         if (media?.Video is { } video)
         {
-            StartAnimatedArt(video, HeroVideo, HeroImage, fadeTarget: HeroMedia);
+            StartAnimatedArt(video, HeroVideo, HeroImage, fadeTarget: HeroMedia, overlay: HeroVideoFade);
             StartAnimatedArt(video, AlbumArtVideo, AlbumArtImage);
         }
     }
@@ -130,6 +135,7 @@ public sealed partial class AlbumDetailsPage : UserControl
         var pageColour = settings.AdaptiveAppTheme ? source : background;
         FadeInBackground(pageColour);
         HeroFadeBottom.Color = pageColour;
+        SetVideoFadeColour(pageColour);
         TextBrush.Color = text;
         TintRequested?.Invoke(this, pageColour);
         AppThemeRequested?.Invoke(this, ArtistArtColor.IsLight(source) ? ElementTheme.Light : ElementTheme.Dark);
@@ -160,6 +166,17 @@ public sealed partial class AlbumDetailsPage : UserControl
         storyboard.Begin();
     }
 
+    // The fade uses the page colour at increasing alpha, so it blends into the grid background.
+    private void SetVideoFadeColour(Windows.UI.Color color)
+    {
+        var alphas = new byte[] { 0, 0x60, 0xC0, 0xFF };
+        var stops = HeroVideoFadeBrush.GradientStops;
+        for (int i = 0; i < stops.Count && i < alphas.Length; i++)
+        {
+            stops[i].Color = Windows.UI.Color.FromArgb(alphas[i], color.R, color.G, color.B);
+        }
+    }
+
     // Fades a media surface in once its first frame or cover is ready.
     private static void FadeInElement(FrameworkElement target)
     {
@@ -176,7 +193,7 @@ public sealed partial class AlbumDetailsPage : UserControl
     }
 
     // Streams Apple Music animated art into a player element. The still image stays underneath until the first frame is ready.
-    private void StartAnimatedArt(Uri video, MediaPlayerElement player, Image still, FrameworkElement? fadeTarget = null)
+    private void StartAnimatedArt(Uri video, MediaPlayerElement player, Image still, FrameworkElement? fadeTarget = null, FrameworkElement? overlay = null)
     {
         var mediaPlayer = new Windows.Media.Playback.MediaPlayer
         {
@@ -188,9 +205,14 @@ public sealed partial class AlbumDetailsPage : UserControl
         {
             still.Visibility = Visibility.Collapsed;
             player.Visibility = Visibility.Visible;
+            if (overlay is not null) overlay.Visibility = Visibility.Visible;
             if (fadeTarget is not null) FadeInElement(fadeTarget);
         });
-        mediaPlayer.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() => player.Visibility = Visibility.Collapsed);
+        mediaPlayer.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            player.Visibility = Visibility.Collapsed;
+            if (overlay is not null) overlay.Visibility = Visibility.Collapsed;
+        });
 
         player.SetMediaPlayer(mediaPlayer);
         mediaPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(video);
@@ -205,6 +227,7 @@ public sealed partial class AlbumDetailsPage : UserControl
     {
         loadCts?.Cancel();
         ReleaseAnimatedArt(HeroVideo);
+        HeroVideoFade.Visibility = Visibility.Collapsed;
         ReleaseAnimatedArt(AlbumArtVideo);
     }
 

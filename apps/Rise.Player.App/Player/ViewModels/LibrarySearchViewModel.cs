@@ -43,6 +43,9 @@ internal sealed partial class LibrarySearchViewModel : ObservableObject, IDispos
     private bool hasResults;
 
     [ObservableProperty]
+    private IReadOnlySet<LibrarySearchFilter> availableFilters = new HashSet<LibrarySearchFilter>();
+
+    [ObservableProperty]
     private IReadOnlyList<LibrarySearchSuggestion> suggestions = Array.Empty<LibrarySearchSuggestion>();
 
     public LibrarySearchViewModel(IContentHubHost host)
@@ -110,6 +113,7 @@ internal sealed partial class LibrarySearchViewModel : ObservableObject, IDispos
     {
         Sections = LibrarySearch.Search(entries, Query, Filter, SortField, Descending);
         HasResults = Sections.Count > 0;
+        AvailableFilters = LibrarySearch.AvailableFilters(entries, Query);
     }
 
     // Runs the search at once, without waiting for the debounce. Used when the page opens with a query.

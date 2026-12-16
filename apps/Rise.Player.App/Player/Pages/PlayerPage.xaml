@@ -278,7 +278,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border x:Name="MusicArtworkFrame" CornerRadius="10" Width="320" Height="320" HorizontalAlignment="Center">
+            <Border x:Name="MusicArtworkFrame" CornerRadius="10" Width="320" Height="320" HorizontalAlignment="Center" Visibility="{x:Bind ViewModel.AlbumArtVisibility, Mode=OneWay}">
                 <player:AlbumArtView x:Name="MusicArtwork" Width="320" Height="320" Artwork="{x:Bind ViewModel.Properties.AlbumArt, Mode=OneWay}" />
             </Border>
             <StackPanel x:Name="MusicInfoPanel" Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="6" MaxWidth="520" IsHitTestVisible="False">
@@ -389,63 +389,6 @@
                 </Grid>
             </Border>
 
-            <Button x:Name="AdvancedConsoleAnchor" Grid.Row="3" Visibility="Collapsed">
-                <Button.Flyout>
-                    <Flyout>
-                        <ScrollViewer MaxHeight="480" MaxWidth="440" IsEnabled="{x:Bind ViewModel.CanUseAdvanced, Mode=OneWay}">
-                            <StackPanel Spacing="8">
-                                <TextBlock x:Uid="Advanced_Title" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                                <TextBlock x:Uid="Advanced_Warning" TextWrapping="Wrap" />
-                                <TextBox x:Uid="Advanced_Command" Text="{x:Bind ViewModel.AdvancedCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <Button Command="{x:Bind ViewModel.ExecuteAdvancedInputCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE768;" />
-                                        <TextBlock x:Uid="Advanced_Run" />
-                                    </StackPanel>
-                                </Button>
-                                <TextBox x:Uid="Advanced_Property" Text="{x:Bind ViewModel.AdvancedProperty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox x:Uid="Advanced_Value" Text="{x:Bind ViewModel.AdvancedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Command="{x:Bind ViewModel.ReadAdvancedInputCommand}">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE8A5;" />
-                                            <TextBlock x:Uid="Advanced_Read" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Command="{x:Bind ViewModel.WriteAdvancedInputCommand}">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE74E;" />
-                                            <TextBlock x:Uid="Advanced_Set" />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="property-list">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE8A5;" />
-                                            <TextBlock x:Uid="Advanced_Properties" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="command-list">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE756;" />
-                                            <TextBlock x:Uid="Advanced_Commands" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="options">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE713;" />
-                                            <TextBlock x:Uid="Advanced_Options" />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                                <TextBlock x:Uid="Advanced_Help" TextWrapping="Wrap" />
-                                <TextBox x:Uid="Advanced_Result" Text="{x:Bind ViewModel.AdvancedOutput, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="100" MaxHeight="220" />
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
         </Grid>
 
         <Grid x:Name="SidebarHost" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,48,0,0" Visibility="Collapsed">

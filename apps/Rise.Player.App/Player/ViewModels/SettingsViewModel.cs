@@ -44,9 +44,6 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial ElementTheme Theme { get; set; }
 
     [ObservableProperty]
-    public partial string Backdrop { get; set; } = "Mica";
-
-    [ObservableProperty]
     public partial string VisualiserColourSource { get; set; } = "AlbumArt";
 
     [ObservableProperty]
@@ -70,10 +67,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
         EmbedExternalSubtitles = settings.EmbedExternalSubtitles;
         SubtitleStyle = settings.SubtitleStyle;
         Theme = settings.Theme;
-        Backdrop = settings.NowPlayingBackdrop;
         VisualiserColourSource = settings.VisualiserColourSource;
         (AmmShowMenu, AmmShowProperties, AmmShowConvert) = settings.AmmContextMenu;
         CustomVisualiserColours = settings.CustomVisualiserColours;
+        AudioDevice = settings.AudioDevice;
+        StreamQuality = settings.StreamQuality;
         loading = false;
     }
 
@@ -135,13 +133,6 @@ internal sealed partial class SettingsViewModel : ObservableObject
         ThemeChanged?.Invoke(value);
     }
 
-    partial void OnBackdropChanged(string value)
-    {
-        if (loading) return;
-        settings.NowPlayingBackdrop = value;
-        player.NotifyBackdropChanged();
-    }
-
     partial void OnVisualiserColourSourceChanged(string value)
     {
         if (loading) return;
@@ -196,7 +187,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public void ResetAppearance()
     {
         Theme = ElementTheme.Default;
-        Backdrop = "Acrylic";
+        settings.HubMaterial = PlayerSettings.DefaultHubMaterial;
         VisualiserColourSource = "BuiltIn";
     }
 

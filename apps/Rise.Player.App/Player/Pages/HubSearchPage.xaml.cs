@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
@@ -22,6 +23,15 @@ internal sealed partial class HubSearchPage : UserControl
     private readonly LibrarySearchViewModel viewModel;
     private CancellationTokenSource? coverCts;
 
+    private readonly SearchFilterToken[] filterTokens =
+    {
+        new(LibrarySearchFilter.All, "Search_Filter_All.Content"),
+        new(LibrarySearchFilter.Songs, "Search_Filter_Songs.Content", "\uEC4F"),
+        new(LibrarySearchFilter.Albums, "Search_Filter_Albums.Content", "\uED3B", UsesMediaPlayerIcons: true),
+        new(LibrarySearchFilter.Artists, "Search_Filter_Artists.Content", "\uE716"),
+        new(LibrarySearchFilter.Videos, "Search_Filter_Videos.Content", "\uE8B2"),
+    };
+
     public HubSearchPage(IContentHubHost host, IPlayerSettings settings)
     {
         InitializeComponent();
@@ -31,41 +41,58 @@ internal sealed partial class HubSearchPage : UserControl
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(LibrarySearchViewModel.Sections) or nameof(LibrarySearchViewModel.HasResults)) ApplyResults();
-            if (e.PropertyName == nameof(LibrarySearchViewModel.Suggestions)) SuggestionsChanged?.Invoke(this, viewModel.Suggestions);
+            if (e.PropertyName == nameof(LibrarySearchViewModel.AvailableFilters)) UpdateFilterAvailability();
         };
-        FilterSegments.SelectionChanged += OnFilterSelectionChanged;
+        FilterTokens.ItemsSource = filterTokens;
+        FilterTokens.SelectedItem = filterTokens[0];
+        FilterTokens.SelectionChanged += OnFilterSelectionChanged;
+        FilterTokens.Loaded += (_, _) => UpdateFilterAvailability();
         ViewSegments.SelectionChanged += OnViewSelectionChanged;
+        ToolTipService.SetToolTip(ListViewSegment, Strings.Get("Search_View_List.Content"));
+        AutomationProperties.SetName(ListViewSegment, Strings.Get("Search_View_List.Content"));
+        ToolTipService.SetToolTip(GridViewSegment, Strings.Get("Search_View_Grid.Content"));
+        AutomationProperties.SetName(GridViewSegment, Strings.Get("Search_View_Grid.Content"));
         SortButton.Flyout = BuildSortMenu();
         UpdateSortLabel();
         Unloaded += (_, _) => CancelCovers();
     }
 
-    // Opens the page with a query from the header box, and runs it at once.
-    public void Search(string query, LibrarySearchFilter filter = LibrarySearchFilter.All)
+    // Results update as the user types. The view model debounces the query.
+    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        viewModel.Filter = filter;
-        SelectFilter(filter);
-        viewModel.Query = query;
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        viewModel.Query = sender.Text.Trim();
+    }
+
+    private void OnSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        viewModel.Query = args.QueryText.Trim();
         viewModel.SearchNow();
     }
 
-    // Live text from the header box. Results and suggestions are debounced by the view model.
-    public void UpdateQuery(string query) => viewModel.Query = query;
-
-    // Raised when debounced suggestions change, so the header box can show them.
-    public event EventHandler<IReadOnlyList<LibrarySearchSuggestion>>? SuggestionsChanged;
-
     private void OnFilterSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (FilterSegments.SelectedItem is not SegmentedItem { Tag: string tag }) return;
-        if (!Enum.TryParse(tag, out LibrarySearchFilter filter)) return;
-        viewModel.Filter = filter;
+        if (FilterTokens.SelectedItem is not SearchFilterToken token) return;
+        viewModel.Filter = token.Filter;
     }
 
     private void SelectFilter(LibrarySearchFilter filter)
     {
-        var index = Array.FindIndex(FilterSegments.Items.ToArray(), i => i is SegmentedItem { Tag: string tag } && tag == filter.ToString());
-        if (index >= 0) FilterSegments.SelectedIndex = index;
+        var token = filterTokens.FirstOrDefault(t => t.Filter == filter);
+        if (token is not null) FilterTokens.SelectedItem = token;
+    }
+
+    // Disables a filter token when its section has no matches. Token containers are created lazily, so this also runs on Loaded.
+    private void UpdateFilterAvailability()
+    {
+        var available = viewModel.AvailableFilters;
+        foreach (var token in filterTokens)
+        {
+            if (FilterTokens.ContainerFromItem(token) is Control container)
+            {
+                container.IsEnabled = available is null || available.Contains(token.Filter);
+            }
+        }
     }
 
     private MenuFlyout BuildSortMenu()

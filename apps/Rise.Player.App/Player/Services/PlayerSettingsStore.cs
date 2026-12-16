@@ -61,12 +61,6 @@ internal sealed class PlayerSettingsStore : IPlayerSettings
         set => PlayerSettings.SaveTheme(value);
     }
 
-    public string NowPlayingBackdrop
-    {
-        get => PlayerSettings.LoadNowPlayingBackdrop();
-        set => PlayerSettings.SaveNowPlayingBackdrop(value);
-    }
-
     public string VisualiserColourSource
     {
         get => PlayerSettings.LoadVisualiserColourSource();
@@ -217,7 +211,6 @@ internal sealed class PlayerSettingsStore : IPlayerSettings
     public bool LoadCrossfadeEnabled() => PlayerSettings.LoadCrossfadeEnabled();
     public PlayerSettings.SubtitleStyle LoadSubtitleStyle() => PlayerSettings.LoadSubtitleStyle();
     public int LoadNoticeTimeoutSeconds() => PlayerSettings.LoadNoticeTimeoutSeconds();
-    public string LoadNowPlayingBackdrop() => PlayerSettings.LoadNowPlayingBackdrop();
     public ElementTheme LoadTheme() => PlayerSettings.LoadTheme();
     public string LoadAutoResize() => PlayerSettings.LoadAutoResize();
     public List<SidebarSection> LoadSidebarLayout() => PlayerSettings.LoadSidebarLayout();

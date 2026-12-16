@@ -1,3 +1,4 @@
+using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -23,7 +24,7 @@ public sealed class ConvertWindow : Window
     public ConvertViewModel ViewModel { get; }
 
     private readonly Grid rootGrid = new();
-    private readonly TitleBar convertTitleBar = new();
+    private readonly CommunityToolkit.WinUI.Controls.TitleBar convertTitleBar = new();
     private readonly ScrollViewer formScrollViewer = new();
     private readonly Grid convertingPanel = new();
     private readonly Grid completionPanel = new();
@@ -46,12 +47,13 @@ public sealed class ConvertWindow : Window
         ViewModel.ConvertFailed += OnConvertFailed;
 
         Title = ResourceStrings.Get("Convert_Title");
-        SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
+        UiHelpers.ApplyWindowBackdrop(this, host);
         Content = BuildContent();
 
+        convertTitleBar.DisplayMode = CommunityToolkit.WinUI.Controls.DisplayMode.Standard;
+        convertTitleBar.Window = this;
         ExtendsContentIntoTitleBar = true;
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        SetTitleBar(convertTitleBar);
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
         if (File.Exists(iconPath))
@@ -74,12 +76,11 @@ public sealed class ConvertWindow : Window
 
     private UIElement BuildContent()
     {
-        rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
+        rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         convertTitleBar.Title = ResourceStrings.Get("Convert_Title");
-        convertTitleBar.Height = 48;
         convertTitleBar.FontFamily = UiHelpers.Theme<FontFamily>("ContentControlThemeFontFamily");
         Grid.SetRow(convertTitleBar, 0);
 

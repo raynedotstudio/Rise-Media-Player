@@ -10,7 +10,8 @@
         x:Name="BarSurface"
         Height="128"
         Padding="8"
-        VerticalAlignment="Bottom"
+        VerticalAlignment="Stretch"
+        HorizontalAlignment="Stretch"
         CornerRadius="8"
         BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
         BorderThickness="1"
@@ -25,7 +26,7 @@
         <Border.Background>
             <AcrylicBrush x:Name="TintBrush" TintOpacity="0.6" FallbackColor="{ThemeResource SolidBackgroundFillColorBaseAlt}" TintColor="#FF202020" />
         </Border.Background>
-        <Grid ColumnSpacing="16">
+        <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -36,15 +37,17 @@
                 Padding="0"
                 Background="Transparent"
                 BorderThickness="0"
-                VerticalAlignment="Top"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
                 Click="OnNowPlayingClick"
                 x:Uid="ContentHub_NowPlayingButton">
                 <Border
-                    Width="110"
+
                     Height="110"
                     CornerRadius="{ThemeResource ControlCornerRadius}"
                     BorderThickness="0"
-                    Translation="0,0,16">
+                    Translation="0,0,16"
+                    Visibility="{x:Bind ViewModel.AlbumArtVisibility, Mode=OneWay}">
                     <Border.Shadow>
                         <ThemeShadow />
                     </Border.Shadow>
@@ -55,10 +58,10 @@
                 </Border>
             </Button>
 
-            <Grid Grid.Column="1" Margin="6,0,0,0" RowSpacing="4" VerticalAlignment="Center">
+            <Grid Grid.Column="1" Margin="0,0,0,0" RowSpacing="0" VerticalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
@@ -70,13 +73,14 @@
                 <playerctl:SeekBar
                     x:Name="SeekBar"
                     Grid.Row="1"
-                    Margin="12,0"
+                    Margin="0,0"
                     VerticalAlignment="Center"
                     ViewModel="{x:Bind ViewModel}" />
 
                 <playerctl:PlaybackTransport
                     x:Name="Transport"
                     Grid.Row="2"
+                    Margin="-12,0,0,0"
                     Mode="Mini"
                     ViewModel="{x:Bind ViewModel}" />
             </Grid>

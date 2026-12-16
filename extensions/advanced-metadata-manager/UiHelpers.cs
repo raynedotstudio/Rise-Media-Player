@@ -1,3 +1,4 @@
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
@@ -46,6 +47,21 @@ internal static class UiHelpers
             new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center),
             new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Left)
         }
+    };
+
+    // Applies the player's window background now and keeps it in step with later changes.
+    public static async void ApplyWindowBackdrop(Window window, AmmHostServices host)
+    {
+        window.SystemBackdrop = CreateBackdrop(await host.GetWindowBackdropAsync());
+        host.WindowBackdropChanged += material =>
+            window.DispatcherQueue.TryEnqueue(() => window.SystemBackdrop = CreateBackdrop(material));
+    }
+
+    private static SystemBackdrop CreateBackdrop(string material) => material switch
+    {
+        "Tabbed" => new MicaBackdrop { Kind = MicaKind.BaseAlt },
+        "Acrylic" => new DesktopAcrylicBackdrop(),
+        _ => new MicaBackdrop { Kind = MicaKind.Base },
     };
 
     public static Binding Bind(object source, string path, BindingMode mode = BindingMode.OneWay) =>

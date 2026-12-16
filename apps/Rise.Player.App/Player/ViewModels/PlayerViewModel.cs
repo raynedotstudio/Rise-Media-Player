@@ -54,8 +54,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
 
     public event EventHandler? StreamRequested;
     public event EventHandler? SettingsRequested;
-    public event EventHandler? BackdropChanged;
-    public void NotifyBackdropChanged() => BackdropChanged?.Invoke(this, EventArgs.Empty);
     public event EventHandler? ControlsVisibilityChanged;
     public void NotifyControlsVisibilityChanged() => ControlsVisibilityChanged?.Invoke(this, EventArgs.Empty);
 
@@ -641,7 +639,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     [RelayCommand]
     private void RequestAdvancedConsole()
     {
-        if (CanUseAdvanced) AdvancedConsoleRequested?.Invoke(this, EventArgs.Empty);
+        if (!CanUseAdvanced)
+        {
+            Error = Strings.Get("Vm_Advanced_Console_Unavailable.Text");
+            return;
+        }
+        AdvancedConsoleRequested?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]
@@ -1844,19 +1847,26 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         await GuardAsync(async () =>
         {
-            var imported = await MpvPluginStore.PickAndImportAsync(picker);
-            if (imported.Count == 0) return;
-            if (CanUseAdvanced)
+            var result = await MpvPluginStore.PickAndImportAsync(picker);
+            if (result.Imported.Count > 0 && CanUseAdvanced)
             {
                 UseAdvanced(service =>
                 {
-                    foreach (var script in imported)
+                    foreach (var script in result.Imported)
                         service.ExecuteCommand($"load-script \"{MpvCommandEscape.Quote(script)}\"");
                 });
             }
-            StatusMessage = Strings.Format("Vm_Loaded_Plugins.Text", imported.Count);
+            if (result.Rejected.Count > 0)
+                Error = Strings.Format("Vm_Rejected_Plugins.Text", string.Join(", ", result.Rejected));
+            if (result.Imported.Count > 0)
+            {
+                StatusMessage = Strings.Format("Vm_Loaded_Plugins.Text", result.Imported.Count);
+                MpvPluginsChanged?.Invoke(this, EventArgs.Empty);
+            }
         });
     }
+
+    public event EventHandler? MpvPluginsChanged;
 
     public bool CanShowSidebar => ExtensionRegistry.HasSidebar && IsMusic;
 
@@ -2360,7 +2370,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         OnPropertyChanged(nameof(IsSphericalVideo));
         if (playback is MpvPlaybackService mpv) mpv.SetSphericalView(IsSphericalVideo, SphericalViewState);
         VisualiserPalette.Apply(value?.AlbumArt);
+        OnPropertyChanged(nameof(AlbumArtVisibility));
     }
+
+    public Visibility AlbumArtVisibility => Properties?.AlbumArt is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
 
     public IReadOnlyList<RecentlyPlayedItem> RecentlyPlayed { get; private set; } = Array.Empty<RecentlyPlayedItem>();
 

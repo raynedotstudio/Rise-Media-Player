@@ -58,33 +58,18 @@
                 </controls:SettingsExpander.HeaderIcon>
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard x:Name="CacheAlbumArtCard" x:Uid="Settings_CacheAlbumArt">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8D6;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="CacheAlbumArtToggle" x:FieldModifier="internal" Toggled="OnCacheAlbumArtToggled" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_ClearAlbumArtCache">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE74D;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <Button x:Name="ClearAlbumArtCacheButton" x:Uid="Settings_ClearAlbumArtCacheButton" Click="OnClearAlbumArtCacheClick" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Name="UnhideAllCard" x:Uid="Settings_HiddenItems" Visibility="Collapsed">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE7B3;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <Button x:Name="UnhideAllButton" x:Uid="Settings_UnhideAllButton" Click="OnUnhideAllClick" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Name="CacheVideoThumbnailsCard" x:Uid="Settings_CacheVideoThumbnails">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8B2;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="CacheVideoThumbnailsToggle" x:FieldModifier="internal" Toggled="OnCacheVideoThumbnailsToggled" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_ClearVideoThumbnailsCache">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE74D;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <Button x:Name="ClearVideoThumbnailsCacheButton" x:Uid="Settings_ClearVideoThumbnailsCacheButton" Click="OnClearVideoThumbnailsCacheClick" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
@@ -101,9 +86,6 @@
                 <ToggleSwitch x:Name="ShowRecentToggle" x:FieldModifier="internal" Toggled="OnShowRecentToggled" />
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard x:Uid="Settings_ClearRecentMedia">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE74D;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <Button x:Name="ClearRecentMediaButton" x:Uid="Settings_ClearRecentMediaButton" Click="OnClearRecentMediaClick" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
@@ -115,11 +97,10 @@
                 </controls:SettingsExpander.HeaderIcon>
                 <ToggleSwitch x:Name="PositionHistoryToggle" x:FieldModifier="internal" Toggled="OnPositionHistoryToggled" />
                 <controls:SettingsExpander.Items>
-                    <local:AutoResumeSettingCard x:Name="AutoResumeCard" x:FieldModifier="internal" Changed="OnAutoResumeChanged" />
+                    <controls:SettingsCard x:Uid="Settings_AlwaysResume">
+                        <ToggleSwitch x:Name="AutoResumeToggle" x:FieldModifier="internal" Toggled="OnAutoResumeToggled" />
+                    </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_ClearPlaybackPositionHistory">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE74D;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <Button x:Name="ClearPositionHistoryButton" x:Uid="Settings_ClearPlaybackPositionHistoryButton" Click="OnClearPositionHistoryClick" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
@@ -136,21 +117,12 @@
                 <ToggleSwitch x:Name="InternetArtistArtToggle" x:FieldModifier="internal" Toggled="OnInternetArtistArtToggled" />
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard x:Uid="Settings_CacheArtistArt">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE81C;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="CacheArtistArtToggle" x:FieldModifier="internal" Toggled="OnCacheArtistArtToggled" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_AnimatedArt">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8B9;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="AnimatedArtToggle" x:FieldModifier="internal" Toggled="OnAnimatedArtToggled" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_ClearArtistArtCache">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE74D;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <Button x:Name="ClearArtistArtCacheButton" x:Uid="Settings_ClearArtistArtCacheButton" Click="OnClearArtistArtCacheClick" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
@@ -162,15 +134,9 @@
                 </controls:SettingsExpander.HeaderIcon>
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard x:Uid="Settings_ArtistInfo">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE77B;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="ArtistInfoToggle" x:FieldModifier="internal" Toggled="OnArtistInfoToggled" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_SimilarArtists">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8FD;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="SimilarArtistsToggle" x:FieldModifier="internal" Toggled="OnSimilarArtistsToggled" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
@@ -190,16 +156,10 @@
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard
                         x:Uid="Settings_AmmProperties">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xF0E3;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="AmmShowPropertiesToggle" x:FieldModifier="internal" IsOn="{x:Bind Settings.AmmShowProperties, Mode=TwoWay}" IsEnabled="{x:Bind Settings.AmmShowMenu, Mode=OneWay}" />
                     </controls:SettingsCard>
                     <controls:SettingsCard
                         x:Uid="Settings_AmmConvert">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8AB;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="AmmShowConvertToggle" x:FieldModifier="internal" IsOn="{x:Bind Settings.AmmShowConvert, Mode=TwoWay}" IsEnabled="{x:Bind Settings.AmmShowMenu, Mode=OneWay}" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>

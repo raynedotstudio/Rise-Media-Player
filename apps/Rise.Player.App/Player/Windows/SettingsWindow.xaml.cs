@@ -16,12 +16,11 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(Func<IntPtr, PlayerViewModel> createViewModel, Action<ElementTheme> onThemeChanged)
     {
         InitializeComponent();
+        WindowBackdropService.Apply(this);
 
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var viewModel = createViewModel(handle);
-        ExtendsContentIntoTitleBar = true;
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        SetTitleBar(SettingsTitleBar);
+        SettingsTitleBar.Window = this;
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "App", "App.ico");
         if (File.Exists(iconPath))

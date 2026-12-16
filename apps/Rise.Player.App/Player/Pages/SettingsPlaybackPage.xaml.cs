@@ -37,10 +37,6 @@ public sealed partial class SettingsPlaybackPage : UserControl
     internal void SyncFromState()
     {
         OpenEqualiserCard.Command = ViewModel.OpenEqualiserCommand;
-        AddPluginCard.Command = ViewModel.AddMpvPluginCommand;
-        OpenPluginsFolderCard.Command = ViewModel.OpenMpvPluginsFolderCommand;
-        ConsoleCard.Command = ViewModel.RequestAdvancedConsoleCommand;
-        ConsoleCard.IsEnabled = ViewModel.CanUseAdvanced;
         initializing = true;
         try
         {
@@ -56,6 +52,8 @@ public sealed partial class SettingsPlaybackPage : UserControl
             VolumeBoostSlider.Value = Preferences.VolumeBoostPercent;
             UpdateVolumeBoostLabel((int)VolumeBoostSlider.Value);
             ComboBoxTagHelper.SelectByTag(AutoResizeCombo, Preferences.AutoResize, selectFirstWhenMissing: true);
+            ComboBoxTagHelper.SelectByTag(StreamQualityCombo, Settings.StreamQuality, selectFirstWhenMissing: true);
+            SyncAudioDeviceCombo();
         }
         finally
         {
@@ -92,6 +90,12 @@ public sealed partial class SettingsPlaybackPage : UserControl
     }
 
     internal void ResetFromDefaults() => _ = ErrorDialog.Guard(XamlRoot, Lyrics.ResetAsync);
+
+    private async void OnManageLyricsProvidersClick(object sender, RoutedEventArgs e)
+    {
+        LyricsProvidersDialog.XamlRoot = XamlRoot;
+        await LyricsProvidersDialog.ShowAsync();
+    }
 
     // BringIntoView scrolls every enclosing ScrollViewer, including the settings page's outer one.
     internal event Action? SubtitleOptionsRequested;
@@ -145,9 +149,18 @@ public sealed partial class SettingsPlaybackPage : UserControl
     private void SyncAudioDeviceCombo()
     {
         var devices = ViewModel.GetAudioDevices();
+        if (devices.Count == 0)
+        {
+            AudioDeviceCombo.ItemsSource = new List<AudioDeviceInfo> { new(string.Empty, Strings.Get("Settings_AudioDevice_None.Text")) };
+            AudioDeviceCombo.SelectedIndex = 0;
+            AudioDeviceCombo.IsEnabled = false;
+            return;
+        }
+
         // The default entry (empty name) lets mpv choose the output device.
         var items = new List<AudioDeviceInfo> { new(string.Empty, Strings.Get("Settings_AudioDevice_Default.Text")) };
         items.AddRange(devices);
+        AudioDeviceCombo.IsEnabled = true;
         AudioDeviceCombo.ItemsSource = items;
         var saved = Settings.AudioDevice;
         AudioDeviceCombo.SelectedItem = items.FirstOrDefault(d => d.Name == saved) ?? items[0];

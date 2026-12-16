@@ -77,8 +77,8 @@ public sealed partial class SettingsLibraryPage : UserControl
             AmmSection.Visibility = ShellContextMenuRegistrar.IsAmmInstalled() ? Visibility.Visible : Visibility.Collapsed;
             ShowRecentToggle.IsOn = Preferences.ShowRecentMedia;
             PositionHistoryToggle.IsOn = Preferences.PlaybackPositionHistory;
-            AutoResumeCard.IsOn = ResumeStore.AutoResume;
-            AutoResumeCard.IsToggleEnabled = PositionHistoryToggle.IsOn;
+            AutoResumeToggle.IsOn = ResumeStore.AutoResume;
+            AutoResumeToggle.IsEnabled = PositionHistoryToggle.IsOn;
             InternetArtistArtToggle.IsOn = Preferences.InternetArtistArt;
             CacheArtistArtToggle.IsOn = Preferences.CacheArtistArt;
             AnimatedArtToggle.IsOn = Preferences.AnimatedArt;
@@ -109,13 +109,13 @@ public sealed partial class SettingsLibraryPage : UserControl
     {
         if (initializing) return;
         Preferences.PlaybackPositionHistory = PositionHistoryToggle.IsOn;
-        AutoResumeCard.IsToggleEnabled = PositionHistoryToggle.IsOn;
+        AutoResumeToggle.IsEnabled = PositionHistoryToggle.IsOn;
     }
 
-    private void OnAutoResumeChanged(object sender, EventArgs e)
+    private void OnAutoResumeToggled(object sender, RoutedEventArgs e)
     {
         if (initializing) return;
-        ResumeStore.SetAutoResume(AutoResumeCard.IsOn);
+        ResumeStore.SetAutoResume(AutoResumeToggle.IsOn);
     }
 
     private void OnClearPositionHistoryClick(object sender, RoutedEventArgs e)

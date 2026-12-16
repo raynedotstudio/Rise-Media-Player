@@ -54,47 +54,42 @@
                 <controls:SettingsExpander.HeaderIcon>
                     <FontIcon Glyph="&#xE790;" />
                 </controls:SettingsExpander.HeaderIcon>
-                <player:ThemeSettingCard x:Name="ThemeCard" x:FieldModifier="internal" ThemeSelected="OnThemeSelected" />
+                <ComboBox x:Name="ThemeCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnThemeSelectionChanged">
+                    <ComboBoxItem x:Uid="Settings_Theme_Default" Tag="Default" />
+                    <ComboBoxItem x:Uid="Settings_Theme_Light" Tag="Light" />
+                    <ComboBoxItem x:Uid="Settings_Theme_Dark" Tag="Dark" />
+                </ComboBox>
                 <controls:SettingsExpander.Items>
-                    <player:AdaptiveThemeSettingCard x:Name="AdaptiveThemeCard" x:FieldModifier="internal" Changed="OnAdaptiveThemeChanged" />
+                    <controls:SettingsCard x:Uid="Settings_AdaptiveTheme">
+                        <ToggleSwitch x:Name="AdaptiveThemeToggle" x:FieldModifier="internal" Toggled="OnAdaptiveThemeToggled" />
+                    </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
 
 
 
-            <controls:SettingsCard x:Uid="Settings_HubMaterial">
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE790;" />
-                </controls:SettingsCard.HeaderIcon>
-                <ComboBox x:Name="HubMaterialCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnHubMaterialSelectionChanged">
-                    <ComboBoxItem x:Uid="Settings_HubMaterial_Tabbed" Tag="Tabbed" />
-                    <ComboBoxItem x:Uid="Settings_HubMaterial_Mica" Tag="Mica" />
-                    <ComboBoxItem x:Uid="Settings_HubMaterial_Acrylic" Tag="Acrylic" />
-                </ComboBox>
-            </controls:SettingsCard>
-
-            <controls:SettingsExpander x:Uid="Settings_WindowGlaze">
+            <controls:SettingsExpander x:Uid="Settings_WindowBackground">
                 <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE790;" />
+                    <FontIcon Glyph="&#xEF1F;" />
                 </controls:SettingsExpander.HeaderIcon>
-                <ToggleSwitch x:Name="WindowGlazeToggle" x:FieldModifier="internal" Toggled="OnWindowGlazeToggled" />
+                <ComboBox x:Name="WindowBackgroundCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnWindowBackgroundSelectionChanged">
+                    <ComboBoxItem x:Uid="Settings_WindowBackground_Tabbed" Tag="Tabbed" />
+                    <ComboBoxItem x:Uid="Settings_WindowBackground_Mica" Tag="Mica" />
+                    <ComboBoxItem x:Uid="Settings_WindowBackground_Acrylic" Tag="Acrylic" />
+                </ComboBox>
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Uid="Settings_WindowGlaze">
+                        <ToggleSwitch x:Name="WindowGlazeToggle" x:FieldModifier="internal" Toggled="OnWindowGlazeToggled" />
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
+
+            
         </StackPanel>
 
         <!-- Now playing -->
         <StackPanel x:Name="NowPlayingAppearanceSection" Spacing="2">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionNowPlaying" />
-
-            <controls:SettingsCard x:Uid="Settings_Backdrop">
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xEF1F;" />
-                </controls:SettingsCard.HeaderIcon>
-                <ComboBox x:Name="BackdropCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnBackdropSelectionChanged">
-                    <ComboBoxItem x:Uid="Settings_Backdrop_Acrylic" Tag="Acrylic" />
-                    <ComboBoxItem x:Uid="Settings_Backdrop_Mica" Tag="Mica" />
-                    <ComboBoxItem x:Uid="Settings_Backdrop_Tabbed" Tag="Tabbed" />
-                </ComboBox>
-            </controls:SettingsCard>
 
             <!-- Visualiser: one expander. Its toggle turns the visualiser off entirely. -->
             <controls:SettingsExpander x:Name="VisualiserSection" x:FieldModifier="internal" x:Uid="Settings_SectionVisualiser">
@@ -104,9 +99,6 @@
                 <ToggleSwitch x:Name="VisualiserModeToggle" x:FieldModifier="internal" Toggled="OnVisualiserModeToggled" />
                 <controls:SettingsExpander.Items>
                     <controls:SettingsCard x:Uid="Settings_Visualisation">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xEDA8;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ComboBox x:Name="VisualisationCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnVisualisationSelectionChanged">
                             <ComboBoxItem x:Uid="Settings_Visualisation_AlbumArt" Tag="AlbumArt" />
                             <ComboBoxItem x:Uid="Settings_Visualisation_Bars" Tag="Bars" />
@@ -117,9 +109,6 @@
                     </controls:SettingsCard>
 
                     <controls:SettingsCard x:Uid="Settings_VisualiserColours">
-                        <controls:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE93C;" />
-                        </controls:SettingsCard.HeaderIcon>
                         <ComboBox x:Name="VisualiserColourSourceCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnVisualiserColourSourceChanged">
                             <ComboBoxItem x:Uid="Settings_ColourSource_AlbumArt" Tag="AlbumArt" />
                             <ComboBoxItem x:Uid="Settings_ColourSource_SystemAccent" Tag="SystemAccent" />
@@ -132,6 +121,31 @@
                             <StackPanel x:Name="CustomColourSwatches" Orientation="Horizontal" Spacing="6" />
                             <Button x:Name="AddCustomColourButton" x:Uid="Settings_CustomColours_Add" Click="OnAddCustomColourClick" />
                         </StackPanel>
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+            <controls:SettingsExpander x:Uid="Settings_OnScreenControls">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE90B;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Uid="Settings_ShowControlsWhenPaused">
+                        <ToggleSwitch x:Name="ShowControlsWhenPausedToggle" x:FieldModifier="internal" Toggled="OnShowControlsWhenPausedToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_StartInContentHub">
+                        <ToggleSwitch x:Name="StartInContentHubToggle" x:FieldModifier="internal" Toggled="OnStartInContentHubToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_DismissControlsAfter">
+                        <ComboBox x:Name="DismissControlsCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnDismissControlsSelectionChanged">
+                            <ComboBoxItem Tag="0" x:Uid="Settings_DismissNever" />
+                            <ComboBoxItem Tag="3" x:Uid="Settings_Dismiss3s" />
+                            <ComboBoxItem Tag="5" x:Uid="Settings_Dismiss5s" />
+                            <ComboBoxItem Tag="10" x:Uid="Settings_Dismiss10s" />
+                            <ComboBoxItem Tag="30" x:Uid="Settings_Dismiss30s" />
+                        </ComboBox>
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_CustomiseControls">
+                        <Button x:Name="CustomiseControlsButton" x:Uid="Settings_CustomiseControlsButton" Click="OnCustomiseControlsClick" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
@@ -149,85 +163,7 @@
             </controls:SettingsCard>
         </StackPanel>
 
-        <TextBlock x:Name="SubtitlesHeader" x:FieldModifier="internal" Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_Subtitles" />
-
-        <Border x:Name="SubtitlePreviewHost" Background="{ThemeResource AccentAAFillColorDefaultBrush}" CornerRadius="6" Padding="12" HorizontalAlignment="Stretch" MinHeight="110" Margin="0,0,0,8">
-            <Border x:Name="SubtitlePreviewBox" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="8" CornerRadius="6">
-                <Grid>
-                    <TextBlock x:Name="SubtitlePreviewShadow" Text="Every time God closes a door, he opens up the opportunity for a much bigger wedding venue." TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="SubtitlePreviewShadowOffset" />
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="SubtitlePreviewText" Text="Every time God closes a door, he opens up the opportunity for a much bigger wedding venue." TextAlignment="Center" TextWrapping="Wrap" />
-                </Grid>
-            </Border>
-        </Border>
-
-        <controls:SettingsExpander x:Uid="Settings_SubtitleText">
-            <controls:SettingsExpander.HeaderIcon>
-                <FontIcon Glyph="&#xE8D2;" />
-            </controls:SettingsExpander.HeaderIcon>
-            <controls:SettingsExpander.Items>
-                <controls:SettingsCard x:Uid="Settings_SubtitleFont">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <ComboBox x:Name="SubtitleFontCombo" x:FieldModifier="internal" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="200" />
-                        <Slider x:Name="SubtitleSizeSlider" Minimum="20" Maximum="100" Width="160" ValueChanged="OnSubtitleStyleChanged" />
-                    </StackPanel>
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleTextColour">
-                    <ComboBox x:Name="SubtitleTextColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleOutline">
-                    <ToggleSwitch x:Name="SubtitleOutlineToggle" Toggled="OnSubtitleStyleToggled" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleOutlineColour">
-                    <ComboBox x:Name="SubtitleOutlineColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleShadow">
-                    <Slider x:Name="SubtitleShadowSlider" Minimum="0" Maximum="6" StepFrequency="1" Width="200" ValueChanged="OnSubtitleStyleChanged" />
-                </controls:SettingsCard>
-            </controls:SettingsExpander.Items>
-        </controls:SettingsExpander>
-
-        <controls:SettingsExpander x:Uid="Settings_SubtitleBackgroundGroup">
-            <controls:SettingsExpander.HeaderIcon>
-                <FontIcon Glyph="&#xE81E;" />
-            </controls:SettingsExpander.HeaderIcon>
-            <controls:SettingsExpander.Items>
-                <controls:SettingsCard x:Uid="Settings_SubtitleBackground">
-                    <ToggleSwitch x:Name="SubtitleBackgroundToggle" Toggled="OnSubtitleStyleToggled" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundColour">
-                    <ComboBox x:Name="SubtitleBackgroundColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundOpacity">
-                    <Slider x:Name="SubtitleBackgroundOpacitySlider" Minimum="0" Maximum="100" Width="200" ValueChanged="OnSubtitleStyleChanged" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitlePadding">
-                    <Slider x:Name="SubtitlePaddingSlider" Minimum="0" Maximum="40" Width="200" ValueChanged="OnSubtitleStyleChanged" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleCornerRadius">
-                    <Slider x:Name="SubtitleCornerRadiusSlider" Minimum="0" Maximum="40" Width="200" ValueChanged="OnSubtitleStyleChanged" />
-                </controls:SettingsCard>
-                <controls:SettingsCard x:Uid="Settings_SubtitleBlur">
-                    <Slider x:Name="SubtitleBlurSlider" Minimum="0" Maximum="30" Width="200" ValueChanged="OnSubtitleStyleChanged" />
-                </controls:SettingsCard>
-            </controls:SettingsExpander.Items>
-        </controls:SettingsExpander>
-
-        <controls:SettingsExpander x:Uid="Settings_SubtitlePosition">
-            <controls:SettingsExpander.HeaderIcon>
-                <FontIcon Glyph="&#xE8A0;" />
-            </controls:SettingsExpander.HeaderIcon>
-            <controls:SettingsExpander.Items>
-                <controls:SettingsCard x:Uid="Settings_SubtitleBottomMargin">
-                    <Slider x:Name="SubtitleBottomMarginSlider" Minimum="0" Maximum="50" Width="200" ValueChanged="OnSubtitleStyleChanged" />
-                </controls:SettingsCard>
-            </controls:SettingsExpander.Items>
-        </controls:SettingsExpander>
-
-        <HyperlinkButton x:Name="MoreSubtitleOptionsLink" x:Uid="Settings_MoreSubtitleOptions" Margin="0,8,0,0" Click="OnMoreSubtitleOptionsClick" />
+        
 
         <!-- Sidebar items: one expander per section, with a toggle for the section and each item. -->
         <StackPanel x:Name="SidebarItemsSection" Spacing="2">
@@ -253,6 +189,9 @@
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Name="SidebarAudioCdCard" x:FieldModifier="internal" x:Uid="Settings_SidebarItem_AudioCd">
                         <ToggleSwitch x:Name="SidebarAudioCdToggle" x:FieldModifier="internal" Toggled="OnSidebarItemToggled" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Name="SidebarSearchCard" x:FieldModifier="internal" x:Uid="Settings_SidebarItem_Search">
+                        <ToggleSwitch x:Name="SidebarSearchToggle" x:FieldModifier="internal" Toggled="OnSidebarItemToggled" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
@@ -297,40 +236,125 @@
             </controls:SettingsExpander>
         </StackPanel>
 
-        <!-- Now-playing bar -->
-        <StackPanel x:Name="NowPlayingSection" Spacing="2">
-            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_OnScreenControlsHeader" />
+        <TextBlock x:Name="SubtitlesHeader" x:FieldModifier="internal" Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_Subtitles" />
 
-            <controls:SettingsExpander x:Uid="Settings_OnScreenControls">
-                <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE90B;" />
-                </controls:SettingsExpander.HeaderIcon>
-                <controls:SettingsExpander.Items>
-                    <controls:SettingsCard x:Uid="Settings_ShowControlsWhenPaused">
-                        <ToggleSwitch x:Name="ShowControlsWhenPausedToggle" x:FieldModifier="internal" Toggled="OnShowControlsWhenPausedToggled" />
-                    </controls:SettingsCard>
-                    <controls:SettingsCard x:Uid="Settings_StartInContentHub">
-                        <ToggleSwitch x:Name="StartInContentHubToggle" x:FieldModifier="internal" Toggled="OnStartInContentHubToggled" />
-                    </controls:SettingsCard>
-                    <controls:SettingsCard x:Uid="Settings_DismissControlsAfter">
-                        <ComboBox x:Name="DismissControlsCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnDismissControlsSelectionChanged">
-                            <ComboBoxItem Tag="0" x:Uid="Settings_DismissNever" />
-                            <ComboBoxItem Tag="3" x:Uid="Settings_Dismiss3s" />
-                            <ComboBoxItem Tag="5" x:Uid="Settings_Dismiss5s" />
-                            <ComboBoxItem Tag="10" x:Uid="Settings_Dismiss10s" />
-                            <ComboBoxItem Tag="30" x:Uid="Settings_Dismiss30s" />
-                        </ComboBox>
-                    </controls:SettingsCard>
-                    <controls:SettingsCard x:Uid="Settings_CustomiseControls">
-                        <Button x:Name="CustomiseControlsButton" x:Uid="Settings_CustomiseControlsButton" Click="OnCustomiseControlsClick" />
-                    </controls:SettingsCard>
-                </controls:SettingsExpander.Items>
-            </controls:SettingsExpander>
-        </StackPanel>
+        <Grid Margin="0,0,-8,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*"/>
+                <ColumnDefinition Width="auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="SubtitlePreviewHeader" x:FieldModifier="internal" Style="{StaticResource SubheaderTextBlockStyle}" Text="Preview" />
+            <controls:Segmented x:Name="SubtitlePreviewBackgroundSegments" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" SelectedIndex="0" SelectionChanged="OnSubtitlePreviewBackgroundChanged">
+                <controls:SegmentedItem x:Name="SubtitlePreviewAccentSegment" Tag="Accent">
+                    <controls:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE790;"/>
+                    </controls:SegmentedItem.Icon>
+                </controls:SegmentedItem>
+                <controls:SegmentedItem x:Name="SubtitlePreviewPictureSegment" Tag="Picture">
+                    <controls:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE91B;"/>
+                    </controls:SegmentedItem.Icon>
+                </controls:SegmentedItem>
+            </controls:Segmented>
+        </Grid>
+        <Border x:Name="SubtitlePreviewHost" CornerRadius="6" HorizontalAlignment="Stretch" Margin="2,0,2,8" Background="{ThemeResource AccentAAFillColorDefaultBrush}">
+            <Grid Padding="16">
+                <Border x:Name="SubtitlePreviewBox" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="8" CornerRadius="6">
+                        <Grid>
+                            <TextBlock x:Name="SubtitlePreviewShadow" Text="Every time God closes a door, he opens up the opportunity for a much bigger wedding venue." TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF000000" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                                <TextBlock.RenderTransform>
+                                    <TranslateTransform x:Name="SubtitlePreviewShadowOffset" />
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
+                            <TextBlock x:Name="SubtitlePreviewText" Text="Every time God closes a door, he opens up the opportunity for a much bigger wedding venue." TextAlignment="Center" TextWrapping="Wrap" />
+                        </Grid>
+                    </Border>
+            </Grid>
+        </Border>
+
+        <controls:SettingsExpander x:Uid="Settings_SubtitleText">
+            <controls:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE8D2;" />
+            </controls:SettingsExpander.HeaderIcon>
+            <controls:SettingsExpander.Items>
+                <controls:SettingsCard x:Uid="Settings_SubtitleFont">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <ComboBox x:Name="SubtitleFontCombo" x:FieldModifier="internal" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="200" />
+                        <Slider x:Name="SubtitleSizeSlider" Minimum="20" Maximum="100" Width="160" ValueChanged="OnSubtitleStyleChanged" />
+                    </StackPanel>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleTextColour">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox x:Name="SubtitleTextColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
+                        <Button x:Name="SubtitleTextColourPickButton" x:Uid="Settings_SubtitleCustomColour" Click="OnSubtitleTextColourPickClick">
+                            <FontIcon Glyph="&#xE790;" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleOutline">
+                    <ToggleSwitch x:Name="SubtitleOutlineToggle" Toggled="OnSubtitleStyleToggled" />
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleOutlineColour">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox x:Name="SubtitleOutlineColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
+                        <Button x:Name="SubtitleOutlineColourPickButton" x:Uid="Settings_SubtitleCustomColour" Click="OnSubtitleOutlineColourPickClick">
+                            <FontIcon Glyph="&#xE790;" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleShadow">
+                    <Slider x:Name="SubtitleShadowSlider" Minimum="0" Maximum="6" StepFrequency="1" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                </controls:SettingsCard>
+            </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
+
+        <controls:SettingsExpander x:Uid="Settings_SubtitleBackgroundGroup">
+            <controls:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE81E;" />
+            </controls:SettingsExpander.HeaderIcon>
+            <controls:SettingsExpander.Items>
+                <controls:SettingsCard x:Uid="Settings_SubtitleBackground">
+                    <ToggleSwitch x:Name="SubtitleBackgroundToggle" Toggled="OnSubtitleStyleToggled" />
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundColour">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox x:Name="SubtitleBackgroundColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
+                        <Button x:Name="SubtitleBackgroundColourPickButton" x:Uid="Settings_SubtitleCustomColour" Click="OnSubtitleBackgroundColourPickClick">
+                            <FontIcon Glyph="&#xE790;" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundOpacity">
+                    <Slider x:Name="SubtitleBackgroundOpacitySlider" Minimum="0" Maximum="100" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitlePadding">
+                    <Slider x:Name="SubtitlePaddingSlider" Minimum="0" Maximum="40" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleCornerRadius">
+                    <Slider x:Name="SubtitleCornerRadiusSlider" Minimum="0" Maximum="40" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_SubtitleBlur">
+                    <Slider x:Name="SubtitleBlurSlider" Minimum="0" Maximum="30" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                </controls:SettingsCard>
+            </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
+
+        <controls:SettingsExpander x:Uid="Settings_SubtitlePosition">
+            <controls:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE8A0;" />
+            </controls:SettingsExpander.HeaderIcon>
+            <controls:SettingsExpander.Items>
+                <controls:SettingsCard x:Uid="Settings_SubtitleBottomMargin">
+                    <Slider x:Name="SubtitleBottomMarginSlider" Minimum="0" Maximum="50" Width="200" ValueChanged="OnSubtitleStyleChanged" />
+                </controls:SettingsCard>
+            </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
+
+        <HyperlinkButton x:Name="MoreSubtitleOptionsLink" x:Uid="Settings_MoreSubtitleOptions" Margin="0,8,0,0" Click="OnMoreSubtitleOptionsClick" />
 
         <ContentDialog x:Name="CustomiseControlsDialog" x:FieldModifier="internal" x:Uid="Settings_CustomiseControlsDialog" CloseButtonText="">
             <ScrollViewer MaxHeight="520">
-                <StackPanel Spacing="16">
+                <StackPanel Spacing="2">
                     <TextBlock x:Uid="Settings_CustomiseControlsDialogHint" TextWrapping="Wrap" />
                     <TextBlock x:Uid="Settings_ControlsLeft" FontWeight="SemiBold" />
                     <GridView x:Name="LeftLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
@@ -341,10 +365,10 @@
                     <TextBlock x:Uid="Settings_ControlsOverflow" FontWeight="SemiBold" />
                     <GridView x:Name="OverflowLayoutGrid" Style="{StaticResource TransportLayoutGridStyle}" />
                     <controls:SettingsCard x:Uid="Settings_TimeOnSeekBar">
-                        <CheckBox x:Name="TimeOnSeekBarCheck" Click="OnTimeOnSeekBarClick" />
+                        <ToggleSwitch x:Name="TimeOnSeekBarCheck" Toggled="OnTimeOnSeekBarClick" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_ShuffleRepeatInQueue">
-                        <CheckBox x:Name="ShuffleRepeatInQueueCheck" Click="OnShuffleRepeatInQueueClick" />
+                        <ToggleSwitch x:Name="ShuffleRepeatInQueueCheck" Toggled="OnShuffleRepeatInQueueClick" />
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_ControlsPreset">
                         <ComboBox x:Name="PresetPicker" MinWidth="180" SelectionChanged="OnPresetPickerChanged" />

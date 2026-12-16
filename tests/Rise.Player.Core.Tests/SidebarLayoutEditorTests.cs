@@ -80,7 +80,7 @@ public sealed class SidebarLayoutEditorTests
         var moved = SidebarLayoutEditor.MoveToTarget(layout, SidebarLayout.SectionGeneral, "cd", "albums");
 
         Assert.IsTrue(moved);
-        CollectionAssert.AreEqual(new[] { "home", "playlists", "devices", "network" }, ItemIds(layout, SidebarLayout.SectionGeneral));
+        CollectionAssert.AreEqual(new[] { "home", "playlists", "devices", "network", "search" }, ItemIds(layout, SidebarLayout.SectionGeneral));
         CollectionAssert.AreEqual(new[] { "songs", "cd", "albums", "artists", "genres" }, ItemIds(layout, SidebarLayout.SectionMusic));
     }
 
@@ -92,7 +92,7 @@ public sealed class SidebarLayoutEditorTests
         var moved = SidebarLayoutEditor.MoveToTarget(layout, SidebarLayout.SectionGeneral, "cd", "missing");
 
         Assert.IsFalse(moved);
-        CollectionAssert.AreEqual(new[] { "home", "playlists", "devices", "network", "cd" }, ItemIds(layout, SidebarLayout.SectionGeneral));
+        CollectionAssert.AreEqual(new[] { "home", "playlists", "devices", "network", "cd", "search" }, ItemIds(layout, SidebarLayout.SectionGeneral));
     }
 
     [TestMethod]

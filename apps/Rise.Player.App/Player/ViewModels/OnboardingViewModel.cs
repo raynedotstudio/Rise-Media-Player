@@ -57,8 +57,11 @@ internal sealed partial class OnboardingViewModel : ObservableObject
 
     public bool IsLastStep => StepIndex == Steps.Count - 1;
 
+    // Shown from the first step so the bar reads as a started setup rather than an empty one.
+    private const double InitialProgress = 5;
+
     // Progress as a 0-100 value for the progress bar.
-    public double Progress => Steps.Count <= 1 ? 100 : StepIndex * 100.0 / (Steps.Count - 1);
+    public double Progress => Steps.Count <= 1 ? 100 : InitialProgress + StepIndex * (100.0 - InitialProgress) / (Steps.Count - 1);
 
     [ObservableProperty]
     private ElementTheme selectedTheme;

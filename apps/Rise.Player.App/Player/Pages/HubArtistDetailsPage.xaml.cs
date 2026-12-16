@@ -237,6 +237,14 @@ public sealed partial class HubArtistDetailsPage : UserControl
         var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
         storyboard.Children.Add(animation);
         storyboard.Begin();
+
+        // The fade uses the page colour at increasing alpha, so it blends into the grid background.
+        var alphas = new byte[] { 0, 0x60, 0xC0, 0xFF };
+        var stops = HeroVideoFadeBrush.GradientStops;
+        for (int i = 0; i < stops.Count && i < alphas.Length; i++)
+        {
+            stops[i].Color = Windows.UI.Color.FromArgb(alphas[i], color.R, color.G, color.B);
+        }
     }
 
     // Fades the hero media in once its first frame or photo is ready.
@@ -294,9 +302,15 @@ public sealed partial class HubArtistDetailsPage : UserControl
         {
             HeroImage.Visibility = Visibility.Collapsed;
             HeroVideo.Visibility = Visibility.Visible;
+            HeroVideoFade.Visibility = Visibility.Visible;
             FadeInHero();
         });
-        player.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() => HeroVideo.Visibility = Visibility.Collapsed);
+        player.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (HeroVideo.MediaPlayer == player) HeroVideo.SetMediaPlayer(null);
+            HeroVideo.Visibility = Visibility.Collapsed;
+            HeroVideoFade.Visibility = Visibility.Collapsed;
+        });
 
         HeroVideo.SetMediaPlayer(player);
         player.Source = Windows.Media.Core.MediaSource.CreateFromUri(video);
@@ -329,7 +343,6 @@ public sealed partial class HubArtistDetailsPage : UserControl
         // Adaptive theme shows Apple's own colour across the page and window, so the generated variant is not used.
         var pageColour = settings.AdaptiveAppTheme ? source : background;
         FadeInBackground(pageColour);
-        HeroFadeBottom.Color = pageColour;
         TextBrush.Color = text;
         TintRequested?.Invoke(this, pageColour);
         AppThemeRequested?.Invoke(this, ArtistArtColor.IsLight(source) ? ElementTheme.Light : ElementTheme.Dark);

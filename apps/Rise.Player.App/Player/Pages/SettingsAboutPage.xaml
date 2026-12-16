@@ -7,6 +7,11 @@
     </UserControl.Resources>
 
     <StackPanel x:Name="AboutSection" Spacing="2" HorizontalAlignment="Stretch">
+        <StackPanel.ChildrenTransitions>
+            <TransitionCollection>
+                <RepositionThemeTransition />
+            </TransitionCollection>
+        </StackPanel.ChildrenTransitions>
         <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionAbout" />
 
         <controls:SettingsExpander x:Name="AboutExpander" x:FieldModifier="internal">

@@ -20,7 +20,7 @@ public sealed partial class SettingsView
         await Task.Delay(150);
 
         var origTheme = preferences.Theme;
-        var origBackdrop = preferences.NowPlayingBackdrop;
+        var origWindowBackground = preferences.HubMaterial;
         var origVis = ViewModel.Visualisation;
         var origVisMode = ViewModel.VisualiserMode;
         var origColourSource = preferences.VisualiserColourSource;
@@ -33,16 +33,16 @@ public sealed partial class SettingsView
         ShowPage(2);
         try
         {
-            ComboBoxTagHelper.SelectByTag(p.ThemeCard.ThemeCombo, "Light");
+            ComboBoxTagHelper.SelectByTag(p.ThemeCombo, "Light");
             await Task.Delay(50);
             Check("AppTheme=Light", preferences.Theme == ElementTheme.Light && RootGrid.RequestedTheme == ElementTheme.Light);
 
-            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Mica");
+            ComboBoxTagHelper.SelectByTag(p.WindowBackgroundCombo, "Mica");
             await Task.Delay(50);
-            Check("NowPlayingBackdrop=Mica", preferences.NowPlayingBackdrop == "Mica");
-            ComboBoxTagHelper.SelectByTag(p.BackdropCombo, "Tabbed");
+            Check("WindowBackground=Mica", preferences.HubMaterial == "Mica");
+            ComboBoxTagHelper.SelectByTag(p.WindowBackgroundCombo, "Tabbed");
             await Task.Delay(50);
-            Check("NowPlayingBackdrop=Tabbed", preferences.NowPlayingBackdrop == "Tabbed");
+            Check("WindowBackground=Tabbed", preferences.HubMaterial == "Tabbed");
 
             ComboBoxTagHelper.SelectByTag(p.VisualisationCombo, "Bars");
             await Task.Delay(650);
@@ -85,7 +85,7 @@ public sealed partial class SettingsView
                 ViewModel.Visualisation == AudioVisualisation.AlbumArt &&
                 !ViewModel.VisualiserMode &&
                 preferences.VisualiserColourSource == "BuiltIn" &&
-                preferences.NowPlayingBackdrop == "Acrylic" &&
+                preferences.HubMaterial == PlayerSettings.DefaultHubMaterial &&
                 ViewModel.IsPitchPreserved);
         }
         finally
@@ -94,7 +94,7 @@ public sealed partial class SettingsView
             await ViewModel.ChangeVisualisationCommand.ExecuteAsync(origVis.ToString());
             ViewModel.VisualiserMode = origVisMode;
             settings.VisualiserColourSource = origColourSource;
-            settings.Backdrop = origBackdrop;
+            preferences.HubMaterial = origWindowBackground;
             if (ViewModel.IsPitchPreserved != origPitch)
                 ViewModel.TogglePreservePitchCommand.Execute(null);
             ViewModel.SelectSoundProfileCommand.Execute(origSound.ToString());

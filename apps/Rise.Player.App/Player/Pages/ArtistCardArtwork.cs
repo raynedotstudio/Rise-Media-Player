@@ -183,18 +183,13 @@ internal static class ArtistCardArtwork
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
-            if (element.TryGetProperty("header", out var header) &&
-                header.ValueKind == JsonValueKind.Object &&
-                header.TryGetProperty("item", out var item) &&
-                item.TryGetProperty("titleLink", out var titleLink) &&
-                titleLink.TryGetProperty("title", out var shelfTitle) &&
-                string.Equals(shelfTitle.GetString(), "Similar Artists", StringComparison.OrdinalIgnoreCase) &&
+            if (IsSimilarArtistsShelf(element) &&
                 element.TryGetProperty("items", out var items) &&
                 items.ValueKind == JsonValueKind.Array)
             {
                 foreach (var entry in items.EnumerateArray())
                 {
-                    if (entry.TryGetProperty("title", out var title) && title.GetString() is { Length: > 0 } text && !names.Contains(text))
+                    if (ReadShelfItemTitle(entry) is { Length: > 0 } text && !names.Contains(text))
                         names.Add(text);
                 }
                 return;
@@ -215,6 +210,27 @@ internal static class ArtistCardArtwork
             }
         }
     }
+
+    // Apple nests the shelf title either directly on the header or under header.item.titleLink.
+    private static bool IsSimilarArtistsShelf(JsonElement shelf)
+    {
+        if (!shelf.TryGetProperty("header", out var header) || header.ValueKind != JsonValueKind.Object) return false;
+        var title = ReadStringProperty(header, "title")
+            ?? (header.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object
+                ? ReadStringProperty(item, "title") ?? (item.TryGetProperty("titleLink", out var link) ? ReadStringProperty(link, "title") : null)
+                : null);
+        return string.Equals(title, "Similar Artists", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // A shelf entry carries its artist name as a plain title or under titleLink.
+    private static string? ReadShelfItemTitle(JsonElement entry) =>
+        ReadStringProperty(entry, "title")
+        ?? (entry.TryGetProperty("titleLink", out var link) && link.ValueKind == JsonValueKind.Object ? ReadStringProperty(link, "title") : null);
+
+    private static string? ReadStringProperty(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     // The artist header item carries the biography as a plain string beside its artwork.
     private static string? FindBio(JsonElement element)

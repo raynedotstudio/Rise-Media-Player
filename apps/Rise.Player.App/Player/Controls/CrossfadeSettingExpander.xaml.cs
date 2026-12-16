@@ -38,6 +38,8 @@ public sealed partial class CrossfadeSettingExpander : UserControl
     public CrossfadeSettingExpander()
     {
         InitializeComponent();
+        // Property callbacks do not fire for default values, so the default bounds need populating here.
+        PopulateLengths();
     }
 
     public event EventHandler? EnabledChanged;

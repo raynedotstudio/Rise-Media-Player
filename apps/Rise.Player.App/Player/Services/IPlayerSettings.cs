@@ -18,7 +18,6 @@ internal interface IPlayerSettings
     bool BrowserCookies { get; set; }
     PlayerSettings.SubtitleStyle SubtitleStyle { get; set; }
     ElementTheme Theme { get; set; }
-    string NowPlayingBackdrop { get; set; }
     string VisualiserColourSource { get; set; }
     (bool ShowMenu, bool ShowProperties, bool ShowConvert) AmmContextMenu { get; set; }
     List<string> CustomVisualiserColours { get; set; }
