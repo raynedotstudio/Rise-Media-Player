@@ -4,10 +4,8 @@
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:Rise.App.Player.ViewModels">
 
-    <controls:SettingsExpander Header="{x:Bind Item.Name, Mode=OneWay}" Description="{x:Bind Item.Version, Mode=OneWay}">
-        <controls:SettingsExpander.HeaderIcon>
-            <FontIcon Glyph="{x:Bind Item.Glyph, Mode=OneWay}" Visibility="{x:Bind Item.GlyphVisibility, Mode=OneWay}" />
-        </controls:SettingsExpander.HeaderIcon>
+    <controls:SettingsExpander Header="{x:Bind Item.Name, Mode=OneWay}" Description="{x:Bind Item.Version, Mode=OneWay}" HeaderIcon="{x:Bind HeaderIconFor(Item), Mode=OneWay}">
+
         <StackPanel Orientation="Horizontal" Spacing="8">
             <Button x:Uid="Settings_InstallExtensionButton" Click="OnInstallClick" Visibility="{x:Bind Item.InstallVisibility, Mode=OneWay}" />
             <Button x:Uid="Settings_RemoveExtensionButton" Click="OnRemoveClick" Visibility="{x:Bind RemoveButtonVisibility}" />

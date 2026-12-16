@@ -29,6 +29,7 @@
     <ItemGroup>
       <RmpxExtraFile Include="$(RmpxExtras)" Condition="'$(RmpxExtras)' != ''" />
       <RmpxIconFile Include="Assets\*.ico" />
+      <RmpxIconFile Include="Assets\icon.png" Condition="Exists('Assets\icon.png')" />
     </ItemGroup>
     <Copy SourceFiles="@(RmpxExtraFile->'$(MSBuildProjectDirectory)\bin\x64\Release\$(TargetFramework)\win-x64\rmpx\%(Identity)')" DestinationFolder="$(RmpxStaging)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(RmpxIconFile)" DestinationFolder="$(RmpxStaging)" SkipUnchangedFiles="true" />

@@ -110,7 +110,8 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" Foreground="{x:Bind TitleBrush}" />
+                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" Foreground="{x:Bind TitleBrush}" Visibility="{x:Bind ShowGlyph, Mode=OneWay}" />
+                            <Image Source="{x:Bind Image, Mode=OneWay}" Width="16" Height="16" VerticalAlignment="Center" Visibility="{x:Bind ShowImage, Mode=OneWay}" />
                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                 <TextBlock Text="{x:Bind Title}" Visibility="{x:Bind ShowTitle, Mode=OneWay}" Style="{ThemeResource BodyStrongTextBlockStyle}" Foreground="{x:Bind TitleBrush}" />
                                 <TextBlock Text="{x:Bind Body}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

@@ -26,7 +26,7 @@
             </Grid.RenderTransform>
             <local:OpacityMaskView x:Name="HeroMaskView">
                 <local:OpacityMaskView.Content>
-                    <Image x:Name="HeroImage" Opacity="0.15" Stretch="UniformToFill" Visibility="Collapsed" />
+                    <Image x:Name="HeroImage" Opacity="0.3" Stretch="UniformToFill" Visibility="Collapsed" />
                 </local:OpacityMaskView.Content>
                 <local:OpacityMaskView.OpacityMask>
                     <Rectangle>
@@ -43,9 +43,7 @@
             <Rectangle x:Name="HeroVideoFade" Visibility="Collapsed" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" IsHitTestVisible="False">
                 <Rectangle.Fill>
                     <LinearGradientBrush x:Name="HeroVideoFadeBrush" StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Offset="0.00" />
-                        <GradientStop Offset="0.35" />
-                        <GradientStop Offset="0.65" />
+                        <GradientStop Offset="0" />
                         <GradientStop Offset="1.00" />
                     </LinearGradientBrush>
                 </Rectangle.Fill>
@@ -53,7 +51,7 @@
             <Rectangle x:Name="HeroFade">
                 <Rectangle.Fill>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="Transparent" Offset="0.0" />
+                        <GradientStop Offset="0.0" />
                         <GradientStop x:Name="HeroFadeBottom" Color="Transparent" Offset="1" />
                     </LinearGradientBrush>
                 </Rectangle.Fill>

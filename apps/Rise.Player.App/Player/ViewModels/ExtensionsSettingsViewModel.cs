@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using Rise.App.Player.Extensions;
 
 namespace Rise.App.Player.ViewModels;
@@ -11,12 +12,13 @@ namespace Rise.App.Player.ViewModels;
 // One row on the Extensions page: an installed extension, or a catalogue package that is not installed yet.
 public sealed class ExtensionListItem
 {
-    internal ExtensionListItem(string id, string name, string version, string? glyph, bool isInstalled, CatalogEntry? catalogEntry)
+    internal ExtensionListItem(string id, string name, string version, string? glyph, string? iconPath, bool isInstalled, CatalogEntry? catalogEntry)
     {
         Id = id;
         Name = name;
         Version = version;
         Glyph = ExtensionManifest.ToGlyph(glyph);
+        IconPath = iconPath;
         IsInstalled = isInstalled;
         CatalogEntry = catalogEntry;
     }
@@ -25,9 +27,13 @@ public sealed class ExtensionListItem
     public string Name { get; }
     public string Version { get; }
     public string? Glyph { get; }
+    public string? IconPath { get; }
     public bool IsInstalled { get; }
     internal CatalogEntry? CatalogEntry { get; }
-    public Visibility GlyphVisibility => Glyph is null ? Visibility.Collapsed : Visibility.Visible;
+    public bool HasIconPath => IconPath is not null;
+    public ImageSource? IconSource => ExtensionIcons.FromPath(IconPath);
+    public Visibility IconPathVisibility => HasIconPath ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility GlyphVisibility => Glyph is null || HasIconPath ? Visibility.Collapsed : Visibility.Visible;
     public Visibility InstallVisibility => !IsInstalled && CatalogEntry is not null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility RemoveVisibility => IsInstalled ? Visibility.Visible : Visibility.Collapsed;
 }
@@ -56,10 +62,10 @@ internal sealed partial class ExtensionsSettingsViewModel : ObservableObject
             var installed = await Task.Run(ExtensionStore.ListInstalled);
             var available = await catalog.GetInstallableAsync();
             var items = installed
-                .Select(m => new ExtensionListItem(m.Id, m.Name, m.Version, m.Glyph, isInstalled: true, catalogEntry: null))
+                .Select(m => new ExtensionListItem(m.Id, m.Name, m.Version, m.Glyph, ExtensionStore.InstalledIconPath(m.Id), isInstalled: true, catalogEntry: null))
                 .Concat(available
                     .Where(entry => installed.All(m => !string.Equals(m.Id, entry.Id, StringComparison.OrdinalIgnoreCase)))
-                    .Select(entry => new ExtensionListItem(entry.Id, entry.Name, entry.Version, entry.Glyph, isInstalled: false, catalogEntry: entry)))
+                    .Select(entry => new ExtensionListItem(entry.Id, entry.Name, entry.Version, entry.Glyph, entry.IconPath, isInstalled: false, catalogEntry: entry)))
                 .OrderBy(item => item.Name)
                 .ToList();
 

@@ -38,8 +38,8 @@ internal static class ExtensionDialogs
         foreach (var entry in entries)
         {
             var item = new MenuFlyoutItem { Text = ExtensionCatalogViewModel.CatalogLabel(entry), Tag = entry };
-            var glyph = ExtensionManifest.ToGlyph(entry.Glyph);
-            if (glyph is not null) item.Icon = new FontIcon { Glyph = glyph };
+            var icon = ExtensionIcons.Create(entry.IconPath, ExtensionManifest.ToGlyph(entry.Glyph));
+            if (icon is not null) item.Icon = icon;
             item.Click += onCatalogItem;
             flyout.Items.Add(item);
         }

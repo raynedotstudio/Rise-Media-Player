@@ -288,6 +288,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     // Set when an extension is installed or removed, so the notice can show that extension's own icon.
     [ObservableProperty] public partial string ExtensionNoticeGlyph { get; set; } = "";
 
+    // Set when the extension that changed has a PNG icon. Takes priority over ExtensionNoticeGlyph.
+    private string _extensionNoticeIconPath = "";
+
+    public string ExtensionNoticeIconPath
+    {
+        get => _extensionNoticeIconPath;
+        set => SetProperty(ref _extensionNoticeIconPath, value);
+    }
+
     [ObservableProperty] public partial bool IsExtensionNotice { get; set; }
 
     // Saved position offered to the user for the file that was just opened, in milliseconds. Zero when there is no offer.
@@ -1900,7 +1909,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         RaiseExtensionState();
         ReloadExtensionsAfterChangeInBackground();
         ExtensionLifecycle.RefreshShellMenuInBackground();
-        ShowExtensionNotice(Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version), manifest.Glyph);
+        ShowExtensionNotice(Strings.Format("Vm_Installed_Extension.Text", manifest.Name, manifest.Version), manifest.Glyph, ExtensionStore.CacheInstalledIcon(manifest.Id, manifest.Version));
     }
 
     public bool RemoveExtension(string id, string displayName)
@@ -1908,7 +1917,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         var removed = false;
         Guard(() =>
         {
-            var glyph = ExtensionStore.ListInstalled().FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase))?.Glyph;
+            var installedManifest = ExtensionStore.ListInstalled().FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
+            var glyph = installedManifest?.Glyph;
+            var iconPath = installedManifest is null ? null : ExtensionStore.CacheInstalledIcon(installedManifest.Id, installedManifest.Version);
             var result = ExtensionStore.Uninstall(id);
             if (result == ExtensionStore.RemoveResult.NotFound) return;
             ExtensionLifecycle.ReleaseProvider(id);
@@ -1917,17 +1928,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             ExtensionsReloaded?.Invoke();
             ShowExtensionNotice(result == ExtensionStore.RemoveResult.PendingRestart
                 ? Strings.Format("Vm_Removed_Pending_Restart.Text", displayName)
-                : Strings.Format("Vm_Removed.Text", displayName), glyph);
+                : Strings.Format("Vm_Removed.Text", displayName), glyph, iconPath);
             removed = true;
         });
         return removed;
     }
 
     // Shows an extension status message with that extension's own icon. A null or invalid glyph falls back to the default.
-    private void ShowExtensionNotice(string message, string? glyphHex)
+    private void ShowExtensionNotice(string message, string? glyphHex, string? iconPath)
     {
         StatusMessage = message;
         ExtensionNoticeGlyph = ExtensionManifest.ToGlyph(glyphHex) ?? "\uE42F";
+        ExtensionNoticeIconPath = iconPath ?? "";
         IsExtensionNotice = true;
     }
 

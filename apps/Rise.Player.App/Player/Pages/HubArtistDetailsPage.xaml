@@ -26,7 +26,7 @@
             </Grid.RenderTransform>
             <local:OpacityMaskView x:Name="HeroMaskView">
                 <local:OpacityMaskView.Content>
-                    <Image x:Name="HeroImage" Opacity="0.15" Stretch="UniformToFill" Visibility="Collapsed" />
+                    <Image x:Name="HeroImage" Opacity="0.3" Stretch="UniformToFill" Visibility="Collapsed" />
                 </local:OpacityMaskView.Content>
                 <local:OpacityMaskView.OpacityMask>
                     <Rectangle>

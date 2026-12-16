@@ -1,6 +1,7 @@
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rise.App.Player.Extensions;
 using Rise.App.Player.ViewModels;
 
 namespace Rise.App.Player;
@@ -35,6 +36,10 @@ public sealed partial class ExtensionCard : UserControl
     // Shows remove only for installed extensions, and only when the host allows it.
     internal Visibility RemoveButtonVisibility =>
         ShowRemove && Item is { IsInstalled: true } ? Visibility.Visible : Visibility.Collapsed;
+
+    // Uses the extension's PNG when it has one, otherwise the glyph.
+    internal IconElement? HeaderIconFor(ExtensionListItem? item) =>
+        ExtensionIcons.Create(item?.IconPath, item?.Glyph);
 
     public event EventHandler<ExtensionListItem>? InstallRequested;
 

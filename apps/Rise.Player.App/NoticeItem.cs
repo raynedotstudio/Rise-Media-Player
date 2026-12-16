@@ -17,11 +17,12 @@ public sealed class NoticeItem : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public NoticeItem(string title, string body, string glyph, Brush? titleBrush, NoticeAction action = NoticeAction.None, bool isError = false, bool showTitle = true)
+    public NoticeItem(string title, string body, string glyph, Brush? titleBrush, NoticeAction action = NoticeAction.None, bool isError = false, bool showTitle = true, ImageSource? image = null)
     {
         Title = title;
         Body = body;
         Glyph = glyph;
+        Image = image;
         TitleBrush = titleBrush;
         Action = action;
         IsError = isError;
@@ -31,6 +32,9 @@ public sealed class NoticeItem : INotifyPropertyChanged
     public string Title { get; }
     public string Body { get; }
     public string Glyph { get; }
+    public ImageSource? Image { get; }
+    public Visibility ShowImage => Image is null ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility ShowGlyph => Image is null ? Visibility.Visible : Visibility.Collapsed;
     public Brush? TitleBrush { get; }
     public NoticeAction Action { get; }
     public bool IsError { get; }

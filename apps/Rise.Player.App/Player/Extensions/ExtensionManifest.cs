@@ -13,7 +13,7 @@ public sealed class ExtensionManifest
     [JsonPropertyName("entry")] public string Entry { get; set; } = "";
     [JsonPropertyName("provider")] public string Provider { get; set; } = "";
 
-    // Segoe Fluent Icons glyph as a hex code point, e.g. "E8D6". Shown in the Settings segment and install menu.
+    // Segoe Fluent Icons glyph as a hex code point, e.g. "E8D6". Used when the package has no icon.png.
     [JsonPropertyName("glyph")] public string Glyph { get; set; } = "";
 
     // Converts a hex code point such as "E8D6" to the character FontIcon needs. Returns null if it is not valid.

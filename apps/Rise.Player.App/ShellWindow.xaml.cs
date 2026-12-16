@@ -341,7 +341,8 @@ public sealed partial class ShellWindow : Window
                 extension ? ViewModel.ExtensionNoticeGlyph : "\uE946",
                 brushPrimary,
                 extension ? NoticeAction.OpenExtensions : NoticeAction.None,
-                showTitle: false);
+                showTitle: false,
+                image: extension ? Rise.App.Player.Extensions.ExtensionIcons.FromPath(ViewModel.ExtensionNoticeIconPath) : null);
         }
 
         noticeRestart = needsRestart && !hasError

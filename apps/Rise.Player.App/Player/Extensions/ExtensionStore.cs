@@ -16,6 +16,7 @@ internal static class ExtensionStore
 {
     internal const int HostApiVersion = 2;
     internal const string ManifestName = "manifest.json";
+    internal const string IconName = "icon.png";
     internal const string BundledFolderName = "BundledExtensions";
     private const string LoadLogFile = "extensions.log";
 
@@ -23,7 +24,49 @@ internal static class ExtensionStore
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Rise Media Player", "Extensions");
 
+    private static readonly string IconCacheFolder = Path.Combine(RootFolder, ".icons");
+
     internal static string InstallFolderFor(string id) => Path.Combine(RootFolder, id);
+
+    // Returns the PNG icon an installed extension ships, or null if it has none.
+    internal static string? InstalledIconPath(string id)
+    {
+        var path = Path.Combine(InstallFolderFor(id), IconName);
+        return File.Exists(path) ? path : null;
+    }
+
+    // Copies an installed extension's icon into the icon cache, so the notice can still show it after removal.
+    internal static string? CacheInstalledIcon(string id, string version)
+    {
+        var source = InstalledIconPath(id);
+        if (source == null) return null;
+        try
+        {
+            var cached = CachedIconPath(id, version);
+            File.Copy(source, cached, overwrite: true);
+            return cached;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private static string CachedIconPath(string id, string version)
+    {
+        Directory.CreateDirectory(IconCacheFolder);
+        return Path.Combine(IconCacheFolder, $"{id}-{version}.png");
+    }
+
+    // Extracts a catalogue package's icon into the icon cache. Returns null if the package has no icon.
+    private static string? ExtractCatalogIcon(ZipArchive archive, ExtensionManifest manifest)
+    {
+        var icon = archive.GetEntry(IconName);
+        if (icon == null) return null;
+        var cached = CachedIconPath(manifest.Id, manifest.Version);
+        icon.ExtractToFile(cached, overwrite: true);
+        return cached;
+    }
 
     // Installs the bundled .rmpx packages that are missing or older than the shipped version.
     // An extension the user removed stays removed until a newer version ships or the user installs it again.
@@ -333,7 +376,7 @@ internal static class ExtensionStore
                     if (url == null) continue;
                     var info = await ReadCatalogManifestAsync(http, url, name);
                     if (info == null) continue;
-                    result.Add(new CatalogEntry(name, url, info.Id, info.Name, info.Version, info.Glyph));
+                    result.Add(new CatalogEntry(name, url, info.Id, info.Name, info.Version, info.Glyph, info.IconPath));
                 }
             }
         }
@@ -359,7 +402,7 @@ internal static class ExtensionStore
 
     private static readonly Dictionary<string, CatalogManifestInfo> CatalogManifestCache = new(StringComparer.OrdinalIgnoreCase);
 
-    internal sealed record CatalogManifestInfo(string Id, string Name, string Version, string? Glyph);
+    internal sealed record CatalogManifestInfo(string Id, string Name, string Version, string? Glyph, string? IconPath);
 
     // Reads id, name and version from a package's manifest.json. Results are cached per download URL, so each
     // package is downloaded once per session. Returns null if the manifest can't be read, so the package is skipped.
@@ -378,10 +421,12 @@ internal static class ExtensionStore
             using var archive = ZipFile.OpenRead(temp);
             var entry = archive.GetEntry(ManifestName);
             if (entry == null) return null;
-            using var stream = entry.Open();
-            var manifest = JsonSerializer.Deserialize<ExtensionManifest>(stream);
+            ExtensionManifest? manifest;
+            using (var stream = entry.Open())
+                manifest = JsonSerializer.Deserialize<ExtensionManifest>(stream);
             if (manifest == null || string.IsNullOrWhiteSpace(manifest.Id)) return null;
-            var info = new CatalogManifestInfo(manifest.Id, string.IsNullOrWhiteSpace(manifest.Name) ? manifest.Id : manifest.Name, manifest.Version, manifest.Glyph);
+            var iconPath = ExtractCatalogIcon(archive, manifest);
+            var info = new CatalogManifestInfo(manifest.Id, string.IsNullOrWhiteSpace(manifest.Name) ? manifest.Id : manifest.Name, manifest.Version, manifest.Glyph, iconPath);
             CatalogManifestCache[url] = info;
             return info;
         }
