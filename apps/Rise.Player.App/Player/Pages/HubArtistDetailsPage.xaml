@@ -122,6 +122,12 @@
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>
+                        <DropDownButton x:Name="ShareButton">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="16" Glyph="&#xE72D;" />
+                                <TextBlock x:Uid="Hub_Share" />
+                            </StackPanel>
+                        </DropDownButton>
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -175,7 +181,6 @@
                     SelectionMode="None"
                     IsItemClickEnabled="True"
                     ItemClick="OnRelatedArtistClick"
-                    Visibility="Collapsed"
                     ContainerContentChanging="OnCardContainerContentChanging"
                     ItemTemplate="{StaticResource SharedArtistCardTemplate}" />
             </StackPanel>

@@ -502,7 +502,7 @@
             </Grid>
         </Grid>
 
-        <controls:GridSplitter x:Name="PanelSplitter" Grid.Row="1" Grid.Column="1" Width="8" HorizontalAlignment="Left" VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="BasedOnAlignment" Visibility="Collapsed" />
+        <controls:GridSplitter x:Name="PanelSplitter" Grid.Row="1" Grid.Column="1" Width="8" HorizontalAlignment="Left" VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="BasedOnAlignment" Visibility="Visible" />
 
         <Canvas x:Name="SeekToolTipLayer" Grid.RowSpan="2" Grid.ColumnSpan="2" IsHitTestVisible="False">
             <Border x:Name="SeekToolTip" Visibility="Collapsed" Padding="8,4" CornerRadius="4" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1">

@@ -909,6 +909,7 @@ public sealed partial class ShellWindow : Window
             args.Handled = true;
             return;
         }
+        if (Rise.App.Player.Extensions.FeedbackShortcut.TryHandle(args)) return;
         if (ViewModel.HasMedia) playerPage.HandleKeyDown(args);
     }
 

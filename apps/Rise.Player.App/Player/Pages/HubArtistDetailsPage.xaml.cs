@@ -61,6 +61,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
             .Where(i => string.Equals(i.Artist, artistName, StringComparison.OrdinalIgnoreCase))
             .ToList();
         artistPaths = tracks.Select(t => t.Path).ToList();
+        ShareButton.Flyout = BuildShareMenu();
 
         // Albums come from the same aggregation as the Albums hub, limited to this artist's files.
         albums = LibraryHubEntries.Build(LibraryHubKind.Albums, tracks, LibraryHiddenStore.Paths)
@@ -197,6 +198,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
             .ToList();
         RelatedArtistsList.ItemsSource = shown;
         RelatedArtistsSection.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        RelatedArtistsList.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // The segmented control raises SelectionChanged while InitializeComponent runs, before the library data is set, so ignore it until the page is ready.
@@ -417,6 +419,14 @@ public sealed partial class HubArtistDetailsPage : UserControl
         LibraryContextMenu.Show(e.OriginalSource, anchor, e.GetPosition(anchor), kind, viewModel,
             showAlbum: null,
             showArtist: null);
+
+    private MenuFlyout BuildShareMenu()
+    {
+        var flyout = new MenuFlyout();
+        var entry = new LibraryHubEntry { Title = artistName, Artist = artistName, Paths = artistPaths };
+        LibraryContextMenu.AddShareItems(flyout.Items, entry, isAlbum: false, viewModel);
+        return flyout;
+    }
 
     private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenAsync(artistPaths.ToArray(), scanFolder: false));
 

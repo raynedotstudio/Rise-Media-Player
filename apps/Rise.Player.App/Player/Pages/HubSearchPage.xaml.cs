@@ -9,6 +9,8 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Rise.App.Player.Hub;
 using Rise.App.Player.Services;
 using Rise.App.Player.ViewModels;
@@ -22,6 +24,8 @@ internal sealed partial class HubSearchPage : UserControl
     private readonly IPlayerSettings settings;
     private readonly LibrarySearchViewModel viewModel;
     private CancellationTokenSource? coverCts;
+    private bool filterBarShown;
+    private Storyboard? filterBarAnimation;
 
     private readonly SearchFilterToken[] filterTokens =
     {
@@ -42,7 +46,9 @@ internal sealed partial class HubSearchPage : UserControl
         {
             if (e.PropertyName is nameof(LibrarySearchViewModel.Sections) or nameof(LibrarySearchViewModel.HasResults)) ApplyResults();
             if (e.PropertyName == nameof(LibrarySearchViewModel.AvailableFilters)) UpdateFilterAvailability();
+            if (e.PropertyName == nameof(LibrarySearchViewModel.Query)) UpdateSearchState();
         };
+        Loaded += (_, _) => SearchBox.Focus(FocusState.Programmatic);
         FilterTokens.ItemsSource = filterTokens;
         FilterTokens.SelectedItem = filterTokens[0];
         FilterTokens.SelectionChanged += OnFilterSelectionChanged;
@@ -54,6 +60,7 @@ internal sealed partial class HubSearchPage : UserControl
         AutomationProperties.SetName(GridViewSegment, Strings.Get("Search_View_Grid.Content"));
         SortButton.Flyout = BuildSortMenu();
         UpdateSortLabel();
+        UpdateSearchState();
         Unloaded += (_, _) => CancelCovers();
     }
 
@@ -137,9 +144,52 @@ internal sealed partial class HubSearchPage : UserControl
     {
         if (ViewSegments.SelectedItem is not SegmentedItem { Tag: string tag }) return;
         viewModel.IsGridView = tag == "Grid";
-        ResultsList.Visibility = viewModel.IsGridView ? Visibility.Collapsed : Visibility.Visible;
-        ResultsGridHost.Visibility = viewModel.IsGridView ? Visibility.Visible : Visibility.Collapsed;
         ApplyResults();
+    }
+
+    // Slides the filter bar down when a query starts and back up when it is cleared. Collapses it once the slide-up finishes.
+    private void SetFilterBarShown(bool shown)
+    {
+        if (shown == filterBarShown) return;
+        filterBarShown = shown;
+
+        filterBarAnimation?.Stop();
+        var transform = (TranslateTransform)FilterBar.RenderTransform;
+        if (shown) FilterBar.Visibility = Visibility.Visible;
+
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(AnimateFilterBar(FilterBar, nameof(UIElement.Opacity), FilterBar.Opacity, shown ? 1 : 0));
+        storyboard.Children.Add(AnimateFilterBar(transform, nameof(TranslateTransform.Y), transform.Y, shown ? 0 : -FilterBarSlideDistance));
+        if (!shown) storyboard.Completed += (_, _) => FilterBar.Visibility = Visibility.Collapsed;
+        filterBarAnimation = storyboard;
+        storyboard.Begin();
+    }
+
+    private static DoubleAnimation AnimateFilterBar(DependencyObject target, string property, double from, double to)
+    {
+        var animation = new DoubleAnimation
+        {
+            From = from,
+            To = to,
+            Duration = new Duration(TimeSpan.FromMilliseconds(220)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, property);
+        return animation;
+    }
+
+    // The start prompt shows until something is typed. The filter bar and results only show once there is a query.
+    private void UpdateSearchState()
+    {
+        var hasQuery = !string.IsNullOrWhiteSpace(viewModel.Query);
+        var showResults = hasQuery && viewModel.HasResults;
+
+        SetFilterBarShown(hasQuery);
+        StartView.IsOpen = !hasQuery;
+        if (!hasQuery) NoResultsView.IsOpen = false;
+        ResultsList.Visibility = showResults && !viewModel.IsGridView ? Visibility.Visible : Visibility.Collapsed;
+        ResultsGridHost.Visibility = showResults && viewModel.IsGridView ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ApplyResults()
@@ -154,7 +204,9 @@ internal sealed partial class HubSearchPage : UserControl
         {
             foreach (var section in viewModel.Sections) ResultsGridSections.Children.Add(BuildGridSection(section));
         }
-        EmptyView.IsOpen = !viewModel.HasResults;
+        UpdateSearchState();
+        // Only a completed search can report no results, so this is not set while the debounce is pending.
+        NoResultsView.IsOpen = !string.IsNullOrWhiteSpace(viewModel.Query) && !viewModel.HasResults;
     }
 
     // One grid per section, so each section can show its own card style.
@@ -222,6 +274,8 @@ internal sealed partial class HubSearchPage : UserControl
         coverCts?.Dispose();
         coverCts = null;
     }
+
+    private const double FilterBarSlideDistance = 16;
 
     private static string SectionKey(LibrarySearchFilter kind) => kind switch
     {

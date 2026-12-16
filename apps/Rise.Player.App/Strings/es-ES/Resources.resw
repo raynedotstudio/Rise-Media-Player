@@ -1248,6 +1248,9 @@
   <data name="Hub_AddTo.Text" xml:space="preserve">
     <value>Añadir a</value>
   </data>
+  <data name="Hub_Share.Text" xml:space="preserve">
+    <value>Compartir</value>
+  </data>
   <data name="Hub_Queue.Text" xml:space="preserve">
     <value>Cola</value>
   </data>
@@ -1343,6 +1346,12 @@
   </data>
   <data name="Search_Section_Videos" xml:space="preserve">
     <value>VÃ­deos</value>
+  </data>
+  <data name="Search_Start.Title" xml:space="preserve">
+    <value>Empieza a buscar</value>
+  </data>
+  <data name="Search_Start.Message" xml:space="preserve">
+    <value>Busca canciones, álbumes, artistas y vídeos en tu biblioteca.</value>
   </data>
   <data name="Search_Empty.Title" xml:space="preserve">
     <value>Sin resultados</value>
@@ -1782,7 +1791,7 @@ n del dispositivo</value>
     <value>Reproduce un DVD desde tu unidad o una imagen .iso</value>
   </data>
   <data name="Advanced_Title.Text" xml:space="preserve">
-    <value>Consola mpv avanzada</value>
+    <value>Consola avanzada de propiedades</value>
   </data>
   <data name="Advanced_Warning.Text" xml:space="preserve">
     <value>Los comandos enviados aquí van directamente al motor mpv. Utilízalos con cuidado.</value>

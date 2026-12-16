@@ -120,17 +120,23 @@ public static class LibraryContextMenu
     private static MenuFlyoutSubItem ShareSubMenu(LibraryHubEntry entry, bool isAlbum, IContentHubHost viewModel)
     {
         var share = new MenuFlyoutSubItem { Text = Strings.Get("Menu_Share.Text"), Icon = new FontIcon { Glyph = Icons.Share } };
+        AddShareItems(share.Items, entry, isAlbum, viewModel);
+        return share;
+    }
+
+    // Shared by the library submenu and the artist/album page Share buttons.
+    public static void AddShareItems(IList<MenuFlyoutItemBase> items, LibraryHubEntry entry, bool isAlbum, IContentHubHost viewModel)
+    {
         var infoText = isAlbum ? Strings.Format("Share_AlbumInfo.Text", entry.Title, entry.Artist) : Strings.Format("Share_ArtistInfo.Text", entry.Title);
-        share.Items.Add(Item(Strings.Get("Menu_ShareInfo.Text"), Icons.Info, () => viewModel.Run(() => viewModel.ShareTextAsync(infoText, entry.Title))));
-        share.Items.Add(Item(Strings.Get("Menu_ShareAllFiles.Text"), Icons.Share, () => viewModel.Run(() => viewModel.ShareFilesAsync(entry.Paths, entry.Title))));
-        share.Items.Add(new MenuFlyoutSeparator());
+        items.Add(Item(Strings.Get("Menu_ShareInfo.Text"), Icons.Info, () => viewModel.Run(() => viewModel.ShareTextAsync(infoText, entry.Title))));
+        items.Add(Item(Strings.Get("Menu_ShareAllFiles.Text"), Icons.Share, () => viewModel.Run(() => viewModel.ShareFilesAsync(entry.Paths, entry.Title))));
+        items.Add(new MenuFlyoutSeparator());
 
         if (NetworkStatus.HasInternetAccess())
         {
-            share.Items.Add(Item(Strings.Get("Menu_ShareAppleMusicLink.Text"), Icons.Artist, () => viewModel.Run(() => ShareAppleMusicLinkAsync(entry, isAlbum, viewModel))));
+            items.Add(Item(Strings.Get("Menu_ShareAppleMusicLink.Text"), Icons.Artist, () => viewModel.Run(() => ShareAppleMusicLinkAsync(entry, isAlbum, viewModel))));
         }
-        else share.Items.Add(Disabled(Strings.Get("Menu_ShareAppleMusicLink.Text"), Icons.Artist));
-        return share;
+        else items.Add(Disabled(Strings.Get("Menu_ShareAppleMusicLink.Text"), Icons.Artist));
     }
 
     private static async Task ShareAppleMusicLinkAsync(LibraryHubEntry entry, bool isAlbum, IContentHubHost viewModel)

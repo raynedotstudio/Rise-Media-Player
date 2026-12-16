@@ -243,7 +243,7 @@
                 <ColumnDefinition Width="1*"/>
                 <ColumnDefinition Width="auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="SubtitlePreviewHeader" x:FieldModifier="internal" Style="{StaticResource SubheaderTextBlockStyle}" Text="Preview" />
+            <TextBlock x:Name="SubtitlePreviewHeader" x:FieldModifier="internal" Style="{StaticResource SubtitleTextBlockStyle}" Opacity="0.6" VerticalAlignment="Center" Text="Preview" />
             <controls:Segmented x:Name="SubtitlePreviewBackgroundSegments" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" SelectedIndex="0" SelectionChanged="OnSubtitlePreviewBackgroundChanged">
                 <controls:SegmentedItem x:Name="SubtitlePreviewAccentSegment" Tag="Accent">
                     <controls:SegmentedItem.Icon>

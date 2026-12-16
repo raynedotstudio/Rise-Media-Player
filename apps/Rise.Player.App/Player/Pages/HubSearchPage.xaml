@@ -13,7 +13,7 @@
         </DataTemplate>
         </UserControl.Resources>
 
-    <Grid RowSpacing="8" Margin="0,48,0,0">
+    <Grid RowSpacing="16" Margin="0,8,0,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -30,7 +30,10 @@
             QuerySubmitted="OnSearchQuerySubmitted"
             HorizontalAlignment="Stretch" />
 
-        <Grid Grid.Row="1">
+        <Grid x:Name="FilterBar" Grid.Row="1" Visibility="Collapsed" Opacity="0">
+            <Grid.RenderTransform>
+                <TranslateTransform Y="-16" />
+            </Grid.RenderTransform>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -78,7 +81,17 @@
         </Grid>
 
         <local:ContentUnavailableView
-            x:Name="EmptyView"
+            x:Name="StartView"
+            Grid.Row="3"
+            x:Uid="Search_Start"
+            IsOpen="True">
+            <local:ContentUnavailableView.Content>
+                <FontIcon Glyph="&#xE721;" FontSize="72" />
+            </local:ContentUnavailableView.Content>
+        </local:ContentUnavailableView>
+
+        <local:ContentUnavailableView
+            x:Name="NoResultsView"
             Grid.Row="3"
             x:Uid="Search_Empty"
             IsOpen="False">

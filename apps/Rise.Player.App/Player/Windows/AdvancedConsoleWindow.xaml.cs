@@ -1,6 +1,10 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using Rise.App.Player.Services;
 
@@ -33,7 +37,28 @@ public sealed partial class AdvancedConsoleWindow : Window
         }
 
         RootGrid.RequestedTheme = PlayerSettingsStore.Instance.LoadTheme();
+        ViewModel.PropertyChanged += OnViewModelChanged;
+        RefreshNotices();
     }
 
     public PlayerViewModel ViewModel { get; }
+
+    private void OnKeyDown(object sender, KeyRoutedEventArgs args) =>
+        Rise.App.Player.Extensions.FeedbackShortcut.TryHandle(args);
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(PlayerViewModel.Error)) RefreshNotices();
+    }
+
+    // Shows the current error as a notice. Errors stay until the window is closed.
+    private void RefreshNotices()
+    {
+        var error = ViewModel.Error;
+        var brushCritical = Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush;
+        NoticeList.ItemsSource = string.IsNullOrWhiteSpace(error)
+            ? null
+            : new List<NoticeItem> { new NoticeItem(Strings.Get("Ui_Error_Title.Text"), error, "\uE783", brushCritical, isError: true) };
+        NoticeList.Visibility = string.IsNullOrWhiteSpace(error) ? Visibility.Collapsed : Visibility.Visible;
+    }
 }

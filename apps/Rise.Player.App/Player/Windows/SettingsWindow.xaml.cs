@@ -45,4 +45,7 @@ public sealed partial class SettingsWindow : Window
 
     internal System.Threading.Tasks.Task RunSettingsSelfTestAsync(Action<string> log) =>
         settingsView.RunSettingsSelfTestAsync(log);
+
+    private void OnKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs args) =>
+        Rise.App.Player.Extensions.FeedbackShortcut.TryHandle(args);
 }

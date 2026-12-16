@@ -74,6 +74,7 @@ public sealed partial class ContentHubView : UserControl
         HubNav.SizeChanged += OnHubNavSizeChanged;
         ApplyDisplayMode(HubNav.DisplayMode);
         HubSidebarStore.LayoutChanged += OnSidebarLayoutChanged;
+        viewModel.SavedPlaylistsChanged += OnSavedPlaylistsChanged;
         SongRowControl.ArtistRequested += OnSongRowArtistRequested;
         SongRowControl.AlbumRequested += OnSongRowAlbumRequested;
         RebuildSidebar();
@@ -98,6 +99,7 @@ public sealed partial class ContentHubView : UserControl
         hubSettings.AdaptiveAppThemeChanged -= OnAdaptiveAppThemeSettingChanged;
         hubSettings.WindowGlazeChanged -= OnGlazeSettingsChanged;
         HubSidebarStore.LayoutChanged -= OnSidebarLayoutChanged;
+        viewModel.SavedPlaylistsChanged -= OnSavedPlaylistsChanged;
         hubMediaBar.Suspend();
         HubMediaBarHost.Visibility = Visibility.Collapsed;
     }
@@ -111,6 +113,7 @@ public sealed partial class ContentHubView : UserControl
         hubSettings.AdaptiveAppThemeChanged += OnAdaptiveAppThemeSettingChanged;
         hubSettings.WindowGlazeChanged += OnGlazeSettingsChanged;
         HubSidebarStore.LayoutChanged += OnSidebarLayoutChanged;
+        viewModel.SavedPlaylistsChanged += OnSavedPlaylistsChanged;
         hubMediaBar.Resume();
         SetMediaBarVisible(playerViewModel.HasMedia);
     }
@@ -125,6 +128,7 @@ public sealed partial class ContentHubView : UserControl
         hubSettings.AdaptiveAppThemeChanged -= OnAdaptiveAppThemeSettingChanged;
         hubSettings.WindowGlazeChanged -= OnGlazeSettingsChanged;
         HubSidebarStore.LayoutChanged -= OnSidebarLayoutChanged;
+        viewModel.SavedPlaylistsChanged -= OnSavedPlaylistsChanged;
         SongRowControl.ArtistRequested -= OnSongRowArtistRequested;
         SongRowControl.AlbumRequested -= OnSongRowAlbumRequested;
         HubNav.DisplayModeChanged -= OnDisplayModeChanged;
@@ -169,6 +173,8 @@ public sealed partial class ContentHubView : UserControl
     };
 
     private void OnSidebarLayoutChanged() => RebuildSidebar();
+
+    private void OnSavedPlaylistsChanged() => DispatcherQueue.TryEnqueue(RebuildSidebar);
 
     private void OnAppThemeChanged(ElementTheme theme)
     {
@@ -217,7 +223,7 @@ public sealed partial class ContentHubView : UserControl
         {
             BuildSidebarItems();
             if (onFooter) return;
-            var kept = HubNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == selectedTag);
+            var kept = FindSidebarItem(selectedTag);
             if (kept != null)
             {
                 HubNav.SelectedItem = kept;
@@ -262,6 +268,40 @@ public sealed partial class ContentHubView : UserControl
         }
     }
 
+    // Finds a top-level or playlist child item by its tag, so a selected playlist survives a sidebar rebuild.
+    private NavigationViewItem? FindSidebarItem(string? tag)
+    {
+        if (tag is null) return null;
+        foreach (var top in HubNav.MenuItems.OfType<NavigationViewItem>())
+        {
+            if ((string?)top.Tag == tag) return top;
+            var child = top.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => (string?)n.Tag == tag);
+            if (child != null) return child;
+        }
+        return null;
+    }
+
+    // Saved playlists appear as children of the Playlists item. Keyed by sidebar tag so selection can find them.
+    private readonly Dictionary<string, SavedPlaylist> sidebarPlaylists = new();
+    private const string PlaylistTagPrefix = "playlist:";
+
+    private void AddPlaylistChildren(NavigationViewItem playlistsItem)
+    {
+        sidebarPlaylists.Clear();
+        foreach (var playlist in viewModel.SavedPlaylists)
+        {
+            var tag = PlaylistTagPrefix + playlist.FilePath;
+            sidebarPlaylists[tag] = playlist;
+            playlistsItem.MenuItems.Add(new NavigationViewItem
+            {
+                Content = playlist.Name,
+                Tag = tag,
+                Icon = new FontIcon { Glyph = "\uE93C" },
+            });
+        }
+        playlistsItem.IsExpanded = playlistsItem.MenuItems.Count > 0;
+    }
+
     private NavigationViewItem CreateItem(string sectionId, string itemId)
     {
         var item = new NavigationViewItem
@@ -272,61 +312,9 @@ public sealed partial class ContentHubView : UserControl
                 ? new FontIcon { Glyph = Glyph(itemId), FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MediaPlayerIcons"] }
                 : new FontIcon { Glyph = Glyph(itemId) },
             ContextFlyout = BuildItemMenu(sectionId, itemId),
-            AllowDrop = true,
         };
-        item.PointerPressed += (_, e) => BeginPointerDrag(item, e, sectionId, itemId);
-        item.PointerEntered += (_, _) => OnPointerDragEntered(itemId);
-        item.PointerExited += (_, _) => OnPointerDragExited(itemId);
-        item.PointerReleased += (_, _) => OnPointerDragReleased(itemId);
-        item.PointerCanceled += (_, _) => pointerDrag = null;
+        if (itemId == "playlists") AddPlaylistChildren(item);
         return item;
-    }
-
-    private sealed class PointerDrag
-    {
-        public PointerDrag(string sectionId, string itemId)
-        {
-            SectionId = sectionId;
-            ItemId = itemId;
-        }
-
-        public string SectionId { get; }
-        public string ItemId { get; }
-        public string? TargetId { get; set; }
-    }
-
-    private PointerDrag? pointerDrag;
-
-    private void BeginPointerDrag(NavigationViewItem item, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e, string sectionId, string itemId)
-    {
-        if (!e.GetCurrentPoint(item).Properties.IsLeftButtonPressed) return;
-        pointerDrag = new PointerDrag(sectionId, itemId);
-    }
-
-    // The pointer entering another item during a drag makes that item the drop target.
-    private void OnPointerDragEntered(string itemId)
-    {
-        if (pointerDrag is null || pointerDrag.ItemId == itemId) return;
-        pointerDrag.TargetId = itemId;
-    }
-
-    private void OnPointerDragExited(string itemId)
-    {
-        if (pointerDrag?.TargetId == itemId) pointerDrag.TargetId = null;
-    }
-
-    // Releasing over an item drops the dragged item at that item's position. The layout changes only here, never mid-drag.
-    private void OnPointerDragReleased(string itemId)
-    {
-        var drag = pointerDrag;
-        pointerDrag = null;
-        if (drag is null || drag.ItemId == itemId) return;
-        MoveToTarget(drag.SectionId, drag.ItemId, itemId);
-    }
-
-    private void MoveToTarget(string sourceSection, string sourceId, string targetId)
-    {
-        if (SidebarLayoutEditor.MoveToTarget(layout, sourceSection, sourceId, targetId)) CommitLayout();
     }
 
     private MenuFlyout BuildItemMenu(string sectionId, string itemId)
@@ -431,6 +419,12 @@ public sealed partial class ContentHubView : UserControl
 
         HubTitle.Text = item.Content?.ToString() ?? string.Empty;
         hubBackStack.Clear();
+
+        if (sidebarPlaylists.TryGetValue(tag, out var playlist))
+        {
+            ShowHubContent(new HubPlaylistDetailsPage(viewModel, hubSettings, playlist));
+            return;
+        }
 
         switch (tag)
         {

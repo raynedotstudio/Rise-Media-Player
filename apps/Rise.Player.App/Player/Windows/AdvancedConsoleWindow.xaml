@@ -2,75 +2,119 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Rise.App.Player"
+    xmlns:app="using:Rise.App"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     x:Uid="AdvancedConsoleWindow">
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" KeyDown="OnKeyDown">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <controls:TitleBar
             x:Name="ConsoleTitleBar"
             x:Uid="ContentHub_TitleBar"
-            Height="48"
-            FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-            DisplayMode="Tall">
+            FontFamily="{ThemeResource ContentControlThemeFontFamily}">
             <controls:TitleBar.Icon>
                 <BitmapIcon UriSource="ms-appx:///Assets/App/App.ico" ShowAsMonochrome="False" />
             </controls:TitleBar.Icon>
         </controls:TitleBar>
 
-        <ScrollViewer Grid.Row="1" Padding="24" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="8">
-                <TextBlock x:Uid="Advanced_Title" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                <TextBlock x:Uid="Advanced_Warning" TextWrapping="Wrap" />
-                <TextBox x:Uid="Advanced_Command" Text="{x:Bind ViewModel.AdvancedCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <Button Command="{x:Bind ViewModel.ExecuteAdvancedInputCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE768;" />
-                        <TextBlock x:Uid="Advanced_Run" />
+        <ScrollViewer Grid.Row="1" Padding="36,8,36,24" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Stretch">
+                <TextBlock x:Uid="Advanced_Title" Style="{ThemeResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+
+                <ItemsControl x:Name="NoticeList" Visibility="Collapsed">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="app:NoticeItem">
+                            <Border Padding="16,12" CornerRadius="8" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" Foreground="{x:Bind TitleBrush}" />
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" Foreground="{x:Bind TitleBrush}" />
+                                        <TextBlock Text="{x:Bind Body}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Uid="Advanced_Warning" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Uid="Advanced_Help" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
                     </StackPanel>
-                </Button>
-                <TextBox x:Uid="Advanced_Property" Text="{x:Bind ViewModel.AdvancedProperty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBox x:Uid="Advanced_Value" Text="{x:Bind ViewModel.AdvancedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Command="{x:Bind ViewModel.ReadAdvancedInputCommand}">
+                </Border>
+
+                <Border Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBox x:Uid="Advanced_Command" Text="{x:Bind ViewModel.AdvancedCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Command="{x:Bind ViewModel.ExecuteAdvancedInputCommand}" Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE768;" />
+                                <TextBlock x:Uid="Advanced_Run" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <Border Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBox x:Uid="Advanced_Property" Text="{x:Bind ViewModel.AdvancedProperty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox x:Uid="Advanced_Value" Text="{x:Bind ViewModel.AdvancedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8A5;" />
-                            <TextBlock x:Uid="Advanced_Read" />
+                            <Button Command="{x:Bind ViewModel.ReadAdvancedInputCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE8A5;" />
+                                    <TextBlock x:Uid="Advanced_Read" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{x:Bind ViewModel.WriteAdvancedInputCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE74E;" />
+                                    <TextBlock x:Uid="Advanced_Set" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
-                    </Button>
-                    <Button Command="{x:Bind ViewModel.WriteAdvancedInputCommand}">
+                    </StackPanel>
+                </Border>
+
+                <Border Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="12">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE74E;" />
-                            <TextBlock x:Uid="Advanced_Set" />
+                            <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="property-list">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE8A5;" />
+                                    <TextBlock x:Uid="Advanced_Properties" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="command-list">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE756;" />
+                                    <TextBlock x:Uid="Advanced_Commands" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="options">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE713;" />
+                                    <TextBlock x:Uid="Advanced_Options" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
-                    </Button>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="property-list">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8A5;" />
-                            <TextBlock x:Uid="Advanced_Properties" />
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="command-list">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE756;" />
-                            <TextBlock x:Uid="Advanced_Commands" />
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="options">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE713;" />
-                            <TextBlock x:Uid="Advanced_Options" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-                <TextBlock x:Uid="Advanced_Help" TextWrapping="Wrap" />
-                <TextBox x:Uid="Advanced_Result" Text="{x:Bind ViewModel.AdvancedOutput, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="100" MaxHeight="220" />
+                        <TextBox x:Uid="Advanced_Result" Text="{x:Bind ViewModel.AdvancedOutput, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="100" MaxHeight="220" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -53,6 +53,7 @@ public sealed partial class AlbumDetailsPage : UserControl
         PlayButton.Click += OnPlayClick;
         ShuffleButton.Click += OnShuffleClick;
         AddToButton.Flyout = BuildAddToMenu();
+        ShareButton.Flyout = BuildShareMenu();
         ArtistButton.Click += OnArtistClick;
         ItemList.ItemClick += OnSongClick;
         ItemList.RightTapped += OnSongRightTapped;
@@ -277,6 +278,13 @@ public sealed partial class AlbumDetailsPage : UserControl
         flyout.Items.Add(LibraryContextMenu.PlayNextItem(() => viewModel.EnqueuePaths(album.Paths, playNext: true)));
         flyout.Items.Add(new MenuFlyoutSeparator());
         LibraryContextMenu.AddToItems(flyout.Items, album.Title, album.Paths, viewModel);
+        return flyout;
+    }
+
+    private MenuFlyout BuildShareMenu()
+    {
+        var flyout = new MenuFlyout();
+        LibraryContextMenu.AddShareItems(flyout.Items, album, isAlbum: true, viewModel);
         return flyout;
     }
 
