@@ -5,9 +5,17 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Rise.App.Player;
 
+public enum LibraryCardSize
+{
+    Small,
+    Medium,
+    Large
+}
+
 // Per-card display state for the album grid. Bound from the card template and updated by the View menu.
 public sealed class LibraryCardState : INotifyPropertyChanged
 {
+    private LibraryCardSize size = LibraryCardSize.Medium;
     private ImageSource? cover;
     private ImageSource? logo;
     private Visibility artVisibility = Visibility.Visible;
@@ -26,6 +34,48 @@ public sealed class LibraryCardState : INotifyPropertyChanged
 
     // Set once a card's art has been fetched, so a template swap does not fetch it again.
     public bool ArtLoaded { get; set; }
+
+    public double CardWidth => size switch { LibraryCardSize.Small => 128, LibraryCardSize.Medium => 168, _ => 224 };
+
+    public double ArtHeight => size switch { LibraryCardSize.Small => 120, LibraryCardSize.Medium => 160, _ => 216 };
+
+    public double VerticalArtSize => CardWidth - 8;
+
+    public double HorizontalCardWidth => size switch { LibraryCardSize.Small => 224, LibraryCardSize.Medium => 278, _ => 344 };
+
+    public double HorizontalArtSize => size switch { LibraryCardSize.Small => 56, LibraryCardSize.Medium => 80, _ => 104 };
+
+    public double PlaceholderFontSize => size switch { LibraryCardSize.Small => 40, LibraryCardSize.Medium => 56, _ => 72 };
+
+    // Video cards use a 16:9 thumbnail in both directions; medium matches the original 232x128 tile.
+    public double VideoCardWidth => size switch { LibraryCardSize.Small => 184, LibraryCardSize.Medium => 232, _ => 300 };
+
+    public double VideoArtHeight => size switch { LibraryCardSize.Small => 104, LibraryCardSize.Medium => 128, _ => 168 };
+
+    public double VideoPlaceholderFontSize => size switch { LibraryCardSize.Small => 36, LibraryCardSize.Medium => 44, _ => 56 };
+
+    public double VideoHorizontalCardWidth => size switch { LibraryCardSize.Small => 260, LibraryCardSize.Medium => 320, _ => 396 };
+
+    public double VideoHorizontalArtWidth => size switch { LibraryCardSize.Small => 112, LibraryCardSize.Medium => 144, _ => 176 };
+
+    public double VideoHorizontalArtHeight => size switch { LibraryCardSize.Small => 63, LibraryCardSize.Medium => 81, _ => 99 };
+
+    public double VideoHorizontalPlaceholderFontSize => size switch { LibraryCardSize.Small => 26, LibraryCardSize.Medium => 32, _ => 40 };
+
+    public void SetSize(LibraryCardSize value)
+    {
+        if (size == value) return;
+        size = value;
+        foreach (var name in new[]
+        {
+            nameof(CardWidth), nameof(ArtHeight), nameof(VerticalArtSize),
+            nameof(HorizontalCardWidth), nameof(HorizontalArtSize), nameof(PlaceholderFontSize),
+            nameof(VideoCardWidth), nameof(VideoArtHeight), nameof(VideoPlaceholderFontSize),
+            nameof(VideoHorizontalCardWidth), nameof(VideoHorizontalArtWidth),
+            nameof(VideoHorizontalArtHeight), nameof(VideoHorizontalPlaceholderFontSize)
+        })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
 
     public ImageSource? Cover
     {

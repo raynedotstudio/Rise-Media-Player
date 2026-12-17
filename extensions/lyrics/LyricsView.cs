@@ -15,8 +15,9 @@ namespace Rise.Lyrics;
 
 // Renders the synced lyrics panel. Built in code so the extension does not need XAML compilation.
 // State arrives as JSON from the player and seeks are sent back through the seek callback.
-internal sealed class LyricsView : Grid
+internal sealed class LyricsView
 {
+    private readonly Grid root = new();
     private readonly Action<long> seek;
     private readonly Func<long> position;
     private readonly Action onTick;
@@ -38,7 +39,7 @@ internal sealed class LyricsView : Grid
     };
     private readonly TextBlock noLyrics = new()
     {
-        Text = ResourceStrings.Get("Lyrics_No_Lyrics_Found"),
+        Text = ResourceStrings.Get("Lyrics_No_Lyrics_Found") ?? "",
         TextWrapping = TextWrapping.Wrap,
         VerticalAlignment = VerticalAlignment.Center,
         TextAlignment = TextAlignment.Center,
@@ -81,31 +82,34 @@ internal sealed class LyricsView : Grid
 
     private sealed record LyricVisual(LyricLineDto Line, Border RowHost, FrameworkElement Container, ScaleTransform Scale, List<WordVisual> Words);
 
+    // The host receives a standard Grid rather than a custom subclass, so WinUI can resolve its XAML metadata.
+    internal Grid Root => root;
+
     internal LyricsView(Action<long> seek, Func<long> position, Action onTick)
     {
         this.seek = seek;
         this.position = position;
         this.onTick = onTick;
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Padding = new Thickness(16, 16, 16, 0);
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.Padding = new Thickness(16, 16, 16, 0);
 
         var content = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
         content.Children.Add(noLyrics);
         content.Children.Add(loading);
         content.Children.Add(scroll);
         scroll.Content = stack;
-        SetRow(content, 1);
-        Children.Add(content);
+        Grid.SetRow(content, 1);
+        root.Children.Add(content);
 
-        SetRow(attribution, 2);
-        Children.Add(attribution);
+        Grid.SetRow(attribution, 2);
+        root.Children.Add(attribution);
 
-        scroll.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnWheel), true);
-        scroll.AddHandler(PointerPressedEvent, new PointerEventHandler(OnTouch), true);
+        scroll.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnWheel), true);
+        scroll.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnTouch), true);
 
-        highlightTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        highlightTimer = root.DispatcherQueue.CreateTimer();
         highlightTimer.Interval = TimeSpan.FromMilliseconds(60);
         highlightTimer.Tick += (_, _) =>
         {
@@ -113,27 +117,28 @@ internal sealed class LyricsView : Grid
             UpdateWordHighlights();
         };
 
-        scrollIdleTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        scrollIdleTimer = root.DispatcherQueue.CreateTimer();
         scrollIdleTimer.Interval = TimeSpan.FromMilliseconds(1500);
         scrollIdleTimer.IsRepeating = false;
         scrollIdleTimer.Tick += (_, _) => SetUserScrolling(false);
 
-        Unloaded += (_, _) => highlightTimer.Stop();
+        root.Unloaded += (_, _) => highlightTimer.Stop();
         Rebuild();
     }
 
     // Applies a state snapshot from the player. Rebuilds are deferred until the panel is open.
     internal void ApplyState(LyricsStateDto state)
     {
-        var linesChanged = !ReferenceEquals(displayLines, state.DisplayLines);
+        var incoming = state.DisplayLines ?? Array.Empty<LyricLineDto>();
+        var linesChanged = !ReferenceEquals(displayLines, incoming);
         var loadingChanged = isLoading != state.IsLoading;
-        displayLines = state.DisplayLines;
+        displayLines = incoming;
         isLoading = state.IsLoading;
         hasMedia = state.HasMedia;
-        source = state.Source;
-        videoId = state.VideoId;
-        submitter = state.Submitter;
-        submitterKeyId = state.SubmitterKeyId;
+        source = state.Source ?? "";
+        videoId = state.VideoId ?? "";
+        submitter = state.Submitter ?? "";
+        submitterKeyId = state.SubmitterKeyId ?? "";
         // Rebuilding creates a TextBlock per word, so skip it when neither the lines nor the loading state changed.
         UpdateAttribution();
         if (open && (linesChanged || loadingChanged)) Rebuild();
@@ -142,7 +147,12 @@ internal sealed class LyricsView : Grid
     // Empty family keeps the app default font. The panel rebuilds only when it is open, as with ApplyState.
     internal void ApplyFont(string family, double size)
     {
-        lyricFont = string.IsNullOrWhiteSpace(family) ? null : new FontFamily(family);
+        lyricFont = null;
+        if (!string.IsNullOrWhiteSpace(family))
+        {
+            try { lyricFont = new FontFamily(family); }
+            catch (Exception) { lyricFont = null; }
+        }
         lyricFontSize = size;
         Rebuild();
     }
@@ -191,7 +201,8 @@ internal sealed class LyricsView : Grid
 
     private static Hyperlink CreateLink(string text, string url)
     {
-        var link = new Hyperlink { NavigateUri = new Uri(url) };
+        var link = new Hyperlink();
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri)) link.NavigateUri = uri;
         link.Inlines.Add(new Run { Text = text });
         return link;
     }
@@ -213,8 +224,11 @@ internal sealed class LyricsView : Grid
         noLyrics.Visibility = !hasLines && !isLoading ? Visibility.Visible : Visibility.Collapsed;
         scroll.Visibility = hasLines ? Visibility.Visible : Visibility.Collapsed;
 
+        var hoverBg = ResourceBrush("SubtleFillColorSecondaryBrush");
+        var pressedBg = ResourceBrush("SubtleFillColorTertiaryBrush");
         foreach (var line in displayLines)
         {
+            if (line is null) continue;
             var scale = new ScaleTransform { ScaleX = 0.86, ScaleY = 0.86 };
             var isCredits = !line.HasTimestamp;
             FrameworkElement container;
@@ -229,8 +243,10 @@ internal sealed class LyricsView : Grid
                 };
                 foreach (var word in line.Words ?? Array.Empty<LyricWordDto>())
                 {
-                    var hasTrailingSpace = word.Text.Length > 0 && char.IsWhiteSpace(word.Text[^1]);
-                    var display = word.Text.TrimEnd();
+                    if (word is null) continue;
+                    var wordText = word.Text ?? "";
+                    var hasTrailingSpace = wordText.Length > 0 && char.IsWhiteSpace(wordText[^1]);
+                    var display = wordText.TrimEnd();
                     if (display.Length == 0) continue;
                     var transform = new CompositeTransform { ScaleX = 0.95, ScaleY = 0.95, TranslateY = 0 };
                     var tb = new TextBlock
@@ -253,7 +269,7 @@ internal sealed class LyricsView : Grid
             {
                 var plain = new TextBlock
                 {
-                    Text = line.Text,
+                    Text = line.Text ?? "",
                     FontSize = isCredits ? 16 : lyricFontSize,
                     FontWeight = FontWeights.Bold,
                     TextWrapping = TextWrapping.Wrap,
@@ -265,8 +281,6 @@ internal sealed class LyricsView : Grid
                 container = plain;
             }
 
-            var hoverBg = Application.Current.Resources["SubtleFillColorSecondaryBrush"] as Brush;
-            var pressedBg = Application.Current.Resources["SubtleFillColorTertiaryBrush"] as Brush;
             var normalBg = new SolidColorBrush(Colors.Transparent);
             var rowHost = new Border
             {
@@ -276,10 +290,13 @@ internal sealed class LyricsView : Grid
                 Background = normalBg,
                 Child = container
             };
-            rowHost.PointerEntered += (_, _) => rowHost.Background = hoverBg;
+            if (hoverBg is not null)
+            {
+                rowHost.PointerEntered += (_, _) => rowHost.Background = hoverBg;
+                rowHost.PointerReleased += (_, _) => rowHost.Background = hoverBg;
+            }
             rowHost.PointerExited += (_, _) => rowHost.Background = normalBg;
-            rowHost.PointerPressed += (_, _) => rowHost.Background = pressedBg;
-            rowHost.PointerReleased += (_, _) => rowHost.Background = hoverBg;
+            if (pressedBg is not null) rowHost.PointerPressed += (_, _) => rowHost.Background = pressedBg;
             if (line.HasTimestamp)
                 rowHost.Tapped += (_, _) => seek(line.TimeMs);
 
@@ -313,11 +330,21 @@ internal sealed class LyricsView : Grid
         AnimateActive(activeIndex);
     }
 
+    private static Brush? ResourceBrush(string key)
+    {
+        try { return Application.Current.Resources.TryGetValue(key, out var value) ? value as Brush : null; }
+        catch (Exception) { return null; }
+    }
+
+    private static Brush AccentBrush() => ResourceBrush("AccentTextFillColorPrimaryBrush")
+        ?? new SolidColorBrush(Colors.DodgerBlue);
+
     private void AnimateActive(int active)
     {
         activeIndex = active;
         if (lastAnimatedIndex == active && active >= 0) return;
         lastAnimatedIndex = active;
+        if (visuals.Count == 0) return;
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var duration = new Duration(TimeSpan.FromMilliseconds(280));
@@ -341,9 +368,13 @@ internal sealed class LyricsView : Grid
             if (appliedRowState.TryGetValue(rowHost, out var previous) && previous == state) continue;
             appliedRowState[rowHost] = state;
 
-            var textBrush = (Brush)Application.Current.Resources[isCurrent ? "AccentTextFillColorPrimaryBrush" : "TextFillColorPrimaryBrush"];
-            if (container is TextBlock single) single.Foreground = textBrush;
-            foreach (var w in words) w.Block.Foreground = textBrush;
+            // Theme brushes can be missing in an extension context; never assign null to Foreground.
+            var textBrush = isCurrent ? AccentBrush() : ResourceBrush("TextFillColorPrimaryBrush");
+            if (textBrush is not null)
+            {
+                if (container is TextBlock single) single.Foreground = textBrush;
+                foreach (var w in words) w.Block.Foreground = textBrush;
+            }
 
             // Only rows near the active line animate; distant rows snap to their resting state to keep each change cheap.
             if (distance > AnimatedWindow)
@@ -369,12 +400,12 @@ internal sealed class LyricsView : Grid
             }
         }
 
-        storyboard.Begin();
+        if (storyboard.Children.Count > 0) storyboard.Begin();
 
         if (activeHost != null && open && !userScrolling)
         {
             // Scroll after the current layout pass; changing the offset mid-layout re-enters layout and can cycle.
-            DispatcherQueue.TryEnqueue(() =>
+            root.DispatcherQueue.TryEnqueue(() =>
             {
                 try
                 {

@@ -11,9 +11,6 @@ namespace Rise.App.Player;
 internal sealed class SidebarColumnController
 {
     private const double DefaultWidth = 360;
-    private const double MinWidth = 280;
-    private const double MinVideoWidth = 420;
-    private const double MaxWidth = 720;
     private const double DurationMs = 160;
 
     private readonly ColumnDefinition column;
@@ -51,12 +48,11 @@ internal sealed class SidebarColumnController
         widthTimer.Tick += OnWidthTick;
     }
 
-    // The window bounds the sidebar so the video keeps a usable minimum width.
+    // The window bounds the sidebar so the content always keeps a usable width.
     public double Clamp(double requested)
     {
         var windowWidth = windowLayout.ActualWidth > 0 ? windowLayout.ActualWidth : widthFallback.ActualWidth;
-        var max = Math.Max(MinWidth, Math.Min(MaxWidth, windowWidth - MinVideoWidth));
-        return Math.Clamp(requested, MinWidth, max);
+        return ResponsiveLayout.ClampSidebarWidth(requested, windowWidth);
     }
 
     public void Open() => Animate(open: true);
@@ -65,8 +61,8 @@ internal sealed class SidebarColumnController
 
     public void RememberWidth()
     {
-        if (column.Width.Value <= MinWidth) return;
-        width = Clamp(column.Width.Value);
+        if (column.ActualWidth <= 0 || column.Width.IsAuto) return;
+        width = Clamp(column.ActualWidth);
         PlayerSettingsStore.Instance.SaveSidebarWidth(width);
     }
 

@@ -8,7 +8,7 @@ namespace Rise.App.Player;
 /// <summary>
 /// A track from an Apple Music link. PreviewUrl is the 30-second preview, kept as a fallback when no YouTube match is found.
 /// </summary>
-public sealed record AppleMusicTrack(string Title, string Artist, string Album, string? ArtworkUrl, string? PreviewUrl, TimeSpan Duration);
+public sealed record MusicTrack(string Title, string Artist, string Album, string? ArtworkUrl, string? PreviewUrl, TimeSpan Duration);
 
 /// <summary>
 /// Pure parsing for Apple Music links and iTunes Lookup responses. No I/O, so it can be unit tested.
@@ -54,13 +54,13 @@ public static class AppleMusicLinkParser
     /// <summary>
     /// Reads the tracks in an iTunes Lookup response. Tracks without a title or artist are skipped.
     /// </summary>
-    public static IReadOnlyList<AppleMusicTrack> ParseTracks(string json)
+    public static IReadOnlyList<MusicTrack> ParseTracks(string json)
     {
         using var document = JsonDocument.Parse(json);
         if (!document.RootElement.TryGetProperty("results", out var results))
-            return Array.Empty<AppleMusicTrack>();
+            return Array.Empty<MusicTrack>();
 
-        var tracks = new List<AppleMusicTrack>();
+        var tracks = new List<MusicTrack>();
         foreach (var item in results.EnumerateArray())
         {
             if (!IsTrack(item)) continue;
@@ -68,7 +68,7 @@ public static class AppleMusicLinkParser
             var artist = ReadString(item, "artistName");
             if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) continue;
 
-            tracks.Add(new AppleMusicTrack(
+            tracks.Add(new MusicTrack(
                 title,
                 artist,
                 ReadString(item, "collectionName") ?? string.Empty,
@@ -82,14 +82,53 @@ public static class AppleMusicLinkParser
     /// <summary>
     /// True when an Apple track has the same title and artist as a stream, ignoring case and surrounding spaces.
     /// </summary>
-    public static bool IsSameSong(AppleMusicTrack track, string title, string artist) =>
+    public static bool IsSameSong(MusicTrack track, string title, string artist) =>
         track.Title.Trim().Equals(title.Trim(), StringComparison.OrdinalIgnoreCase)
         && track.Artist.Trim().Equals(artist.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Picks the track that best matches a title and artist from a list of search results.
+    /// Exact matches win; otherwise normalized titles and artists are compared so YouTube suffixes do not break matching.
+    /// </summary>
+    public static MusicTrack? FindBestMatch(IEnumerable<MusicTrack> tracks, string title, string artist)
+    {
+        var wantedTitle = title.Trim();
+        var wantedArtist = artist.Trim();
+        MusicTrack? best = null;
+        var bestScore = -1;
+        foreach (var track in tracks)
+        {
+            var score = 0;
+            if (IsSameSong(track, wantedTitle, wantedArtist)) score = 1000;
+            else
+            {
+                var titleKey = YouTubeAlbumMatcher.Key(track.Title);
+                var wantedKey = YouTubeAlbumMatcher.Key(wantedTitle);
+                if (titleKey.Length == 0 || wantedKey.Length == 0) continue;
+                if (titleKey == wantedKey) score += 100;
+                else if (titleKey.Contains(wantedKey, StringComparison.Ordinal) || wantedKey.Contains(titleKey, StringComparison.Ordinal)) score += 40;
+                else continue;
+
+                var trackArtist = YouTubeAlbumMatcher.Key(track.Artist);
+                var wantedArtistKey = YouTubeAlbumMatcher.Key(wantedArtist);
+                if (trackArtist.Length == 0 || wantedArtistKey.Length == 0) score += 0;
+                else if (trackArtist == wantedArtistKey) score += 80;
+                else if (trackArtist.Contains(wantedArtistKey, StringComparison.Ordinal) || wantedArtistKey.Contains(trackArtist, StringComparison.Ordinal)) score += 50;
+                else score -= 20;
+            }
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = track;
+            }
+        }
+        return best is not null && bestScore > 0 ? best : null;
+    }
+
+    /// <summary>
     /// Builds the YouTube search text used to find a playable version of a track.
     /// </summary>
-    public static string BuildSearchQuery(AppleMusicTrack track) => $"{track.Artist} - {track.Title}";
+    public static string BuildSearchQuery(MusicTrack track) => $"{track.Artist} - {track.Title}";
 
     // iTunes serves artwork at any size by changing the dimension in the URL. 600px suits the player's album art.
     internal static string? LargerArtwork(string? artworkUrl) =>

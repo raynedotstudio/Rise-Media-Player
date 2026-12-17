@@ -358,10 +358,11 @@ internal static class ExtensionStore
         if (!NetworkStatus.HasInternetAccess()) return result;
         try
         {
-            using var http = new System.Net.Http.HttpClient();
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("RiseMediaPlayer");
-            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-            using var listing = await http.GetAsync(CatalogReleasesUrl);
+            var http = StreamingHttp.Shared;
+            using var listingRequest = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, CatalogReleasesUrl);
+            listingRequest.Headers.UserAgent.ParseAdd("RiseMediaPlayer");
+            listingRequest.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using var listing = await http.SendAsync(listingRequest);
             if (!listing.IsSuccessStatusCode) return result;
             using var doc = JsonDocument.Parse(await listing.Content.ReadAsStringAsync());
             foreach (var release in doc.RootElement.EnumerateArray())
@@ -454,8 +455,7 @@ internal static class ExtensionStore
         var temp = Path.Combine(Path.GetTempPath(), $"risems-{Guid.NewGuid():N}.rmpx");
         try
         {
-            using var http = new System.Net.Http.HttpClient();
-            using (var response = await http.GetAsync(entry.DownloadUrl))
+            using (var response = await StreamingHttp.Shared.GetAsync(entry.DownloadUrl))
             {
                 response.EnsureSuccessStatusCode();
                 await File.WriteAllBytesAsync(temp, await response.Content.ReadAsByteArrayAsync());

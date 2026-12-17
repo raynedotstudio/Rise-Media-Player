@@ -34,6 +34,13 @@ public sealed partial class SettingsView : UserControl
         this.onThemeChanged = onThemeChanged;
         InitializeComponent();
 
+        if (compactSidebar)
+        {
+            SettingsTitle.FontSize = 26;
+            SettingsScroll.Margin = new Thickness(0, 8, 0, 0);
+            SettingsFrame.Margin = new Thickness(0, -8, 0, 56);
+        }
+
         settings = new SettingsViewModel(viewModel, preferences);
         catalog = new ExtensionCatalogViewModel(viewModel);
         settings.ThemeChanged += theme =>

@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Rise.App.Player"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:playerctl="using:Rise.App.Player.Controls"
     HorizontalAlignment="Stretch"
     VerticalAlignment="Stretch">
 
@@ -30,15 +31,10 @@
             QuerySubmitted="OnSearchQuerySubmitted"
             HorizontalAlignment="Stretch" />
 
-        <Grid x:Name="FilterBar" Grid.Row="1" Visibility="Collapsed" Opacity="0">
-            <Grid.RenderTransform>
+        <playerctl:WrapPanel x:Name="FilterBar" Grid.Row="1" HorizontalSpacing="8" VerticalSpacing="8" Visibility="Collapsed" Opacity="0">
+            <playerctl:WrapPanel.RenderTransform>
                 <TranslateTransform Y="-16" />
-            </Grid.RenderTransform>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+            </playerctl:WrapPanel.RenderTransform>
             <controls:TokenView
                 x:Name="FilterTokens"
                 SelectionMode="Single">
@@ -55,7 +51,7 @@
                     </DataTemplate>
                 </controls:TokenView.ItemTemplate>
             </controls:TokenView>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
                 <DropDownButton x:Name="SortButton" Background="Transparent" BorderBrush="Transparent">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE8CB;" FontSize="16" />
@@ -78,7 +74,7 @@
                     </controls:SegmentedItem>
                 </controls:Segmented>
             </StackPanel>
-        </Grid>
+        </playerctl:WrapPanel>
 
         <local:ContentUnavailableView
             x:Name="StartView"

@@ -9,19 +9,7 @@ namespace Rise.App.Player;
 
 internal static partial class StreamResolver
 {
-    private static readonly HttpClient Http = new(new HttpClientHandler
-    {
-        AllowAutoRedirect = true,
-        MaxAutomaticRedirections = 5
-    })
-    {
-        Timeout = TimeSpan.FromSeconds(12)
-    };
-
-    static StreamResolver()
-    {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiseMediaPlayer/1.0");
-    }
+    private static HttpClient Http => StreamingHttp.Shared;
 
     internal readonly record struct ResolvedStream(string MediaUrl, string? RefererUrl, string? Error = null);
 
@@ -230,6 +218,9 @@ internal static partial class StreamResolver
         path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".m4b", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".m4v", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".opus", StringComparison.OrdinalIgnoreCase) ||

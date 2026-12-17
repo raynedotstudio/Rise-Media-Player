@@ -44,15 +44,26 @@ public static class LibrarySearch
         var term = query.Trim();
         if (term.Length == 0) return Array.Empty<LibrarySearchSection>();
 
-        var sections = new List<LibrarySearchSection>();
+        var ranked = new List<(LibrarySearchSection Section, int BestScore)>();
         foreach (var (section, _) in SectionKinds)
         {
             if (!Includes(filter, section) || !entries.TryGetValue(section, out var all)) continue;
-            var matches = all.Where(e => Matches(e, term));
-            var sorted = LibraryHubEntries.Sort(matches, sortField, descending).ToList();
-            if (sorted.Count > 0) sections.Add(new LibrarySearchSection(section, sorted));
+            var matches = all.Select(entry => (Entry: entry, Score: Score(entry, term)))
+                .Where(match => match.Score > 0)
+                .ToList();
+            if (matches.Count == 0) continue;
+
+            // On the All filter the strongest match comes first, so exact artist hits sit above loosely related tracks.
+            var sorted = LibraryHubEntries.Sort(matches.Select(match => match.Entry), sortField, descending).ToList();
+            if (filter == LibrarySearchFilter.All)
+                sorted = sorted.OrderByDescending(entry => Score(entry, term)).ToList();
+            ranked.Add((new LibrarySearchSection(section, sorted), matches.Max(match => match.Score)));
         }
-        return sections;
+
+        // Stable sort keeps the fixed Songs / Albums / Artists / Videos order for equal best scores.
+        return filter == LibrarySearchFilter.All
+            ? ranked.OrderByDescending(item => item.BestScore).Select(item => item.Section).ToList()
+            : ranked.Select(item => item.Section).ToList();
     }
 
     // Which sections have any match for the query, regardless of the active filter. Drives which filter tokens are enabled.
@@ -67,7 +78,7 @@ public static class LibrarySearch
         var available = new HashSet<LibrarySearchFilter>();
         foreach (var (section, _) in SectionKinds)
         {
-            if (entries.TryGetValue(section, out var all) && all.Any(e => Matches(e, term))) available.Add(section);
+            if (entries.TryGetValue(section, out var all) && all.Any(e => Score(e, term) > 0)) available.Add(section);
         }
         if (available.Count > 0) available.Add(LibrarySearchFilter.All);
         return available;
@@ -103,8 +114,36 @@ public static class LibrarySearch
     private static bool Includes(LibrarySearchFilter filter, LibrarySearchFilter section) =>
         filter == LibrarySearchFilter.All || filter == section;
 
-    private static bool Matches(LibraryHubEntry entry, string term) =>
-        Contains(entry.Title, term) || Contains(entry.Artist, term) || Contains(entry.Album, term) || Contains(entry.FileName, term);
+    private static bool Matches(LibraryHubEntry entry, string term) => Score(entry, term) > 0;
+
+    // Relevance score: an exact title beats a title prefix, which beats artist and album matches.
+    private static int Score(LibraryHubEntry entry, string term)
+    {
+        var score = FieldScore(entry.Title, term, exact: 1000, prefix: 700, contains: 300);
+        score = Math.Max(score, FieldScore(entry.Artist, term, exact: 650, prefix: 500, contains: 200));
+        score = Math.Max(score, FieldScore(entry.Album, term, exact: 600, prefix: 440, contains: 180));
+        score = Math.Max(score, FieldScore(entry.FileName, term, exact: 560, prefix: 400, contains: 120));
+        return score;
+    }
+
+    private static int FieldScore(string? text, string term, int exact, int prefix, int contains)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        var value = text.Trim();
+        if (value.Equals(term, StringComparison.CurrentCultureIgnoreCase)) return exact;
+        if (value.StartsWith(term, StringComparison.CurrentCultureIgnoreCase))
+        {
+            // A shorter title matching the same prefix is a closer match.
+            var ratioBonus = (int)(100.0 * term.Length / Math.Max(term.Length, value.Length));
+            return prefix + ratioBonus;
+        }
+        if (value.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+        {
+            var atWordStart = value.IndexOf(" " + term, StringComparison.CurrentCultureIgnoreCase) >= 0;
+            return atWordStart ? contains + 60 : contains;
+        }
+        return 0;
+    }
 
     private static bool Contains(string? text, string term) =>
         !string.IsNullOrEmpty(text) && text.Contains(term, StringComparison.CurrentCultureIgnoreCase);

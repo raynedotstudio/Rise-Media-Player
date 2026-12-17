@@ -52,6 +52,7 @@ internal static class PlayerSettings
     private const string KeyTimeOnSeekBar = "Player.TimeOnSeekBar";
     private const string KeyShuffleRepeatInQueue = "Player.ShuffleRepeatInQueue";
     private const string KeyAudioDevice = "Player.AudioDevice";
+    private const string KeyStreamingEnabled = "Player.Stream.Enabled";
     private const string KeyStreamQuality = "Player.Stream.Quality";
     private const string KeyBrowserCookies = "Player.Stream.BrowserCookies";
     private const string KeyAutoResume = "Player.Resume.Auto";
@@ -193,6 +194,11 @@ internal static class PlayerSettings
     internal static string LoadAudioDevice() => Read(KeyAudioDevice, "");
 
     internal static void SaveAudioDevice(string device) => Write(KeyAudioDevice, device);
+
+    // Master switch for link and online stream playback. Off blocks all streaming features.
+    internal static bool LoadStreamingEnabled() => ReadFlagDefaultOn(KeyStreamingEnabled);
+
+    internal static void SaveStreamingEnabled(bool enabled) => Write(KeyStreamingEnabled, enabled);
 
     // Preset id: "auto", "1080", "720" or "audio". Mapped to a yt-dlp format string by the playback service.
     internal static string LoadStreamQuality() => Read(KeyStreamQuality, "auto");

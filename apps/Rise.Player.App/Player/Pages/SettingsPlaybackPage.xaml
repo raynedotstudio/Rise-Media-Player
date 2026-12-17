@@ -1,6 +1,7 @@
 <UserControl x:Class="Rise.App.Player.SettingsPlaybackPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:playerctl="using:Rise.App.Player.Controls"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:player="using:Rise.App.Player">
 
@@ -27,10 +28,10 @@
                 <controls:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE995;" />
                 </controls:SettingsCard.HeaderIcon>
-                <StackPanel Orientation="Horizontal" Spacing="12">
+                <playerctl:WrapPanel HorizontalSpacing="12" VerticalSpacing="8">
                     <Slider x:Name="VolumeBoostSlider" x:FieldModifier="internal" Width="200" Minimum="0" Maximum="100" StepFrequency="25" TickFrequency="25" TickPlacement="Outside" SnapsTo="Ticks" ValueChanged="OnVolumeBoostChanged" />
                     <TextBlock x:Name="VolumeBoostLabel" x:FieldModifier="internal" MinWidth="70" VerticalAlignment="Center" TextAlignment="Right" />
-                </StackPanel>
+                </playerctl:WrapPanel>
             </controls:SettingsCard>
             <player:CrossfadeSettingExpander x:Name="CrossfadeExpander" x:FieldModifier="internal" EnabledChanged="OnCrossfadeEnabledChanged" SecondsChanged="OnCrossfadeSecondsChanged" />
         </StackPanel>
@@ -110,17 +111,43 @@
         <StackPanel Spacing="2">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionStreaming" />
 
-            <controls:SettingsCard x:Uid="Settings_StreamQuality">
+            <InfoBar
+                x:Uid="Settings_StreamingYtDlpInfo"
+                IsOpen="True"
+                IsClosable="False"
+                Severity="Warning"
+                Margin="0,0,0,4">
+                <InfoBar.ActionButton>
+                    <Button x:Uid="Settings_GetYtDlpButton" Click="OnGetYtDlpClick" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <controls:SettingsCard x:Uid="Settings_EnableStreaming">
                 <controls:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE774;" />
                 </controls:SettingsCard.HeaderIcon>
-                <ComboBox x:Name="StreamQualityCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnStreamQualitySelectionChanged">
-                    <ComboBoxItem x:Uid="Settings_StreamQuality_Auto" Tag="auto" />
-                    <ComboBoxItem x:Uid="Settings_StreamQuality_1080" Tag="1080" />
-                    <ComboBoxItem x:Uid="Settings_StreamQuality_720" Tag="720" />
-                    <ComboBoxItem x:Uid="Settings_StreamQuality_Audio" Tag="audio" />
-                </ComboBox>
+                <ToggleSwitch x:Name="StreamingEnabledToggle" x:FieldModifier="internal" Toggled="OnStreamingEnabledToggled" />
             </controls:SettingsCard>
+
+            <StackPanel x:Name="StreamingOptionsPanel" Spacing="2">
+                <controls:SettingsCard x:Uid="Settings_StreamQuality">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE774;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="StreamQualityCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnStreamQualitySelectionChanged">
+                        <ComboBoxItem x:Uid="Settings_StreamQuality_Auto" Tag="auto" />
+                        <ComboBoxItem x:Uid="Settings_StreamQuality_1080" Tag="1080" />
+                        <ComboBoxItem x:Uid="Settings_StreamQuality_720" Tag="720" />
+                        <ComboBoxItem x:Uid="Settings_StreamQuality_Audio" Tag="audio" />
+                    </ComboBox>
+                </controls:SettingsCard>
+                <controls:SettingsCard x:Uid="Settings_BrowserCookies">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE72E;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="BrowserCookiesToggle" x:FieldModifier="internal" IsOn="{x:Bind Settings.BrowserCookies, Mode=TwoWay}" />
+                </controls:SettingsCard>
+            </StackPanel>
         </StackPanel>
 
         <!-- Equaliser -->

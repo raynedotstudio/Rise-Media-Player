@@ -45,6 +45,10 @@ public class MpvVideoView : UserControl, IDisposable
     private int stride;
     private bool disposed;
     private WriteableBitmap? bitmap;
+    private string? lastEffectId;
+    private bool usesFrequencyData;
+    private int classicOutputWidth;
+    private int classicOutputHeight;
 
     internal long PresentedFrames { get; private set; }
     internal double RenderMilliseconds { get; private set; }
@@ -248,7 +252,17 @@ public class MpvVideoView : UserControl, IDisposable
             service.GetRenderSize(out var renderWidth, out var renderHeight);
             if (renderWidth <= 0 || renderHeight <= 0) return;
             var effectId = service.RenderVisualisation.ToString();
-            var classic = FrameRendererFacade.IsAvailable && FrameRendererFacade.UsesFrequencyData(effectId);
+            if (!string.Equals(effectId, lastEffectId, StringComparison.Ordinal))
+            {
+                lastEffectId = effectId;
+                usesFrequencyData = FrameRendererFacade.IsAvailable && FrameRendererFacade.UsesFrequencyData(effectId);
+                if (usesFrequencyData)
+                {
+                    classicOutputWidth = FrameRendererFacade.OutputWidth;
+                    classicOutputHeight = FrameRendererFacade.OutputHeight;
+                }
+            }
+            var classic = usesFrequencyData;
             if (service.RendersOnGpu && !classic)
             {
                 if (presentSurface == null) UpdatePresentSurface();
@@ -273,8 +287,8 @@ public class MpvVideoView : UserControl, IDisposable
             var outputHeight = height;
             if (classic)
             {
-                outputWidth = FrameRendererFacade.OutputWidth;
-                outputHeight = FrameRendererFacade.OutputHeight;
+                outputWidth = classicOutputWidth > 0 ? classicOutputWidth : 640;
+                outputHeight = classicOutputHeight > 0 ? classicOutputHeight : 360;
                 EnsureClassicFrame(outputWidth * outputHeight * 4);
                 var drawn = FrameRendererFacade.Draw(effectId, frameHandle.AddrOfPinnedObject(), nativeFrame.Length,
                     classicHandle.AddrOfPinnedObject(), classicFrame.Length, width, height, stride);

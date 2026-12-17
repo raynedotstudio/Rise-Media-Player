@@ -28,6 +28,43 @@ public sealed partial class SettingsPersonalisePage : UserControl
     {
         InitializeComponent();
         InitializeNowPlayingSettings();
+        SizeChanged += (_, e) => ApplyResponsiveWidths(e.NewSize.Width);
+    }
+
+    // Shrinks fixed-width controls on narrow sidebars so no setting is ever clipped.
+    private void ApplyResponsiveWidths(double width)
+    {
+        if (width <= 0) return;
+        var comboBudget = Math.Clamp(width - 96, 96, 200);
+        SetResponsiveMinWidth(ThemeCombo, 180, comboBudget);
+        SetResponsiveMinWidth(WindowBackgroundCombo, 180, comboBudget);
+        SetResponsiveMinWidth(VisualisationCombo, 180, comboBudget);
+        SetResponsiveMinWidth(VisualiserColourSourceCombo, 180, comboBudget);
+        SetResponsiveMinWidth(DismissControlsCombo, 180, comboBudget);
+        SetResponsiveMinWidth(NoticeTimeoutBox, 180, comboBudget);
+        SetResponsiveMinWidth(SubtitleFontCombo, 200, comboBudget);
+        SetResponsiveMinWidth(SubtitleTextColourCombo, 140, comboBudget);
+        SetResponsiveMinWidth(SubtitleOutlineColourCombo, 140, comboBudget);
+        SetResponsiveMinWidth(SubtitleBackgroundColourCombo, 140, comboBudget);
+        SetResponsiveMinWidth(PresetPicker, 180, comboBudget);
+
+        var sliderWidth = Math.Clamp(width - 96, 96, 200);
+        foreach (var (slider, normalWidth) in new (Slider Slider, double NormalWidth)[]
+        {
+            (SubtitleSizeSlider, 160), (SubtitleShadowSlider, 200), (SubtitleBackgroundOpacitySlider, 200),
+            (SubtitlePaddingSlider, 200), (SubtitleCornerRadiusSlider, 200), (SubtitleBlurSlider, 200),
+            (SubtitleBottomMarginSlider, 200)
+        })
+        {
+            var target = Math.Min(normalWidth, sliderWidth);
+            if (Math.Abs(slider.Width - target) > 0.5) slider.Width = target;
+        }
+    }
+
+    private static void SetResponsiveMinWidth(FrameworkElement element, double normalMinimum, double budget)
+    {
+        var value = Math.Min(normalMinimum, budget);
+        if (Math.Abs(element.MinWidth - value) > 0.5) element.MinWidth = value;
     }
 
     public PlayerViewModel ViewModel { get; set; } = null!;
@@ -403,7 +440,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
             };
             swatch.Click += (_, _) => OpenCustomColourPicker(index, swatch);
 
-            var removeItem = new MenuFlyoutItem { Text = "Remove", Icon = new FontIcon { Glyph = "\uE74D" }, IsEnabled = Settings.CanRemoveCustomColour };
+            var removeItem = new MenuFlyoutItem { Text = "Remove", Icon = MenuIcons.Create(Icons.Delete), IsEnabled = Settings.CanRemoveCustomColour };
             removeItem.Click += (_, _) => Settings.RemoveCustomColourCommand.Execute(index);
             swatch.ContextFlyout = new MenuFlyout { Items = { removeItem } };
 
@@ -592,7 +629,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
         var showPicture = SubtitlePreviewBackgroundSegments.SelectedItem is SegmentedItem { Tag: "Picture" };
         accentPreviewBackground ??= SubtitlePreviewHost.Background;
         SubtitlePreviewHost.Background = showPicture
-            ? new ImageBrush { ImageSource = new BitmapImage(new Uri("ms-appx:///Assets/App/SubtitlesBG.png")), Stretch = Stretch.UniformToFill }
+            ? new ImageBrush { ImageSource = new BitmapImage(new Uri("ms-appx:///Assets/App/SubtitlesBG.jpg")), Stretch = Stretch.UniformToFill }
             : accentPreviewBackground;
     }
 

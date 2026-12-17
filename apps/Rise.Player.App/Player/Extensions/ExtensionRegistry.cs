@@ -15,35 +15,46 @@ internal static class ExtensionRegistry
     internal const string FeedbackMenuRequest = "github.feedbackMenu";
     internal const string SaveRequest = "amm.saveRequest";
 
-    private static readonly Dictionary<string, LoadedExtension> loaded = new(System.StringComparer.Ordinal);
+    private static readonly object Sync = new();
+    private static readonly Dictionary<string, LoadedExtension> loaded = new(StringComparer.Ordinal);
 
     internal static void Set(string extensionId, LoadedExtension? extension)
     {
-        if (extension == null) loaded.Remove(extensionId);
-        else loaded[extensionId] = extension;
+        lock (Sync)
+        {
+            if (extension == null) loaded.Remove(extensionId);
+            else loaded[extensionId] = extension;
+        }
     }
 
-    internal static bool IsLoaded(string extensionId) => loaded.ContainsKey(extensionId);
+    internal static bool IsLoaded(string extensionId)
+    {
+        lock (Sync) return loaded.ContainsKey(extensionId);
+    }
 
     // The host of a loaded extension, used to attach its views. Null when the extension is not loaded.
-    internal static ExtensionHost? HostOf(string extensionId) =>
-        loaded.TryGetValue(extensionId, out var extension) ? extension.Host : null;
+    internal static ExtensionHost? HostOf(string extensionId)
+    {
+        lock (Sync) return loaded.TryGetValue(extensionId, out var extension) ? extension.Host : null;
+    }
 
     // Raised when any loaded extension raises an event for the player (for example a seek request). The player subscribes once.
-    internal static event System.Action<string, JsonElement?>? EventRaised;
+    internal static event Action<string, JsonElement?>? EventRaised;
 
     internal static void RaiseEvent(string eventName, JsonElement? payload) => EventRaised?.Invoke(eventName, payload);
 
     // Calls a request on a loaded extension. Returns null when the extension is not loaded or does not handle the request.
-    internal static Task<JsonElement?> Invoke(string extensionId, string request, JsonElement? payload = null) =>
-        loaded.TryGetValue(extensionId, out var extension)
-            ? extension.Invoke(request, payload)
-            : Task.FromResult<JsonElement?>(null);
+    internal static Task<JsonElement?> Invoke(string extensionId, string request, JsonElement? payload = null)
+    {
+        ExtensionHost? host;
+        lock (Sync) host = loaded.TryGetValue(extensionId, out var extension) ? extension.Host : null;
+        return host is null ? Task.FromResult<JsonElement?>(null) : host.Invoke(request, payload);
+    }
 
     // Calls a request on the first loaded extension that handles it. Returns null when none does.
     internal static async Task<JsonElement?> InvokeFirst(string request, JsonElement? payload = null)
     {
-        foreach (var extension in loaded.Values.ToArray())
+        foreach (var extension in Snapshot())
         {
             var result = await extension.Invoke(request, payload);
             if (result != null) return result;
@@ -52,7 +63,7 @@ internal static class ExtensionRegistry
     }
 
     // True when at least one loaded extension handles the request.
-    internal static bool Handles(string request) => loaded.Values.Any(extension => extension.Host.Handles(request));
+    internal static bool Handles(string request) => Snapshot().Any(extension => extension.Host.Handles(request));
 
     internal static bool CanOpenProperties => Handles(OpenPropertiesRequest);
 
@@ -63,8 +74,8 @@ internal static class ExtensionRegistry
     internal static async Task<bool> OpenLinkAsync(string request)
     {
         var result = await InvokeFirst(request);
-        if (result is not { ValueKind: System.Text.Json.JsonValueKind.String } uri || uri.GetString() is not { } link) return false;
-        var launched = await Windows.System.Launcher.LaunchUriAsync(new System.Uri(link));
+        if (result is not { ValueKind: JsonValueKind.String } uri || uri.GetString() is not { } link) return false;
+        var launched = await Windows.System.Launcher.LaunchUriAsync(new Uri(link));
         return launched;
     }
 
@@ -74,17 +85,35 @@ internal static class ExtensionRegistry
     // True when at least one loaded extension declares a sidebar, so the player can offer it. The view itself may be created later.
     internal static bool HasSidebar => Handles(PlayerEvents.SidebarCapability);
 
-    internal static IEnumerable<ExtensionHost> Hosts => loaded.Values.Select(extension => extension.Host).ToArray();
+    internal static IEnumerable<ExtensionHost> Hosts => Snapshot().Select(extension => extension.Host).ToArray();
+
+    // True when any loaded extension listens to the event. Lets the player skip building payloads nobody reads.
+    internal static bool HasSubscribers(string eventName)
+    {
+        lock (Sync)
+        {
+            foreach (var extension in loaded.Values)
+                if (extension.Host.Subscribes(eventName)) return true;
+            return false;
+        }
+    }
 
     // Delivers a player event to the subscribers of a loaded extension.
     internal static void Publish(string extensionId, string eventName, JsonElement? payload = null)
     {
-        if (loaded.TryGetValue(extensionId, out var extension)) extension.Host.Publish(eventName, payload);
+        ExtensionHost? host;
+        lock (Sync) host = loaded.TryGetValue(extensionId, out var extension) ? extension.Host : null;
+        host?.Publish(eventName, payload);
     }
 
     // Delivers a player event to every loaded extension that subscribes to it. The player does not name any extension.
     internal static void Broadcast(string eventName, JsonElement? payload = null)
     {
-        foreach (var extension in loaded.Values) extension.Host.Publish(eventName, payload);
+        foreach (var extension in Snapshot()) extension.Host.Publish(eventName, payload);
+    }
+
+    private static LoadedExtension[] Snapshot()
+    {
+        lock (Sync) return loaded.Values.ToArray();
     }
 }

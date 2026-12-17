@@ -30,8 +30,9 @@ public sealed partial class HubHomePage : UserControl
     private bool showArt = true;
     private bool showTitle = true;
     private RecentSort sortField = RecentSort.Recent;
-    private MenuFlyoutItem? audioCdOpenItem;
-    private MenuFlyoutItem? dvdOpenItem;
+    private LibraryCardSize cardSize = LibraryCardSize.Medium;
+    private readonly List<(RecentSort Field, RadioMenuFlyoutItem Item)> sortItems = new();
+
 
     internal HubHomePage(IContentHubHost viewModel, IPlayerSettings settings)
     {
@@ -64,10 +65,6 @@ public sealed partial class HubHomePage : UserControl
     {
         if (e.PropertyName is nameof(IContentHubHost.RecentlyPlayed) or nameof(IContentHubHost.HasRecentlyPlayed))
             RebuildCards();
-        else if (e.PropertyName == nameof(IContentHubHost.HasAudioCd) && audioCdOpenItem != null)
-            audioCdOpenItem.Visibility = viewModel.HasAudioCd ? Visibility.Visible : Visibility.Collapsed;
-        else if (e.PropertyName == nameof(IContentHubHost.HasDvd) && dvdOpenItem != null)
-            dvdOpenItem.Visibility = viewModel.HasDvd ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RebuildCards()
@@ -117,6 +114,7 @@ public sealed partial class HubHomePage : UserControl
 
     private void ApplyCardState(LibraryHubEntry entry)
     {
+        entry.Card.SetSize(cardSize);
         entry.Card.ArtVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.PlaceholderVisibility = showArt && entry.Card.Cover is null ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TitleVisibility = showTitle ? Visibility.Visible : Visibility.Collapsed;
@@ -141,38 +139,25 @@ public sealed partial class HubHomePage : UserControl
         ApplyCardState(entry);
     }
 
-    private MenuFlyout BuildOpenMenu()
-    {
-        var flyout = new MenuFlyout();
-        flyout.Items.Add(CreateCommandItem(Strings.Get("Hub_Home_Menu_OpenFiles"), "\uEA69", viewModel.OpenFilesCommand));
-        flyout.Items.Add(CreateCommandItem(Strings.Get("Hub_Home_Menu_OpenFolder"), "\uE838", viewModel.OpenFolderCommand));
-        flyout.Items.Add(CreateCommandItem(Strings.Get("Hub_Home_Menu_OpenUrl"), "\uE774", viewModel.RequestStreamCommand));
-        flyout.Items.Add(new MenuFlyoutSeparator());
-        audioCdOpenItem = CreateCommandItem(Strings.Get("Hub_Home_Menu_AudioCd"), "\uF414", viewModel.OpenAudioCdCommand);
-        dvdOpenItem = CreateCommandItem(Strings.Get("Hub_Home_Menu_Dvd"), "\uE958", viewModel.OpenDvdCommand);
-        audioCdOpenItem.Visibility = viewModel.HasAudioCd ? Visibility.Visible : Visibility.Collapsed;
-        dvdOpenItem.Visibility = viewModel.HasDvd ? Visibility.Visible : Visibility.Collapsed;
-        flyout.Items.Add(audioCdOpenItem);
-        flyout.Items.Add(dvdOpenItem);
-        flyout.Opening += (_, _) => _ = viewModel.RefreshDiscAvailabilityAsync();
-        return flyout;
-    }
-
-    private static MenuFlyoutItem CreateCommandItem(string text, string glyph, System.Windows.Input.ICommand command) =>
-        new()
-        {
-            Text = text,
-            Icon = new FontIcon { Glyph = glyph },
-            Command = command,
-        };
+    private MenuFlyout BuildOpenMenu() => OpenMediaMenu.Create(viewModel);
 
     private MenuFlyout BuildSortMenu()
     {
         var flyout = new MenuFlyout();
-        flyout.Items.Add(CreateSortItem(RecentSort.Recent));
-        flyout.Items.Add(CreateSortItem(RecentSort.Title));
-        flyout.Items.Add(CreateSortItem(RecentSort.Artist));
+        sortItems.Clear();
+        foreach (var field in new[] { RecentSort.Recent, RecentSort.Title, RecentSort.Artist })
+        {
+            var item = CreateSortItem(field);
+            sortItems.Add((field, item));
+            flyout.Items.Add(item);
+        }
+        flyout.Opening += (_, _) => SyncSortMenu();
         return flyout;
+    }
+
+    private void SyncSortMenu()
+    {
+        foreach (var (field, item) in sortItems) item.IsChecked = field == sortField;
     }
 
     private static string SortLabel(RecentSort field) => field switch
@@ -182,12 +167,13 @@ public sealed partial class HubHomePage : UserControl
         _ => Strings.Get("Hub_Home_Sort_Recent"),
     };
 
-    private MenuFlyoutItem CreateSortItem(RecentSort field)
+    private RadioMenuFlyoutItem CreateSortItem(RecentSort field)
     {
-        var item = new MenuFlyoutItem { Text = SortLabel(field) };
+        var item = new RadioMenuFlyoutItem { Text = SortLabel(field), GroupName = "HubHomeSort", IsChecked = field == sortField };
         item.Click += (_, _) =>
         {
             sortField = field;
+            SyncSortMenu();
             ApplySort();
         };
         return item;
@@ -198,6 +184,7 @@ public sealed partial class HubHomePage : UserControl
         var flyout = new MenuFlyout();
         flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_AlbumArt"), showArt, value => showArt = value, ApplyAllCards, () => showTitle));
         flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_Title"), showTitle, value => showTitle = value, ApplyAllCards, () => showArt));
+        LibraryHubController.AddCardSizeOptions(flyout, () => cardSize, value => { cardSize = value; ApplyAllCards(); });
         return flyout;
     }
 

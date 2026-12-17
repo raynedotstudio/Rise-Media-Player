@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Rise.Lyrics.Online;
@@ -25,7 +26,7 @@ public static class UnisonLyrics
         return client;
     }
 
-    public static async Task<Result?> TryFetchAsync(string title, string artist, string album, IReadOnlyList<string>? referenceLines = null)
+    public static async Task<Result?> TryFetchAsync(string title, string artist, string album, IReadOnlyList<string>? referenceLines = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
 
@@ -40,7 +41,7 @@ public static class UnisonLyrics
                 query.Add("album=" + Uri.EscapeDataString(album));
 
             var url = LookupUrl + "?" + string.Join("&", query);
-            var json = await GetWithRetryAsync(url);
+            var json = await GetWithRetryAsync(url, cancellationToken);
             if (json == null) return null;
 
             using var doc = JsonDocument.Parse(json);
@@ -76,17 +77,17 @@ public static class UnisonLyrics
     }
 
     // Unison returns 503 with Retry-After while it is still matching a new id. Retry a few times, then give up.
-    private static async Task<string?> GetWithRetryAsync(string url)
+    private static async Task<string?> GetWithRetryAsync(string url, CancellationToken cancellationToken)
     {
         if (!NetworkStatus.HasInternetAccess()) return null;
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            using var response = await Http.GetAsync(url);
-            if (response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync();
+            using var response = await Http.GetAsync(url, cancellationToken);
+            if (response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync(cancellationToken);
             if ((int)response.StatusCode != 503) return null;
 
             var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2);
-            await Task.Delay(delay < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : delay > TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : delay);
+            await Task.Delay(delay < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : delay > TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : delay, cancellationToken);
         }
         return null;
     }

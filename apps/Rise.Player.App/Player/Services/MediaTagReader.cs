@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+
+namespace Rise.App.Player.Services;
+
+internal readonly record struct MediaTags(string Title, string Artist, string Album, byte[]? Artwork);
+
+/// <summary>
+/// Reads and caches the tags shown on queue rows. File I/O happens off the UI thread through callers,
+/// and repeated queue rebuilds reuse cached tags instead of reopening every file.
+/// </summary>
+internal static class MediaTagReader
+{
+    private const int MaxEntries = 4096;
+    private static readonly ConcurrentDictionary<string, MediaTags> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    internal static bool TryGetCached(string path, out MediaTags tags) => Cache.TryGetValue(path, out tags);
+
+    internal static MediaTags Read(string path)
+    {
+        if (Cache.TryGetValue(path, out var cached)) return cached;
+        var tags = ReadCore(path);
+        if (Cache.Count >= MaxEntries) Cache.Clear();
+        Cache[path] = tags;
+        return tags;
+    }
+
+    private static MediaTags ReadCore(string path)
+    {
+        var title = MediaSource.DisplayName(path);
+        var artist = string.Empty;
+        var album = string.Empty;
+        byte[]? artwork = null;
+        try
+        {
+            using var file = TagLib.File.Create(path);
+            var tag = file.Tag;
+            if (!string.IsNullOrWhiteSpace(tag.Title)) title = tag.Title.Trim();
+            artist = tag.FirstPerformer?.Trim() ?? string.Empty;
+            album = tag.Album?.Trim() ?? string.Empty;
+            artwork = tag.Pictures.Length > 0 ? tag.Pictures[0].Data.Data : null;
+        }
+        catch (Exception ex) when (ex is TagLib.UnsupportedFormatException or TagLib.CorruptFileException or IOException or UnauthorizedAccessException)
+        {
+        }
+        return new MediaTags(title, artist, album, artwork);
+    }
+}

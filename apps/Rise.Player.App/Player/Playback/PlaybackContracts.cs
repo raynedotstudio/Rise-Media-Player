@@ -49,19 +49,38 @@ public sealed partial class QueueItem : CommunityToolkit.Mvvm.ComponentModel.Obs
     {
         Index = index;
         Path = path;
-        Title = title;
-        Artist = artist;
-        Album = album;
+        _title = title;
+        _artist = artist;
+        _album = album;
         _artwork = artwork;
         _isCurrent = isCurrent;
     }
 
     public int Index { get; }
     public string Path { get; }
-    public string Title { get; }
-    public string Artist { get; }
-    public string Album { get; }
+    private string _title;
+    private string _artist;
+    private string _album;
+
+    public string Title => _title;
+    public string Artist => _artist;
+    public string Album => _album;
     private byte[]? _artwork;
+
+    // Tags are filled in after the row is visible, so opening a large queue never blocks on disk reads.
+    internal void UpdateMetadata(string title, string artist, string album, byte[]? artwork)
+    {
+        var changedIdentity = false;
+        changedIdentity |= SetProperty(ref _title, title, nameof(Title));
+        changedIdentity |= SetProperty(ref _artist, artist, nameof(Artist));
+        changedIdentity |= SetProperty(ref _album, album, nameof(Album));
+        if (changedIdentity)
+        {
+            OnPropertyChanged(nameof(ArtistAlbum));
+            OnPropertyChanged(nameof(HasArtistAlbum));
+        }
+        if (artwork is not null) Artwork = artwork;
+    }
 
     public byte[]? Artwork
     {

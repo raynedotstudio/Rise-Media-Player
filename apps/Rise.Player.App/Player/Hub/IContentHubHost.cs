@@ -58,6 +58,9 @@ public interface IContentHubHost : INotifyPropertyChanged
     IReadOnlyList<string> QueuePaths { get; }
     Task<string?> PickPlaylistToImportAsync();
     Task<string?> PickPlaylistSaveLocationAsync(string suggestedName);
+    Task<string?> PickPlaylistCoverAsync();
+    Task<SavedPlaylist?> SetPlaylistCoverAsync(SavedPlaylist playlist, string? sourcePath);
+    Task<SavedPlaylist?> SetPlaylistDescriptionAsync(SavedPlaylist playlist, string? description);
     Task<SavedPlaylist?> ImportPlaylistAsync(string playlistPath);
     Task<IReadOnlyList<string>> LoadPlaylistEntriesAsync(SavedPlaylist playlist);
     Task<IReadOnlyList<PlaylistSummary>> LoadPlaylistSummariesAsync();
@@ -71,4 +74,11 @@ public interface IContentHubHost : INotifyPropertyChanged
     Task ExportQueueAsync(string playlistPath);
     Task RefreshDiscAvailabilityAsync();
     void Run(Func<Task> action);
+}
+
+// Implemented by library hub pages that can become empty, so the host can hide the hub title when empty.
+public interface IHubEmptyAware
+{
+    bool IsLibraryEmpty { get; }
+    event EventHandler? EmptyStateChanged;
 }

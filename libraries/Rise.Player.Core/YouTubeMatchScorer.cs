@@ -21,7 +21,7 @@ public static class YouTubeMatchScorer
     // Apple durations are exact to the millisecond, so a studio upload of the same recording is within a couple of seconds.
     private static readonly TimeSpan DurationTolerance = TimeSpan.FromSeconds(3);
 
-    public static string? PickBest(AppleMusicTrack track, IEnumerable<YouTubeCandidate> candidates)
+    public static string? PickBest(MusicTrack track, IEnumerable<YouTubeCandidate> candidates)
     {
         var best = candidates
             .Select(candidate => (candidate, score: Score(track, candidate)))
@@ -32,7 +32,7 @@ public static class YouTubeMatchScorer
         return best.candidate?.VideoId;
     }
 
-    private static int Score(AppleMusicTrack track, YouTubeCandidate candidate)
+    private static int Score(MusicTrack track, YouTubeCandidate candidate)
     {
         var title = candidate.Title.ToLowerInvariant();
         var wanted = track.Title.ToLowerInvariant();

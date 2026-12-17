@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Rise.App.Player.Hub;
 using Rise.App.Player.Services;
 using Rise.Library;
@@ -20,7 +19,7 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
 {
     private readonly IContentHubHost viewModel;
     private readonly IPlayerSettings settings;
-    private readonly SavedPlaylist playlist;
+    private SavedPlaylist playlist;
     private IReadOnlyList<string> paths = [];
     private LibraryHubEntry[] tracks = [];
     private CancellationTokenSource? loadCts;
@@ -34,12 +33,26 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         TitleText.Text = playlist.Name;
         ApplyDefaultTextColor();
         PlayButton.Click += OnPlayClick;
+        PlayButton.Flyout = BuildPlayMenu();
         ShuffleButton.Click += OnShuffleClick;
         AddToButton.Flyout = BuildAddToMenu();
+        ShareButton.Flyout = BuildShareMenu();
+        OptionsButton.Flyout = BuildOptionsMenu();
         TrackList.ItemClick += OnTrackClick;
         TrackList.RightTapped += OnTrackRightTapped;
         Loaded += (_, _) => viewModel.Run(LoadAsync);
         Unloaded += (_, _) => CancelLoads();
+    }
+
+    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var contentWidth = Math.Max(0, e.NewSize.Width - 112);
+        var art = ResponsiveLayout.DetailArtworkSize(contentWidth);
+        if (Math.Abs(PlaylistArtFrame.Width - art) > 0.5)
+        {
+            PlaylistArtFrame.Width = art;
+            PlaylistArtFrame.Height = art;
+        }
     }
 
     private async Task LoadAsync()
@@ -50,22 +63,10 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         EmptyView.IsOpen = tracks.Length == 0;
         var itemText = Strings.Format(tracks.Length == 1 ? "PlaylistDetails_ItemCount_One.Text" : "PlaylistDetails_ItemCount_Many.Text", tracks.Length.ToString(CultureInfo.CurrentCulture));
         StatsText.Text = $"{itemText} \u2022 {LibraryHubRules.RuntimeLabel(TimeSpan.FromTicks(tracks.Sum(t => t.Duration.Ticks)))}";
-        await LoadArtAsync();
-    }
-
-    // The playlist has no cover of its own, so the first track's album art stands in for it.
-    private async Task LoadArtAsync()
-    {
-        CancelLoads();
-        loadCts = new CancellationTokenSource();
-        var first = tracks.FirstOrDefault();
-        if (first is null) return;
-
-        var cover = await AlbumCardArtwork.LoadAsync(first, settings.CacheAlbumArt).WaitAsync(loadCts.Token);
-        if (cover is null) return;
-
-        PlaylistArtImage.Source = LibraryHubController.ToBitmap(cover);
-        PlaylistArtPlaceholder.Visibility = Visibility.Collapsed;
+        DescriptionText.Text = playlist.Description ?? string.Empty;
+        DescriptionText.Visibility = string.IsNullOrWhiteSpace(playlist.Description) ? Visibility.Collapsed : Visibility.Visible;
+        PlaylistCover.Playlist = playlist;
+        PlaylistCover.Refresh();
     }
 
     private void CancelLoads()
@@ -75,7 +76,7 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         loadCts = null;
     }
 
-    private void OnPlayClick(object sender, RoutedEventArgs e)
+    private void OnPlayClick(SplitButton sender, SplitButtonClickEventArgs args)
     {
         if (paths.Count > 0) viewModel.Run(() => viewModel.OpenAsync(paths, scanFolder: false));
     }
@@ -83,6 +84,13 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
     private void OnShuffleClick(object sender, RoutedEventArgs e)
     {
         if (paths.Count > 0) viewModel.Run(() => viewModel.OpenShuffledAsync(paths));
+    }
+
+    private MenuFlyout BuildPlayMenu()
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(LibraryContextMenu.PlayNextItem(() => viewModel.EnqueuePaths(paths, playNext: true)));
+        return flyout;
     }
 
     // Play next first, then the shared Add to submenu, the same as the album page.
@@ -94,6 +102,86 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         LibraryContextMenu.AddToItems(flyout.Items, playlist.Name, paths, viewModel);
         return flyout;
     }
+
+    private MenuFlyout BuildShareMenu()
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(MenuItem(Strings.Get("Menu_SharePlaylistInfo.Text"), Icons.Info, () => viewModel.Run(ShareInfoAsync)));
+        flyout.Items.Add(MenuItem(Strings.Get("Menu_SharePlaylistFile.Text"), Icons.Share, () => viewModel.Run(SharePlaylistFileAsync)));
+        if (paths.Count > 0)
+            flyout.Items.Add(MenuItem(Strings.Get("Menu_ShareAllFiles.Text"), Icons.Share, () => viewModel.Run(() => viewModel.ShareFilesAsync(paths, playlist.Name))));
+        return flyout;
+    }
+
+    private async Task ShareInfoAsync()
+    {
+        var text = Strings.Format("Share_PlaylistInfo.Text", playlist.Name, tracks.Length.ToString(CultureInfo.CurrentCulture));
+        if (!string.IsNullOrWhiteSpace(playlist.Description)) text += Environment.NewLine + playlist.Description;
+        await viewModel.ShareTextAsync(text, playlist.Name);
+    }
+
+    private Task SharePlaylistFileAsync() =>
+        System.IO.File.Exists(playlist.FilePath)
+            ? viewModel.ShareFilesAsync(new[] { playlist.FilePath }, playlist.Name)
+            : Task.CompletedTask;
+
+    private MenuFlyout BuildOptionsMenu()
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(MenuItem(Strings.Get("Menu_ChangeCover.Text"), Icons.Cover, () => viewModel.Run(ChangeCoverAsync)));
+        var removeCover = MenuItem(Strings.Get("Menu_RemoveCover.Text"), Icons.Delete, () => viewModel.Run(() => ApplyCoverAsync(null)));
+        removeCover.IsEnabled = !string.IsNullOrWhiteSpace(playlist.CoverPath);
+        flyout.Items.Add(removeCover);
+        flyout.Items.Add(MenuItem(Strings.Get("Menu_EditDescription.Text"), Icons.Info, () => viewModel.Run(EditDescriptionAsync)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(MenuItem(Strings.Get("Menu_ExportPlaylist.Text"), Icons.Export, () => viewModel.Run(ExportAsync)));
+        flyout.Items.Add(MenuItem(Strings.Get("Menu_RenamePlaylist.Text"), Icons.Rename, () => viewModel.Run(RenameAsync)));
+        return flyout;
+    }
+
+    private async Task ChangeCoverAsync()
+    {
+        var picked = await viewModel.PickPlaylistCoverAsync();
+        if (picked is null) return;
+        await ApplyCoverAsync(picked);
+    }
+
+    private async Task ApplyCoverAsync(string? sourcePath)
+    {
+        var updated = await viewModel.SetPlaylistCoverAsync(playlist, sourcePath);
+        if (updated is null) return;
+        playlist = updated;
+        PlaylistCover.Playlist = playlist;
+        PlaylistCover.Refresh();
+    }
+
+    private async Task ExportAsync()
+    {
+        var path = await viewModel.PickPlaylistSaveLocationAsync(playlist.Name);
+        if (path is not null) await viewModel.ExportPlaylistAsync(playlist, path);
+    }
+
+    private async Task EditDescriptionAsync()
+    {
+        var description = await PlaylistDescriptionDialog.ShowAsync(XamlRoot, playlist.Description);
+        if (description is null) return;
+        var updated = await viewModel.SetPlaylistDescriptionAsync(playlist, description);
+        if (updated is null) return;
+        playlist = updated;
+        DescriptionText.Text = playlist.Description ?? string.Empty;
+        DescriptionText.Visibility = string.IsNullOrWhiteSpace(playlist.Description) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async Task RenameAsync()
+    {
+        var name = await PlaylistNameDialog.ShowAsync(XamlRoot, Strings.Get("Playlists_RenameTitle.Text"), Strings.Get("Playlists_RenameConfirm.Text"), playlist.Name);
+        if (name is null || name == playlist.Name) return;
+        viewModel.RenameSavedPlaylist(playlist, name);
+        playlist = playlist with { Name = name };
+        TitleText.Text = name;
+    }
+
+    private static MenuFlyoutItem MenuItem(string text, string glyph, Action onClick) => MenuIcons.Item(text, glyph, onClick);
 
     private void OnTrackClick(object sender, ItemClickEventArgs e)
     {
@@ -109,9 +197,9 @@ public sealed partial class HubPlaylistDetailsPage : UserControl
         var index = Array.IndexOf(tracks, entry);
         if (index < 0) return;
         LibraryContextMenu.Show(e.OriginalSource, TrackList, e.GetPosition(TrackList), LibraryHubKind.Songs, viewModel, showAlbum: null, showArtist: null, removeFromRecent: null,
-            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemUp.Text"), "\uE74A", index > 0, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, -1))),
-            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemDown.Text"), "\uE74B", index < tracks.Length - 1, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, 1))),
-            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_RemoveFromPlaylist.Text"), "\uE74D", enabled: true, () => Edit(() => viewModel.RemovePlaylistEntryAsync(playlist, index))));
+            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemUp.Text"), Icons.MoveUp, index > 0, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, -1))),
+            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_MovePlaylistItemDown.Text"), Icons.MoveDown, index < tracks.Length - 1, () => Edit(() => viewModel.MovePlaylistEntryAsync(playlist, index, 1))),
+            LibraryContextMenu.PlaylistItem(Strings.Get("Menu_RemoveFromPlaylist.Text"), Icons.Delete, enabled: true, () => Edit(() => viewModel.RemovePlaylistEntryAsync(playlist, index))));
     }
 
     // Applies a playlist edit, then reloads so the list and counts match the file on disk.

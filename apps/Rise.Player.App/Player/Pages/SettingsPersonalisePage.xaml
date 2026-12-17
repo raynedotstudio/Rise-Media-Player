@@ -1,6 +1,7 @@
 <UserControl x:Class="Rise.App.Player.SettingsPersonalisePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:playerctl="using:Rise.App.Player.Controls"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:player="using:Rise.App.Player">
 
@@ -117,10 +118,10 @@
                         </ComboBox>
                     </controls:SettingsCard>
                     <controls:SettingsCard x:Name="CustomColoursCard" x:FieldModifier="internal" x:Uid="Settings_CustomColours" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <StackPanel x:Name="CustomColourSwatches" Orientation="Horizontal" Spacing="6" />
+                        <playerctl:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                            <playerctl:WrapPanel x:Name="CustomColourSwatches" HorizontalSpacing="6" VerticalSpacing="6" />
                             <Button x:Name="AddCustomColourButton" x:Uid="Settings_CustomColours_Add" Click="OnAddCustomColourClick" />
-                        </StackPanel>
+                        </playerctl:WrapPanel>
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
@@ -278,29 +279,29 @@
             </controls:SettingsExpander.HeaderIcon>
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard x:Uid="Settings_SubtitleFont">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
+                    <playerctl:WrapPanel HorizontalSpacing="12" VerticalSpacing="8">
                         <ComboBox x:Name="SubtitleFontCombo" x:FieldModifier="internal" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="200" />
                         <Slider x:Name="SubtitleSizeSlider" Minimum="20" Maximum="100" Width="160" ValueChanged="OnSubtitleStyleChanged" />
-                    </StackPanel>
+                    </playerctl:WrapPanel>
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleTextColour">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <playerctl:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                         <ComboBox x:Name="SubtitleTextColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
                         <Button x:Name="SubtitleTextColourPickButton" x:Uid="Settings_SubtitleCustomColour" Click="OnSubtitleTextColourPickClick">
                             <FontIcon Glyph="&#xE790;" FontSize="14" />
                         </Button>
-                    </StackPanel>
+                    </playerctl:WrapPanel>
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleOutline">
                     <ToggleSwitch x:Name="SubtitleOutlineToggle" Toggled="OnSubtitleStyleToggled" />
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleOutlineColour">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <playerctl:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                         <ComboBox x:Name="SubtitleOutlineColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
                         <Button x:Name="SubtitleOutlineColourPickButton" x:Uid="Settings_SubtitleCustomColour" Click="OnSubtitleOutlineColourPickClick">
                             <FontIcon Glyph="&#xE790;" FontSize="14" />
                         </Button>
-                    </StackPanel>
+                    </playerctl:WrapPanel>
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleShadow">
                     <Slider x:Name="SubtitleShadowSlider" Minimum="0" Maximum="6" StepFrequency="1" Width="200" ValueChanged="OnSubtitleStyleChanged" />
@@ -317,12 +318,12 @@
                     <ToggleSwitch x:Name="SubtitleBackgroundToggle" Toggled="OnSubtitleStyleToggled" />
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundColour">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <playerctl:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                         <ComboBox x:Name="SubtitleBackgroundColourCombo" SelectionChanged="OnSubtitleStyleComboChanged" MinWidth="140" />
                         <Button x:Name="SubtitleBackgroundColourPickButton" x:Uid="Settings_SubtitleCustomColour" Click="OnSubtitleBackgroundColourPickClick">
                             <FontIcon Glyph="&#xE790;" FontSize="14" />
                         </Button>
-                    </StackPanel>
+                    </playerctl:WrapPanel>
                 </controls:SettingsCard>
                 <controls:SettingsCard x:Uid="Settings_SubtitleBackgroundOpacity">
                     <Slider x:Name="SubtitleBackgroundOpacitySlider" Minimum="0" Maximum="100" Width="200" ValueChanged="OnSubtitleStyleChanged" />

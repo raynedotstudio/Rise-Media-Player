@@ -1,6 +1,4 @@
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
@@ -11,13 +9,14 @@ internal static class QueueMenus
     internal static MenuFlyout ForItem(PlayerViewModel model, QueueItem item)
     {
         var flyout = new MenuFlyout();
-        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_PlayItem.Text"), Icon = new FontIcon { FontFamily = (FontFamily)Application.Current.Resources["MediaPlayerIcons"], Glyph = "\uE768" }, Command = model.PlayQueueItemCommand, CommandParameter = item });
-        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Menu_Open_File_Location.Text"), Icon = new FontIcon { Glyph = "\uE838" }, Command = model.OpenQueueItemFileLocationCommand, CommandParameter = item, IsEnabled = !MediaSource.IsStream(item.Path) && !MediaSource.IsDisc(item.Path) && System.IO.File.Exists(item.Path) });
+        flyout.Items.Add(Item(Strings.Get("Queue_PlayItem.Text"), Icons.Play, model.PlayQueueItemCommand, item, enabled: true));
+        flyout.Items.Add(Item(Strings.Get("Menu_Open_File_Location.Text"), Icons.OpenFolder, model.OpenQueueItemFileLocationCommand, item,
+            enabled: !MediaSource.IsStream(item.Path) && !MediaSource.IsDisc(item.Path) && System.IO.File.Exists(item.Path)));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_MoveUp.Text"), Icon = new FontIcon { Glyph = "\uE70E" }, Command = model.MoveQueueItemUpCommand, CommandParameter = item, IsEnabled = item.Index > 0 });
-        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_MoveDown.Text"), Icon = new FontIcon { Glyph = "\uE70D" }, Command = model.MoveQueueItemDownCommand, CommandParameter = item, IsEnabled = item.Index < model.QueueItems.Count - 1 });
+        flyout.Items.Add(Item(Strings.Get("Queue_MoveUp.Text"), Icons.MoveUp, model.MoveQueueItemUpCommand, item, item.Index > 0));
+        flyout.Items.Add(Item(Strings.Get("Queue_MoveDown.Text"), Icons.MoveDown, model.MoveQueueItemDownCommand, item, item.Index < model.QueueItems.Count - 1));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(new MenuFlyoutItem { Text = Strings.Get("Queue_RemoveItem.Text"), Icon = new FontIcon { Glyph = "\uE74D" }, Command = model.RemoveQueueItemCommand, CommandParameter = item });
+        flyout.Items.Add(Item(Strings.Get("Queue_RemoveItem.Text"), Icons.Delete, model.RemoveQueueItemCommand, item, enabled: true));
         return flyout;
     }
 
@@ -28,4 +27,14 @@ internal static class QueueMenus
         flyout.Items.Add(new ToggleMenuFlyoutItem { Text = model.RepeatText, IsChecked = model.IsRepeating, Command = model.ToggleRepeatCommand, IsEnabled = model.CanRepeat });
         return flyout;
     }
+
+    private static MenuFlyoutItem Item(string text, string glyph, System.Windows.Input.ICommand command, object parameter, bool enabled) =>
+        new()
+        {
+            Text = text,
+            Icon = MenuIcons.Create(glyph),
+            Command = command,
+            CommandParameter = parameter,
+            IsEnabled = enabled,
+        };
 }

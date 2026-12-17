@@ -22,31 +22,31 @@ internal sealed partial class LibrarySearchViewModel : ObservableObject, IDispos
     private IReadOnlyList<IndexedMediaItem> visibleItems = Array.Empty<IndexedMediaItem>();
 
     [ObservableProperty]
-    private string query = string.Empty;
+    public partial string Query { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private LibrarySearchFilter filter = LibrarySearchFilter.All;
+    public partial LibrarySearchFilter Filter { get; set; } = LibrarySearchFilter.All;
 
     [ObservableProperty]
-    private LibrarySortField sortField = LibrarySortField.Title;
+    public partial LibrarySortField SortField { get; set; } = LibrarySortField.Title;
 
     [ObservableProperty]
-    private bool descending;
+    public partial bool Descending { get; set; }
 
     [ObservableProperty]
-    private bool isGridView;
+    public partial bool IsGridView { get; set; }
 
     [ObservableProperty]
-    private IReadOnlyList<LibrarySearchSection> sections = Array.Empty<LibrarySearchSection>();
+    public partial IReadOnlyList<LibrarySearchSection> Sections { get; set; } = Array.Empty<LibrarySearchSection>();
 
     [ObservableProperty]
-    private bool hasResults;
+    public partial bool HasResults { get; set; }
 
     [ObservableProperty]
-    private IReadOnlySet<LibrarySearchFilter> availableFilters = new HashSet<LibrarySearchFilter>();
+    public partial IReadOnlySet<LibrarySearchFilter> AvailableFilters { get; set; } = new HashSet<LibrarySearchFilter>();
 
     [ObservableProperty]
-    private IReadOnlyList<LibrarySearchSuggestion> suggestions = Array.Empty<LibrarySearchSuggestion>();
+    public partial IReadOnlyList<LibrarySearchSuggestion> Suggestions { get; set; } = Array.Empty<LibrarySearchSuggestion>();
 
     public LibrarySearchViewModel(IContentHubHost host)
     {

@@ -24,6 +24,29 @@ public sealed partial class SettingsPlaybackPage : UserControl
     public SettingsPlaybackPage()
     {
         InitializeComponent();
+        SizeChanged += (_, e) => ApplyResponsiveWidths(e.NewSize.Width);
+    }
+
+    // Shrinks fixed-width controls on narrow sidebars so no setting is clipped.
+    private void ApplyResponsiveWidths(double width)
+    {
+        if (width <= 0) return;
+        var comboBudget = Math.Clamp(width - 96, 96, 180);
+        SetResponsiveMinWidth(AudioDeviceCombo, comboBudget);
+        SetResponsiveMinWidth(AutoResizeCombo, comboBudget);
+        SetResponsiveMinWidth(PreferredAudioLanguagesBox, comboBudget);
+        SetResponsiveMinWidth(PreferredSubtitleLanguagesBox, comboBudget);
+        SetResponsiveMinWidth(StreamQualityCombo, comboBudget);
+        SetResponsiveMinWidth(SoundProfileCombo, comboBudget);
+        var sliderWidth = Math.Clamp(width - 96, 96, 200);
+        if (Math.Abs(VolumeBoostSlider.Width - sliderWidth) > 0.5) VolumeBoostSlider.Width = sliderWidth;
+        var labelWidth = Math.Min(70, Math.Max(36, width - sliderWidth - 120));
+        if (Math.Abs(VolumeBoostLabel.MinWidth - labelWidth) > 0.5) VolumeBoostLabel.MinWidth = labelWidth;
+    }
+
+    private static void SetResponsiveMinWidth(FrameworkElement element, double budget)
+    {
+        if (Math.Abs(element.MinWidth - budget) > 0.5) element.MinWidth = budget;
     }
 
     public PlayerViewModel ViewModel { get; set; } = null!;
@@ -52,6 +75,8 @@ public sealed partial class SettingsPlaybackPage : UserControl
             VolumeBoostSlider.Value = Preferences.VolumeBoostPercent;
             UpdateVolumeBoostLabel((int)VolumeBoostSlider.Value);
             ComboBoxTagHelper.SelectByTag(AutoResizeCombo, Preferences.AutoResize, selectFirstWhenMissing: true);
+            StreamingEnabledToggle.IsOn = Preferences.StreamingEnabled;
+            UpdateStreamingPanelState();
             ComboBoxTagHelper.SelectByTag(StreamQualityCombo, Settings.StreamQuality, selectFirstWhenMissing: true);
             SyncAudioDeviceCombo();
         }
@@ -91,11 +116,12 @@ public sealed partial class SettingsPlaybackPage : UserControl
 
     internal void ResetFromDefaults() => _ = ErrorDialog.Guard(XamlRoot, Lyrics.ResetAsync);
 
-    private async void OnManageLyricsProvidersClick(object sender, RoutedEventArgs e)
-    {
-        LyricsProvidersDialog.XamlRoot = XamlRoot;
-        await LyricsProvidersDialog.ShowAsync();
-    }
+    private void OnManageLyricsProvidersClick(object sender, RoutedEventArgs e) =>
+        _ = ErrorDialog.Guard(XamlRoot, async () =>
+        {
+            LyricsProvidersDialog.XamlRoot = XamlRoot;
+            await LyricsProvidersDialog.ShowAsync();
+        });
 
     // BringIntoView scrolls every enclosing ScrollViewer, including the settings page's outer one.
     internal event Action? SubtitleOptionsRequested;
@@ -178,6 +204,24 @@ public sealed partial class SettingsPlaybackPage : UserControl
         var tag = item.Tag?.ToString();
         if (!string.IsNullOrEmpty(tag)) Settings.StreamQuality = tag;
     }
+
+    private void OnStreamingEnabledToggled(object sender, RoutedEventArgs e)
+    {
+        UpdateStreamingPanelState();
+        if (initializing) return;
+        Preferences.StreamingEnabled = StreamingEnabledToggle.IsOn;
+    }
+
+    private void UpdateStreamingPanelState()
+    {
+        var enabled = StreamingEnabledToggle.IsOn;
+        foreach (var child in StreamingOptionsPanel.Children)
+            if (child is Control control) control.IsEnabled = enabled;
+        StreamingOptionsPanel.Opacity = enabled ? 1 : 0.5;
+    }
+
+    private void OnGetYtDlpClick(object sender, RoutedEventArgs e) =>
+        _ = Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/yt-dlp/yt-dlp#installation"));
 
     private void OnSoundProfileSelectionChanged(object sender, SelectionChangedEventArgs e)
     {

@@ -42,7 +42,7 @@ public static class YouTubeAlbumMatcher
     }
 
     // Lowercase letters and digits only, so "Alone Again (Naturally)" and "alone again naturally" compare equal.
-    internal static string Key(string text)
+    public static string Key(string text)
     {
         var builder = new StringBuilder(text.Length);
         foreach (var c in text)

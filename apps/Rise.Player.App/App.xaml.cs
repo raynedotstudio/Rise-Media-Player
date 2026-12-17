@@ -14,9 +14,41 @@ using Rise.App.Player.Services;
 
 namespace Rise.App;
 
-public sealed partial class App : Application
+public sealed partial class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
 {
     private const string CrashLogFile = "crash.log";
+
+    private Func<Type, Microsoft.UI.Xaml.Markup.IXamlType?>? generatedGetXamlTypeByType;
+    private Func<string, Microsoft.UI.Xaml.Markup.IXamlType?>? generatedGetXamlTypeByName;
+    private Func<Microsoft.UI.Xaml.Markup.XmlnsDefinition[]>? generatedGetXmlnsDefinitions;
+
+    // WinUI can query metadata with a null type when a UIElement comes from an extension assembly.
+    // Returning null keeps layout lookups quiet instead of throwing inside the generated metadata table.
+    Microsoft.UI.Xaml.Markup.IXamlType Microsoft.UI.Xaml.Markup.IXamlMetadataProvider.GetXamlType(Type type)
+    {
+        if (type is null) return null!;
+        generatedGetXamlTypeByType ??= CreateGeneratedDelegate<Func<Type, Microsoft.UI.Xaml.Markup.IXamlType?>>("GetXamlType", new[] { typeof(Type) });
+        return generatedGetXamlTypeByType?.Invoke(type)!;
+    }
+
+    Microsoft.UI.Xaml.Markup.IXamlType Microsoft.UI.Xaml.Markup.IXamlMetadataProvider.GetXamlType(string fullName)
+    {
+        if (string.IsNullOrEmpty(fullName)) return null!;
+        generatedGetXamlTypeByName ??= CreateGeneratedDelegate<Func<string, Microsoft.UI.Xaml.Markup.IXamlType?>>("GetXamlType", new[] { typeof(string) });
+        return generatedGetXamlTypeByName?.Invoke(fullName)!;
+    }
+
+    Microsoft.UI.Xaml.Markup.XmlnsDefinition[] Microsoft.UI.Xaml.Markup.IXamlMetadataProvider.GetXmlnsDefinitions()
+    {
+        generatedGetXmlnsDefinitions ??= CreateGeneratedDelegate<Func<Microsoft.UI.Xaml.Markup.XmlnsDefinition[]>>("GetXmlnsDefinitions", Type.EmptyTypes);
+        return generatedGetXmlnsDefinitions?.Invoke() ?? Array.Empty<Microsoft.UI.Xaml.Markup.XmlnsDefinition>();
+    }
+
+    private T? CreateGeneratedDelegate<T>(string methodName, Type[] argumentTypes) where T : Delegate
+    {
+        var method = typeof(App).GetMethod(methodName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public, null, argumentTypes, null);
+        return method is null ? null : (T)Delegate.CreateDelegate(typeof(T), this, method);
+    }
 
     private ShellWindow? window;
 

@@ -3,14 +3,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
-    <controls:SettingsExpander Header="{x:Bind FileName, Mode=OneWay}" Description="{x:Bind Path, Mode=OneWay}">
+    <controls:SettingsExpander Header="{x:Bind FileName}" Description="{x:Bind Path}">
         <controls:SettingsExpander.HeaderIcon>
             <FontIcon Glyph="&#xE943;" />
         </controls:SettingsExpander.HeaderIcon>
         <Button x:Uid="Settings_RemoveExtensionButton" Click="OnRemoveClick" />
         <controls:SettingsExpander.Items>
             <controls:SettingsCard x:Uid="Settings_PluginPath">
-                <TextBlock Text="{x:Bind Path, Mode=OneWay}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Bind Path}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
             </controls:SettingsCard>
         </controls:SettingsExpander.Items>
     </controls:SettingsExpander>

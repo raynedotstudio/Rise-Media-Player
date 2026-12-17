@@ -10,8 +10,8 @@
 
         <DataTemplate x:Key="LibraryFolderTemplate" x:DataType="local:LibraryFolderItem">
             <controls:SettingsCard
-                Header="{x:Bind Name, Mode=OneWay}"
-                Description="{x:Bind Path, Mode=OneWay}">
+                Header="{x:Bind Name}"
+                Description="{x:Bind Path}">
                 <Button
                     Width="32"
                     Height="32"

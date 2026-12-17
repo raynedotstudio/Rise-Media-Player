@@ -93,6 +93,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         ContentSwitch.SelectionChanged += OnContentSwitchChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        Hero.SizeChanged += (_, e) => HeroMedia.Height = Math.Max(HeroHeight, e.NewSize.Height) * 2.5;
     }
 
     // Stops streaming when the page is left so the video does not keep decoding in the background.
@@ -197,6 +198,8 @@ public sealed partial class HubArtistDetailsPage : UserControl
     private LibraryHubEntry CreateRelatedArtist(string name, IReadOnlyDictionary<string, IReadOnlyList<string>> libraryPaths)
     {
         var entry = new LibraryHubEntry { Title = name, Artist = name };
+        // Related artists sit in a compact shelf, so they always use the small card size.
+        entry.Card.SetSize(LibraryCardSize.Small);
         if (libraryPaths.TryGetValue(name, out var paths))
             LibraryHubController.AttachCommands(entry, _ => PlayPaths(paths), _ => ArtistOpened?.Invoke(this, name));
         else
@@ -418,7 +421,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        HeroMedia.Height = HeroHeight * 2.5;
+        HeroMedia.Height = Math.Max(HeroHeight, Hero.ActualHeight) * 2.5;
         HeroMedia.Width = e.NewSize.Width;
     }
 

@@ -28,6 +28,7 @@ public sealed partial class ShellWindow : Window
     private bool nowPlayingOpen;
     private bool nowPlayingFromHub;
     private SettingsView? inShellSettingsView;
+    private Grid? inShellSettingsHost;
     private bool inShellSettingsOpen;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer captionTimer;
     private readonly MicaBackdrop micaBackdrop = new() { Kind = MicaKind.Base };
@@ -47,8 +48,9 @@ public sealed partial class ShellWindow : Window
     public ShellWindow()
     {
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        var playback = new MpvPlaybackService();
-        ViewModel = new PlayerViewModel(playback, new WindowsFilePicker(handle), new WindowsFolderPicker(handle), new UiDispatcher(DispatcherQueue), new WindowsClipboardImage());
+        var streaming = StreamingService.Instance;
+        var playback = new MpvPlaybackService(streaming);
+        ViewModel = new PlayerViewModel(playback, new WindowsFilePicker(handle), new WindowsFolderPicker(handle), new UiDispatcher(DispatcherQueue), new WindowsClipboardImage(), streaming);
         updates = new UpdateViewModel(ViewModel);
         updates.AppUpdateAvailable += OnAppUpdateAvailable;
         updates.ExtensionUpdatesAvailable += OnExtensionUpdatesAvailable;
@@ -64,9 +66,13 @@ public sealed partial class ShellWindow : Window
         contentHub.NowPlayingRequested += (_, _) => ShowNowPlaying();
         contentHub.PlayerActionRequested += OnHubPlayerActionRequested;
         ContentHubHost.Content = contentHub;
+        playerPage.Menus.SetHubNavigation(
+            () => contentHubOpen && !inShellSettingsOpen,
+            album => { if (nowPlayingOpen) HideNowPlaying(); contentHub.OpenAlbumByNamePublic(album); },
+            artist => { if (nowPlayingOpen) HideNowPlaying(); contentHub.OpenArtistByNamePublic(artist); });
         PlayerSettingsStore.Instance.HubMaterialChanged += OnHubMaterialChanged;
         welcomePage = new WelcomePage();
-        welcomePage.Initialize(ViewModel);
+        welcomePage.Initialize(ViewModel, theme => WindowLayout.RequestedTheme = theme);
         welcomePage.GetStartedRequested += (_, _) => ShowPage();
         OpenMenuButton.Flyout = playerPage.OpenFlyout;
         playerPage.AttachRenderer(playback);
@@ -99,8 +105,8 @@ public sealed partial class ShellWindow : Window
             : new Windows.Graphics.SizeInt32(1200, 820));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            presenter.PreferredMinimumWidth = 360;
-            presenter.PreferredMinimumHeight = 300;
+            presenter.PreferredMinimumWidth = (int)ResponsiveLayout.MinimumWindowWidth;
+            presenter.PreferredMinimumHeight = (int)ResponsiveLayout.MinimumWindowHeight;
         }
         ViewModel.PropertyChanged += OnPlayerChanged;
         ViewModel.PropertyChanged += OnNotificationChanged;
@@ -413,7 +419,7 @@ public sealed partial class ShellWindow : Window
         AppUpdateDialog.Title = Strings.Get("Ui_AppUpdate_Title.Text");
         AppUpdateDialog.PrimaryButtonText = Strings.Get("Ui_AppUpdate_Open.Text");
         AppUpdateDialog.CloseButtonText = Strings.Get("Ui_Update_Later.Text");
-        AppUpdateMessage.Text = Strings.Format("Ui_AppUpdate_Body.Text", updates.AppUpdateVersion);
+        AppUpdateMessage.Text = Strings.Format("Ui_AppUpdate_Body.Text", updates.AppUpdateVersion ?? "");
         _ = AppUpdateDialog.ShowAsync();
     });
 
@@ -576,7 +582,18 @@ public sealed partial class ShellWindow : Window
 
     private void OpenShellSettings()
     {
-        inShellSettingsView ??= new SettingsView(ViewModel, theme => WindowLayout.RequestedTheme = theme);
+        if (inShellSettingsView is null || inShellSettingsHost is null)
+        {
+            inShellSettingsView = new SettingsView(ViewModel, theme => WindowLayout.RequestedTheme = theme);
+            // The shell title bar floats over the page host, so settings needs the same clear top area and padding as the hub.
+            inShellSettingsHost = new Grid
+            {
+                Padding = new Thickness(32, 56, 32, 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Children = { inShellSettingsView }
+            };
+        }
         inShellSettingsOpen = true;
         ShowPage();
     }
@@ -590,7 +607,7 @@ public sealed partial class ShellWindow : Window
         if (!ReferenceEquals(SystemBackdrop, targetBackdrop))
             SystemBackdrop = targetBackdrop;
         WindowLayout.Background = ViewModel.IsFullScreen && !musicAcrylic ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black) : null;
-        object targetPage = inShellSettingsOpen && inShellSettingsView != null ? inShellSettingsView
+        object targetPage = inShellSettingsOpen && inShellSettingsHost != null ? inShellSettingsHost
             : ViewModel.HasMedia ? playerPage
             : !startupComplete || ViewModel.IsBusy ? LoadingRing
             : !PlayerSettingsStore.Instance.LoadHasSeenWelcome() ? welcomePage
@@ -614,8 +631,7 @@ public sealed partial class ShellWindow : Window
             // While now playing is open, playerPage belongs to NowPlayingHost and must not be parented into PageHost.
             SwapPage(targetPage);
         }
-        NavButtons.Visibility = (ViewModel.HasMedia || inShellSettingsOpen).ToVisibility();
-        OpenMenuButton.Visibility = ViewModel.HasMedia.ToVisibility();
+
         PlayerTitleBar.RequestedTheme = ViewModel.HasMedia && (ViewModel.Properties?.IsVideo == true || ViewModel.IsVisualising) ? ElementTheme.Dark : ElementTheme.Default;
         var video = ViewModel.HasMedia && ViewModel.Properties?.IsVideo == true;
         PlayerTitleBar.Title = ViewModel.HasMedia ? (ViewModel.Properties?.Title ?? "Rise Player") : "Rise Player";
@@ -624,11 +640,14 @@ public sealed partial class ShellWindow : Window
         UpdateTitleBarVisibility();
     }
 
-    // The shell title bar belongs to the player and now playing. The content hub draws its own chrome.
+    // The shell title bar and its back/open buttons belong to the player and now playing.
+    // The content hub draws its own chrome, so they stay hidden over it unless now playing is covering the window.
     private void UpdatePlayerTitleBarVisibility()
     {
         var hubShown = contentHubOpen && !inShellSettingsOpen && !nowPlayingOpen;
         PlayerTitleBar.Visibility = ViewModel.IsFullScreen || hubShown ? Visibility.Collapsed : Visibility.Visible;
+        NavButtons.Visibility = ((ViewModel.HasMedia || inShellSettingsOpen) && !hubShown).ToVisibility();
+        OpenMenuButton.Visibility = (ViewModel.HasMedia && !hubShown).ToVisibility();
     }
 
     private const double PageSlideDistance = 24;
@@ -818,7 +837,7 @@ public sealed partial class ShellWindow : Window
         if (fullScreen)
         {
             windowedPresenter = AppWindow.Presenter;
-            PlayerTitleBar.Window = null;
+            PlayerTitleBar.Window = null!;
             ExtendsContentIntoTitleBar = false;
             AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         }
@@ -853,10 +872,20 @@ public sealed partial class ShellWindow : Window
 
     private string? lastMetadataPath;
 
+    private bool? lastMediaControlsPlaying;
+    private bool? lastMediaControlsHasMedia;
+
     private void UpdateMediaControls()
     {
         if (mediaControls == null) return;
-        mediaControls.SetPlaybackStatus(ViewModel.IsPlaying, ViewModel.HasMedia);
+        var playing = ViewModel.IsPlaying;
+        var hasMedia = ViewModel.HasMedia;
+        if (lastMediaControlsPlaying != playing || lastMediaControlsHasMedia != hasMedia)
+        {
+            lastMediaControlsPlaying = playing;
+            lastMediaControlsHasMedia = hasMedia;
+            mediaControls.SetPlaybackStatus(playing, hasMedia);
+        }
         var props = ViewModel.Properties;
         if (props != null && props.Path != lastMetadataPath)
         {

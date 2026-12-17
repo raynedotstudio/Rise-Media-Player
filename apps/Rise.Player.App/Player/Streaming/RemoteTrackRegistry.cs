@@ -1,18 +1,23 @@
 using System;
 using System.Collections.Concurrent;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Rise.App.Player;
 
 /// <summary>
 /// Holds display metadata for remote tracks by their queue path, and caches their artwork for the session.
+/// Artwork requests for the same URL are coalesced so an album's shared cover is downloaded once.
 /// </summary>
 internal static class RemoteTrackRegistry
 {
+    private const int MaxArtworkBytes = 8 * 1024 * 1024;
+    private const int MaxCachedArtwork = 64;
     private static readonly ConcurrentDictionary<string, RemoteTrackInfo> Tracks = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, byte[]> Artwork = new(StringComparer.Ordinal);
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private static readonly ConcurrentDictionary<string, Task<byte[]?>> ArtworkTasks = new(StringComparer.Ordinal);
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<string> ArtworkOrder = new();
 
     internal static void Register(string path, RemoteTrackInfo info) => Tracks[path] = info;
 
@@ -23,20 +28,38 @@ internal static class RemoteTrackRegistry
             ? data
             : null;
 
-    internal static async Task<byte[]?> GetArtworkAsync(string path)
+    internal static Task<byte[]?> GetArtworkAsync(string path, CancellationToken cancellationToken = default)
     {
-        if (!Tracks.TryGetValue(path, out var info) || info.ArtworkUrl is null) return null;
-        if (Artwork.TryGetValue(info.ArtworkUrl, out var cached)) return cached;
+        if (!Tracks.TryGetValue(path, out var info) || info.ArtworkUrl is null)
+            return Task.FromResult<byte[]?>(null);
+        if (Artwork.TryGetValue(info.ArtworkUrl, out var cached))
+            return Task.FromResult<byte[]?>(cached);
 
+        var task = ArtworkTasks.GetOrAdd(info.ArtworkUrl, FetchArtworkAsync);
+        return cancellationToken.CanBeCanceled ? task.WaitAsync(cancellationToken) : task;
+    }
+
+    private static async Task<byte[]?> FetchArtworkAsync(string url)
+    {
         try
         {
-            var data = await Http.GetByteArrayAsync(info.ArtworkUrl).ConfigureAwait(false);
-            Artwork[info.ArtworkUrl] = data;
-            return data;
+            var data = await StreamingHttp.GetBytesAsync(url, MaxArtworkBytes).ConfigureAwait(false);
+            if (data is { Length: > 0 })
+            {
+                if (Artwork.TryAdd(url, data))
+                {
+                    ArtworkOrder.Enqueue(url);
+                    while (Artwork.Count > MaxCachedArtwork && ArtworkOrder.TryDequeue(out var oldest))
+                        Artwork.TryRemove(oldest, out _);
+                }
+                return data;
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return null;
         }
+        // Failed downloads are forgotten so a later attempt can retry.
+        ArtworkTasks.TryRemove(url, out _);
+        return null;
     }
 }

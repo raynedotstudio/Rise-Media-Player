@@ -10,11 +10,19 @@ using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
-public sealed partial class HubVideosPage : UserControl
+public sealed partial class HubVideosPage : UserControl, IHubEmptyAware
 {
     private readonly LibraryHubController hub;
     private readonly IContentHubHost viewModel;
     private readonly IPlayerSettings settings;
+    private bool showThumbnail = true;
+    private bool showTitle = true;
+    private bool showDuration = true;
+    private bool horizontalCards;
+    private LibraryCardSize cardSize = LibraryCardSize.Medium;
+
+    public bool IsLibraryEmpty => hub.IsEmpty;
+    public event EventHandler? EmptyStateChanged { add => hub.EmptyStateChanged += value; remove => hub.EmptyStateChanged -= value; }
 
     internal HubVideosPage(IContentHubHost viewModel, IPlayerSettings settings)
     {
@@ -32,32 +40,72 @@ public sealed partial class HubVideosPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            EmptyView);
+            emptyView: EmptyView);
         SortButton.Flyout = hub.BuildSortMenu(
             (Strings.Get("Hub_Sort_Name"), LibrarySortField.Title),
             (Strings.Get("Hub_Sort_DateCreated"), LibrarySortField.Created),
             (Strings.Get("Hub_Sort_DateModified"), LibrarySortField.Modified),
             (Strings.Get("Hub_Sort_Length"), LibrarySortField.Length));
+        ViewButton.Flyout = BuildViewMenu();
+        hub.EntriesRefreshed += (_, _) => ApplyAllCards();
         ZoomedInList.ContainerContentChanging += OnVideoContainerContentChanging;
+    }
+
+    private MenuFlyout BuildViewMenu()
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_Thumbnail"), showThumbnail, value => showThumbnail = value, ApplyAllCards));
+        flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_Title"), showTitle, value => showTitle = value, ApplyAllCards));
+        flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_Duration"), showDuration, value => showDuration = value, ApplyAllCards));
+        LibraryHubController.AddCardSizeOptions(flyout, () => cardSize, value => { cardSize = value; ApplyAllCards(); });
+        return flyout;
+    }
+
+    private void SetHorizontalCards(bool value)
+    {
+        horizontalCards = value;
+        ZoomedInList.ItemTemplate = (DataTemplate)Application.Current.Resources[value ? "SharedHorizontalVideoCardTemplate" : "SharedWideVideoCardTemplate"];
+    }
+
+    private void OnCardStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ZoomedInList is null || CardStyleSwitch is null) return;
+        SetHorizontalCards(CardStyleSwitch.SelectedIndex == 1);
+    }
+
+    private void ApplyAllCards()
+    {
+        foreach (var entry in hub.Entries) ApplyCardState(entry);
+    }
+
+    private void ApplyCardState(LibraryHubEntry entry)
+    {
+        entry.Card.SetSize(cardSize);
+        entry.Card.ArtVisibility = showThumbnail && entry.Card.Cover is not null ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.PlaceholderVisibility = showThumbnail && entry.Card.Cover is null ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.TitleVisibility = showTitle ? Visibility.Visible : Visibility.Collapsed;
+        entry.Card.RuntimeVisibility = showDuration ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Thumbnails load as each card is realised, so only visible videos request one.
     private void OnVideoContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (!LibraryHubController.PrepareCard(args) || args.Item is not LibraryHubEntry entry) return;
-        _ = LoadThumbnailAsync(entry);
+        ApplyCardState(entry);
+        if (showThumbnail && !entry.Card.ArtLoaded) _ = LoadThumbnailAsync(entry);
     }
 
     // A missing thumbnail leaves the placeholder in place, so failures here are logged rather than shown.
     private async Task LoadThumbnailAsync(LibraryHubEntry entry)
     {
+        entry.Card.ArtLoaded = true;
         try
         {
             var uri = await VideoThumbnailArtwork.LoadAsync(entry, settings.CacheVideoThumbnails);
             if (uri is null) return;
 
             LibraryHubController.ApplyCover(entry.Card, uri);
-            entry.Card.ArtVisibility = Visibility.Visible;
+            entry.Card.ArtVisibility = showThumbnail ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)
         {

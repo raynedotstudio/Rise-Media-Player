@@ -30,6 +30,8 @@ public sealed partial class HubPlaylistsPage : UserControl
 {
     private readonly IContentHubHost viewModel;
     private bool sortDescending;
+    private RadioMenuFlyoutItem? ascendingSortItem;
+    private RadioMenuFlyoutItem? descendingSortItem;
 
     public HubPlaylistsPage(IContentHubHost viewModel)
     {
@@ -37,14 +39,14 @@ public sealed partial class HubPlaylistsPage : UserControl
         this.viewModel = viewModel;
         SortButton.Flyout = BuildSortMenu();
         SortByText.Text = Strings.Get("Hub_Sort_Ascending");
-        viewModel.SavedPlaylistsChanged += () => DispatcherQueue.TryEnqueue(Refresh);
-        Loaded += (_, _) => Refresh();
+        viewModel.SavedPlaylistsChanged += () => DispatcherQueue.TryEnqueue(() => viewModel.Run(RefreshAsync));
+        Loaded += (_, _) => viewModel.Run(RefreshAsync);
     }
 
     // Raised when a playlist row is opened, so the window can show its details.
     public event EventHandler<SavedPlaylist>? PlaylistOpened;
 
-    private async void Refresh()
+    private async Task RefreshAsync()
     {
         var summaries = await viewModel.LoadPlaylistSummariesAsync();
         var sorted = sortDescending
@@ -55,11 +57,11 @@ public sealed partial class HubPlaylistsPage : UserControl
         EmptyView.IsOpen = cards.Count == 0;
     }
 
-    private async void OnNewPlaylistClick(object sender, RoutedEventArgs e)
+    private void OnNewPlaylistClick(object sender, RoutedEventArgs e) => viewModel.Run(async () =>
     {
         var name = await PlaylistNameDialog.ShowAsync(XamlRoot, Strings.Get("Playlists_NewTitle.Text"), Strings.Get("Playlists_NewCreate.Text"));
         if (name is not null) await viewModel.CreatePlaylistAsync(name, []);
-    }
+    });
 
     // The segmented control raises SelectionChanged while it loads, so ignore calls before the grid exists.
     private void OnCardStyleChanged(object sender, SelectionChangedEventArgs e)
@@ -71,33 +73,41 @@ public sealed partial class HubPlaylistsPage : UserControl
     private MenuFlyout BuildSortMenu()
     {
         var flyout = new MenuFlyout();
-        var ascending = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Ascending"), GroupName = "PlaylistSortDirection", IsChecked = !sortDescending };
-        ascending.Click += (_, _) => SetSortDescending(false);
-        var descending = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Descending"), GroupName = "PlaylistSortDirection", IsChecked = sortDescending };
-        descending.Click += (_, _) => SetSortDescending(true);
-        flyout.Items.Add(ascending);
-        flyout.Items.Add(descending);
+        ascendingSortItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Ascending"), GroupName = "PlaylistSortDirection", IsChecked = !sortDescending };
+        ascendingSortItem.Click += (_, _) => SetSortDescending(false);
+        descendingSortItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Descending"), GroupName = "PlaylistSortDirection", IsChecked = sortDescending };
+        descendingSortItem.Click += (_, _) => SetSortDescending(true);
+        flyout.Items.Add(ascendingSortItem);
+        flyout.Items.Add(descendingSortItem);
+        flyout.Opening += (_, _) => SyncSortMenu();
         return flyout;
+    }
+
+    private void SyncSortMenu()
+    {
+        if (ascendingSortItem is not null) ascendingSortItem.IsChecked = !sortDescending;
+        if (descendingSortItem is not null) descendingSortItem.IsChecked = sortDescending;
     }
 
     private void SetSortDescending(bool value)
     {
         sortDescending = value;
+        SyncSortMenu();
         SortByText.Text = Strings.Get(value ? "Hub_Sort_Descending" : "Hub_Sort_Ascending");
-        Refresh();
+        viewModel.Run(RefreshAsync);
     }
 
-    private async void OnImportClick(object sender, RoutedEventArgs e)
+    private void OnImportClick(object sender, RoutedEventArgs e) => viewModel.Run(async () =>
     {
         var path = await viewModel.PickPlaylistToImportAsync();
         if (path is not null) await viewModel.ImportPlaylistAsync(path);
-    }
+    });
 
-    private async void OnExportQueueClick(object sender, RoutedEventArgs e)
+    private void OnExportQueueClick(object sender, RoutedEventArgs e) => viewModel.Run(async () =>
     {
         var path = await viewModel.PickPlaylistSaveLocationAsync(Strings.Get("Playlists_QueueFileName.Text"));
         if (path is not null) await viewModel.ExportQueueAsync(path);
-    }
+    });
 
     private void OnPlaylistClick(object sender, ItemClickEventArgs e)
     {
@@ -110,13 +120,13 @@ public sealed partial class HubPlaylistsPage : UserControl
         if (FindPlaylist(e.OriginalSource) is not { } playlist) return;
 
         var flyout = new MenuFlyout();
-        flyout.Items.Add(Item(Strings.Get("Menu_Play.Text"), "\uE768", () => viewModel.Run(() => PlayAsync(playlist))));
-        flyout.Items.Add(Item(Strings.Get("Menu_Queue.Text"), "\uE8FD", () => viewModel.Run(() => QueueAsync(playlist))));
+        flyout.Items.Add(Item(Strings.Get("Menu_Play.Text"), Icons.Play, () => viewModel.Run(() => PlayAsync(playlist))));
+        flyout.Items.Add(Item(Strings.Get("Menu_Queue.Text"), Icons.Queue, () => viewModel.Run(() => QueueAsync(playlist))));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(Item(Strings.Get("Menu_RenamePlaylist.Text"), "\uE932", () => viewModel.Run(() => RenameAsync(playlist))));
-        flyout.Items.Add(Item(Strings.Get("Menu_ExportPlaylist.Text"), "\uEDE1", () => viewModel.Run(() => ExportAsync(playlist))));
+        flyout.Items.Add(Item(Strings.Get("Menu_RenamePlaylist.Text"), Icons.Rename, () => viewModel.Run(() => RenameAsync(playlist))));
+        flyout.Items.Add(Item(Strings.Get("Menu_ExportPlaylist.Text"), Icons.Export, () => viewModel.Run(() => ExportAsync(playlist))));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(Item(Strings.Get("Menu_RemovePlaylist.Text"), "\uE74D", () => viewModel.RemoveSavedPlaylist(playlist)));
+        flyout.Items.Add(Item(Strings.Get("Menu_RemovePlaylist.Text"), Icons.Delete, () => viewModel.RemoveSavedPlaylist(playlist)));
         flyout.ShowAt(PlaylistGrid, new FlyoutShowOptions { Position = e.GetPosition(PlaylistGrid) });
     }
 
@@ -153,10 +163,5 @@ public sealed partial class HubPlaylistsPage : UserControl
         return null;
     }
 
-    private static MenuFlyoutItem Item(string text, string glyph, Action onClick)
-    {
-        var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph } };
-        item.Click += (_, _) => onClick();
-        return item;
-    }
+    private static MenuFlyoutItem Item(string text, string glyph, Action onClick) => MenuIcons.Item(text, glyph, onClick);
 }

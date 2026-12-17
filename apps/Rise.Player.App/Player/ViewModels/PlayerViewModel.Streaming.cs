@@ -1,0 +1,363 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Rise.App.Player.Extensions;
+using Rise.App.Player.Services;
+
+namespace Rise.App.Player;
+
+public sealed partial class PlayerViewModel
+{
+    private void CancelCollectionResolution()
+    {
+        var previous = collectionResolutionCts;
+        collectionResolutionCts = null;
+        if (previous is null) return;
+        try { previous.Cancel(); } catch (ObjectDisposedException) { }
+        previous.Dispose();
+    }
+
+    // Expands a music service link (Apple Music, Spotify) into playable tracks. Playback starts as soon as the
+    // first track resolves; remaining tracks are resolved one at a time in the background and join the queue as
+    // they become ready, so the next track is usable quickly and playback is never starved by parallel searches.
+    private async Task OpenCollectionAsync(string url)
+    {
+        CancelCollectionResolution();
+        if (!PlayerSettingsStore.Instance.StreamingEnabled)
+        {
+            Error = Strings.Get("Vm_Streaming_Disabled.Text");
+            return;
+        }
+        var cts = new CancellationTokenSource();
+        collectionResolutionCts = cts;
+        var token = cts.Token;
+        IsBusy = true;
+        try
+        {
+            var collection = await streaming.ResolveCollectionAsync(url, token);
+            if (disposed || token.IsCancellationRequested) return;
+            if (collection.Error != null || collection.Tracks.Count == 0)
+            {
+                Error = collection.Error ?? "No playable tracks were found for this link.";
+                return;
+            }
+
+            // Only resolve the first usable track before playback starts.
+            var firstIndex = -1;
+            string? firstPath = null;
+            for (var i = 0; i < collection.Tracks.Count && firstPath is null; i++)
+            {
+                firstPath = await ResolvePlayableSafeAsync(collection.Tracks[i], token);
+                if (firstPath is not null) firstIndex = i;
+                if (disposed || token.IsCancellationRequested) return;
+            }
+            if (firstPath is null)
+            {
+                Error = "No playable tracks were found for this link.";
+                return;
+            }
+
+            RegisterResolvedTrack(collection.Tracks[firstIndex], firstPath);
+            folderScanVersion++;
+            queue.Replace(new[] { firstPath }, 0);
+            ApplyQueueReplacement();
+            RebuildQueueItems();
+            await OpenCurrentAsync();
+            if (!disposed && !token.IsCancellationRequested && collection.Tracks.Count > 1)
+                _ = ExpandCollectionQueueAsync(collection.Tracks, firstIndex, firstPath, cts);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Report(ex); }
+        finally
+        {
+            if (IsBusy) IsBusy = false;
+        }
+    }
+
+    // Resolves the remaining tracks sequentially, starting with the one after the current track so Next lights up first.
+    private async Task ExpandCollectionQueueAsync(IReadOnlyList<MusicTrack> tracks, int firstIndex, string firstPath, CancellationTokenSource cts)
+    {
+        var token = cts.Token;
+        var resolved = new Dictionary<int, string> { [firstIndex] = firstPath };
+        IReadOnlyList<string> lastApplied = new[] { firstPath };
+        var order = new List<int>(tracks.Count - 1);
+        for (var i = firstIndex + 1; i < tracks.Count; i++) order.Add(i);
+        for (var i = 0; i < firstIndex; i++) order.Add(i);
+        try
+        {
+            foreach (var index in order)
+            {
+                if (disposed || token.IsCancellationRequested || !PlayerSettingsStore.Instance.StreamingEnabled) return;
+                var path = await ResolvePlayableSafeAsync(tracks[index], token);
+                if (disposed || token.IsCancellationRequested) return;
+                // Stop if the user replaced or edited the queue while this track was resolving.
+                if (queue.Count != lastApplied.Count || !queue.Files.SequenceEqual(lastApplied, StringComparer.OrdinalIgnoreCase)) return;
+                if (path is null) continue;
+
+                RegisterResolvedTrack(tracks[index], path);
+                var previousMax = resolved.Keys.DefaultIfEmpty(-1).Max();
+                resolved[index] = path;
+
+                // Keep the queue in original playlist order and leave the current track at its current index.
+                var orderedPaths = resolved.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToList();
+                // Fast path: the common album/playlist case appends the next track in order without rebuilding the queue.
+                if (!IsShuffling && index > previousMax &&
+                    queue.Files.SequenceEqual(lastApplied, StringComparer.OrdinalIgnoreCase))
+                {
+                    queue.Append(new[] { path });
+                    lastApplied = queue.Files.ToArray();
+                    var item = CreateQueueItem(queue.Count - 1, path, isCurrent: false, out var needsTags);
+                    QueueItems.Add(item);
+                    RebuildQueueAlbumItems();
+                    QueueChanged?.Invoke(this, EventArgs.Empty);
+                    if (needsTags) _ = LoadQueueTagsAsync(new[] { (item, path) });
+                    NotifyNavigation();
+                    UpdateNextPath();
+                    continue;
+                }
+
+                var current = queue.Current;
+                var currentIndex = orderedPaths.FindIndex(p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
+                if (currentIndex < 0) currentIndex = Math.Max(0, orderedPaths.FindIndex(p => string.Equals(p, firstPath, StringComparison.OrdinalIgnoreCase)));
+                if (queue.Replace(orderedPaths, currentIndex))
+                {
+                    lastApplied = orderedPaths;
+                    ApplyQueueReplacement();
+                    SyncCurrentQueueItem();
+                    NotifyNavigation();
+                    UpdateNextPath();
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+        finally
+        {
+            if (ReferenceEquals(collectionResolutionCts, cts)) collectionResolutionCts = null;
+            cts.Dispose();
+        }
+    }
+
+    // One failed track never blocks the rest of an album or artist queue from being added.
+    private async Task<string?> ResolvePlayableSafeAsync(MusicTrack track, CancellationToken token)
+    {
+        try
+        {
+            return await streaming.ResolvePlayableUrlAsync(track, token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            return string.IsNullOrWhiteSpace(track.PreviewUrl) ? null : track.PreviewUrl;
+        }
+    }
+
+    private void RegisterResolvedTrack(MusicTrack track, string path) =>
+        streaming.Register(path, new RemoteTrackInfo(track.Title, track.Artist, track.Album, track.ArtworkUrl));
+
+    public Task OpenShuffledAsync(IEnumerable<string> paths)
+    {
+        if (disposed) return Task.CompletedTask;
+        IsShuffling = true;
+        return OpenAsync(paths, scanFolder: false);
+    }
+
+    private async Task ScanFolderInBackgroundAsync(string targetFile, int scanToken)
+    {
+        var dir = Path.GetDirectoryName(targetFile);
+        if (string.IsNullOrWhiteSpace(dir)) return;
+
+        var folderFiles = await Task.Run(() =>
+        {
+            try
+            {
+                return Directory.EnumerateFiles(dir)
+                    .Where(MediaFormats.IsSupported)
+                    .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Append("crash.log", $"Folder scan failed for {dir}: {ex}");
+                return Array.Empty<string>();
+            }
+        });
+
+        if (disposed || scanToken != folderScanVersion || folderFiles.Length <= 1) return;
+        if (queue.Count != 1 || !string.Equals(queue.Files[0], targetFile, StringComparison.OrdinalIgnoreCase)) return;
+
+        var foundIndex = Array.FindIndex(folderFiles, p => string.Equals(p, targetFile, StringComparison.OrdinalIgnoreCase));
+        if (foundIndex < 0) return;
+
+        queue.Replace(folderFiles, foundIndex);
+        queue.RefreshShuffleAfterChange(IsShuffling);
+        RebuildQueueItems();
+        NotifyNavigation();
+    }
+
+    private async Task OpenCurrentAsync()
+    {
+        IsBusy = true;
+        Error = "";
+        ShowProperties = false;
+        var path = queue.Current;
+        var openVersion = ++currentOpenVersion;
+        if (!PlayerSettingsStore.Instance.StreamingEnabled && MediaSource.IsStream(path))
+        {
+            HasMedia = false;
+            Properties = null;
+            Error = Strings.Get("Vm_Streaming_Disabled.Text");
+            SyncCurrentQueueItem();
+            NotifyNavigation();
+            IsBusy = false;
+            return;
+        }
+        if (MediaSource.IsYouTube(path) && !streaming.IsYouTubeResolverAvailable)
+        {
+            HasMedia = false;
+            Properties = null;
+            Error = Strings.Get("Vm_YtDlp_Missing.Text");
+            SyncCurrentQueueItem();
+            NotifyNavigation();
+            IsBusy = false;
+            return;
+        }
+        try
+        {
+            Task<byte[]?>? artworkTask = null;
+            if (MediaSource.IsStream(path))
+            {
+                if (streaming.TryGet(path, out _))
+                    artworkTask = GetArtworkSafeAsync(path);
+                else
+                    StartStreamMetadataResolution(path, openVersion);
+            }
+            var props = playback is IVisualisationPlaybackService visualPlayback
+                ? await visualPlayback.OpenAsync(path, EffectiveVisualisation)
+                : await playback.OpenAsync(path);
+            if (disposed || openVersion != currentOpenVersion) return;
+            if (streaming.TryGet(path, out var remote))
+            {
+                props = props with { Title = remote.Title, Artist = remote.Artist, Album = remote.Album };
+                artworkTask ??= GetArtworkSafeAsync(path);
+            }
+            if (artworkTask is not null)
+            {
+                var art = await artworkTask;
+                if (disposed || openVersion != currentOpenVersion) return;
+                if (art is { Length: > 0 }) props = props with { AlbumArt = art };
+                if (streaming.TryGet(path, out var latest))
+                    props = props with { Title = latest.Title, Artist = latest.Artist, Album = latest.Album };
+            }
+            Properties = props;
+            HasMedia = true;
+            RecentlyPlayedStore.Record(Properties);
+            RefreshRecentlyPlayed();
+            if (!string.IsNullOrEmpty(Properties.ArtworkError)) Error = Properties.ArtworkError;
+            OfferOrResume(path);
+            CanSetVolume = playback.CanSetVolume;
+            if (CanSetVolume) ApplyVolumeBoost();
+            if (CanSetVolume) playback.Volume = Volume;
+            ApplySubtitleStyle();
+            if (CanUseAdvanced)
+            {
+                // The equaliser state file is read off the UI thread; only the profile is applied here.
+                var advanced = (IAdvancedPlaybackService)playback;
+                var repeatOne = RepeatMode == RepeatMode.One;
+                var eqState = await Task.Run(EqualiserBridge.ReadState);
+                lastEqualiserRevision = eqState.Revision;
+                if (Enum.TryParse<SoundProfile>(eqState.Profile, out var syncedProfile) && Enum.IsDefined(syncedProfile))
+                    SoundProfile = syncedProfile;
+                var filter = EqualiserBridge.BuildMpvFilter(eqState);
+                await Task.Run(() =>
+                {
+                    advanced.WriteProperty("af", filter);
+                    advanced.WriteProperty("loop-file", repeatOne ? "inf" : "no");
+                });
+            }
+            if (ExtensionRegistry.HasSubscribers(PlayerEvents.CurrentMedia))
+            {
+                var currentMedia = System.Text.Json.JsonSerializer.SerializeToElement(new
+                {
+                    path,
+                    title = Properties?.Title ?? "",
+                    artist = Properties?.Artist ?? "",
+                    album = Properties?.Album ?? "",
+                    isVideo = Properties?.IsVideo == true,
+                });
+                ExtensionRegistry.Broadcast(PlayerEvents.CurrentMedia, currentMedia);
+            }
+        }
+        catch (Exception ex)
+        {
+            HasMedia = false;
+            Properties = null;
+            Report(ex);
+        }
+        finally
+        {
+            IsBusy = false;
+            SyncCurrentQueueItem();
+            NotifyNavigation();
+            UpdateNextPath();
+            Refresh();
+        }
+    }
+
+    // Stream metadata and artwork load after playback has started, so an online link never waits on metadata.
+    private void StartStreamMetadataResolution(string path, int openVersion) => _ = LoadStreamMetadataAsync(path, openVersion);
+
+    private async Task LoadStreamMetadataAsync(string path, int openVersion)
+    {
+        try
+        {
+            var info = await streaming.GetMetadataAsync(path);
+            if (info is null || disposed) return;
+            streaming.Register(path, info);
+            dispatcher.Enqueue(() => ApplyResolvedStreamMetadata(path, info, openVersion));
+            var artwork = await GetArtworkSafeAsync(path);
+            if (artwork is { Length: > 0 } && !disposed)
+                dispatcher.Enqueue(() => ApplyResolvedStreamArtwork(path, artwork, openVersion));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+    }
+
+    private void ApplyResolvedStreamMetadata(string path, RemoteTrackInfo info, int openVersion)
+    {
+        if (disposed || openVersion != currentOpenVersion || !string.Equals(queue.Current, path, StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var item in QueueItems.Where(item => item.Path == path))
+            item.UpdateMetadata(info.Title, info.Artist, info.Album, null);
+        if (Properties is null) return;
+        var updated = Properties with { Title = info.Title, Artist = info.Artist, Album = info.Album };
+        if (streaming.GetCachedArtwork(path) is { Length: > 0 } art) updated = updated with { AlbumArt = art };
+        Properties = updated;
+    }
+
+    private void ApplyResolvedStreamArtwork(string path, byte[] artwork, int openVersion)
+    {
+        if (disposed || openVersion != currentOpenVersion || !string.Equals(queue.Current, path, StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var item in QueueItems.Where(item => item.Path == path))
+            item.UpdateMetadata(item.Title, item.Artist, item.Album, artwork);
+        if (Properties is not null) Properties = Properties with { AlbumArt = artwork };
+    }
+
+    private async Task<byte[]?> GetArtworkSafeAsync(string path)
+    {
+        try { return await streaming.GetArtworkAsync(path); }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or OperationCanceledException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+}

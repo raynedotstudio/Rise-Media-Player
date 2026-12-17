@@ -6,7 +6,7 @@ namespace Rise.App.Player.Tests;
 [TestClass]
 public sealed class YouTubeMatchScorerTests
 {
-    private static readonly AppleMusicTrack Studio = new("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.FromSeconds(217));
+    private static readonly MusicTrack Studio = new("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.FromSeconds(217));
 
     [TestMethod]
     public void PickBest_PrefersStudioVersionOverLiveAndCover()
@@ -24,7 +24,7 @@ public sealed class YouTubeMatchScorerTests
     [TestMethod]
     public void PickBest_UsesExactAppleDurationToPickStudioUpload()
     {
-        var apple = new AppleMusicTrack("Alone Again (Naturally)", "Gilbert O'Sullivan", "Back to Front", null, null, TimeSpan.FromMilliseconds(221373));
+        var apple = new MusicTrack("Alone Again (Naturally)", "Gilbert O'Sullivan", "Back to Front", null, null, TimeSpan.FromMilliseconds(221373));
         var candidates = new[]
         {
             new YouTubeCandidate("mix", "Alone Again (Original Mix)", TimeSpan.FromSeconds(228)),
@@ -46,7 +46,7 @@ public sealed class YouTubeMatchScorerTests
     [TestMethod]
     public void PickBest_AllowsVariantWhenAppleTitleNamesIt()
     {
-        var live = new AppleMusicTrack("Alone Again (Live)", "Gilbert O'Sullivan", "Live", null, null, TimeSpan.FromSeconds(260));
+        var live = new MusicTrack("Alone Again (Live)", "Gilbert O'Sullivan", "Live", null, null, TimeSpan.FromSeconds(260));
         var candidates = new[] { new YouTubeCandidate("live", "Alone Again (Live)", TimeSpan.FromSeconds(260)) };
 
         Assert.AreEqual("live", YouTubeMatchScorer.PickBest(live, candidates));

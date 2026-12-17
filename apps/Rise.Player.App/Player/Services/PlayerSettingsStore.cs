@@ -37,6 +37,12 @@ internal sealed class PlayerSettingsStore : IPlayerSettings
         set => PlayerSettings.SaveAudioDevice(value);
     }
 
+    public bool StreamingEnabled
+    {
+        get => PlayerSettings.LoadStreamingEnabled();
+        set => PlayerSettings.SaveStreamingEnabled(value);
+    }
+
     public string StreamQuality
     {
         get => PlayerSettings.LoadStreamQuality();

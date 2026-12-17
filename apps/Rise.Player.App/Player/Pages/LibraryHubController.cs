@@ -36,12 +36,19 @@ public sealed class LibraryHubController
     private bool isIndexing;
     private bool descending;
     private bool grouped = true;
+    private bool isEmpty = true;
     private Dictionary<LibrarySortField, string> sortLabels = new();
+    private readonly Dictionary<LibrarySortField, RadioMenuFlyoutItem> sortItems = new();
+    private RadioMenuFlyoutItem? ascendingItem;
+    private RadioMenuFlyoutItem? descendingItem;
+    private ToggleMenuFlyoutItem? groupItem;
     private IReadOnlyList<LibraryHubEntry> entries = Array.Empty<LibraryHubEntry>();
 
     public IReadOnlyList<LibraryHubEntry> Entries => entries;
+    public bool IsEmpty => isEmpty;
 
     public event EventHandler? EntriesRefreshed;
+    public event EventHandler? EmptyStateChanged;
 
     public LibraryHubController(
         IContentHubHost viewModel,
@@ -82,27 +89,69 @@ public sealed class LibraryHubController
     public MenuFlyout BuildSortMenu(params (string Label, LibrarySortField Field)[] fields)
     {
         sortLabels = fields.ToDictionary(f => f.Field, f => f.Label);
+        sortItems.Clear();
         var flyout = new MenuFlyout();
+        var fieldGroup = $"SortField_{kind}";
         foreach (var (label, field) in fields)
         {
-            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "SortField", IsChecked = field == sortField };
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = fieldGroup, IsChecked = field == sortField };
             item.Click += (_, _) => SetSort(field, descending);
             flyout.Items.Add(item);
+            sortItems[field] = item;
         }
 
         flyout.Items.Add(new MenuFlyoutSeparator());
-        var ascending = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Ascending"), GroupName = "SortDirection", IsChecked = !descending };
-        ascending.Click += (_, _) => SetSort(sortField, false);
-        flyout.Items.Add(ascending);
-        var descendingItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Descending"), GroupName = "SortDirection", IsChecked = descending };
+        var directionGroup = $"SortDirection_{kind}";
+        ascendingItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Ascending"), GroupName = directionGroup, IsChecked = !descending };
+        ascendingItem.Click += (_, _) => SetSort(sortField, false);
+        flyout.Items.Add(ascendingItem);
+        descendingItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Descending"), GroupName = directionGroup, IsChecked = descending };
         descendingItem.Click += (_, _) => SetSort(sortField, true);
         flyout.Items.Add(descendingItem);
 
         flyout.Items.Add(new MenuFlyoutSeparator());
-        var group = new ToggleMenuFlyoutItem { Text = Strings.Get("Hub_Sort_GroupItems"), IsChecked = grouped };
-        group.Click += (_, _) => SetGrouped(group.IsChecked);
-        flyout.Items.Add(group);
+        groupItem = new ToggleMenuFlyoutItem { Text = Strings.Get("Hub_Sort_GroupItems"), IsChecked = grouped };
+        groupItem.Click += (_, _) => SetGrouped(groupItem.IsChecked);
+        flyout.Items.Add(groupItem);
+        flyout.Opening += (_, _) => SyncSortMenu();
         return flyout;
+    }
+
+    private void SyncSortMenu()
+    {
+        foreach (var (field, item) in sortItems) item.IsChecked = field == sortField;
+        if (ascendingItem is not null) ascendingItem.IsChecked = !descending;
+        if (descendingItem is not null) descendingItem.IsChecked = descending;
+        if (groupItem is not null) groupItem.IsChecked = grouped;
+    }
+
+    // Adds Small / Medium / Large radio options to a View menu and keeps them in sync with the current size.
+    public static void AddCardSizeOptions(MenuFlyout flyout, Func<LibraryCardSize> getSize, Action<LibraryCardSize> setSize)
+    {
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var items = new List<(LibraryCardSize Size, RadioMenuFlyoutItem Item)>();
+        var group = $"CardSize_{Guid.NewGuid():N}";
+        foreach (var size in new[] { LibraryCardSize.Small, LibraryCardSize.Medium, LibraryCardSize.Large })
+        {
+            var item = new RadioMenuFlyoutItem
+            {
+                Text = Strings.Get($"Hub_CardSize_{size}.Text"),
+                GroupName = group,
+                IsChecked = size == getSize()
+            };
+            item.Click += (_, _) =>
+            {
+                setSize(size);
+                foreach (var pair in items) pair.Item.IsChecked = pair.Size == size;
+            };
+            flyout.Items.Add(item);
+            items.Add((size, item));
+        }
+        flyout.Opening += (_, _) =>
+        {
+            var current = getSize();
+            foreach (var pair in items) pair.Item.IsChecked = pair.Size == current;
+        };
     }
 
     // A view-menu toggle that updates one card setting and then re-applies every card.
@@ -179,10 +228,12 @@ public sealed class LibraryHubController
         itemContainer.PointerCanceled += (_, _) => SetPlayButtonOpacity(itemContainer, 0);
     }
 
-    // Sets the opacity of the PlayButton inside a card. Used by hover handlers that are wired in XAML.
+    // Fades the PlayButton inside a card in or out. Used by hover handlers that are wired in XAML.
     public static void SetPlayButtonOpacity(object? card, double opacity)
     {
-        if (card is DependencyObject root && FindPlayButton(root) is { } play) play.Opacity = opacity;
+        if (card is not DependencyObject root || FindPlayButton(root) is not { } play) return;
+        if (opacity > 0.5) HoverAnimation.FadeIn(play);
+        else HoverAnimation.FadeOut(play);
     }
 
     private static Button? FindPlayButton(DependencyObject root)
@@ -200,12 +251,14 @@ public sealed class LibraryHubController
     {
         sortField = field;
         descending = isDescending;
+        SyncSortMenu();
         Refresh();
     }
 
     private void SetGrouped(bool value)
     {
         grouped = value;
+        SyncSortMenu();
         Refresh();
     }
 
@@ -321,5 +374,10 @@ public sealed class LibraryHubController
         zoom.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         if (header is not null) header.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         if (emptyView is not null) emptyView.IsOpen = empty;
+        if (isEmpty != empty)
+        {
+            isEmpty = empty;
+            EmptyStateChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

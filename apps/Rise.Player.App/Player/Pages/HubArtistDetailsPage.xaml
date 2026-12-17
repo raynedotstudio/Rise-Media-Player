@@ -2,6 +2,7 @@
     x:Class="Rise.App.Player.HubArtistDetailsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:playerctl="using:Rise.App.Player.Controls"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:local="using:Rise.App.Player"
     xmlns:extensions="using:CommunityToolkit.WinUI"
@@ -62,14 +63,14 @@
 
         <ScrollViewer x:Name="PageScroll" ViewChanged="OnPageScrollChanged">
             <StackPanel Spacing="16">
-                <Grid x:Name="Hero" Height="240">
+                <Grid x:Name="Hero" MinHeight="240">
                     <StackPanel VerticalAlignment="Bottom" Margin="56,0" Spacing="12">
                     <Image x:Name="ArtistLogo" MaxHeight="84" MaxWidth="480" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed" />
                     <Viewbox x:Name="ArtistNameView" HorizontalAlignment="Left" StretchDirection="DownOnly">
                         <TextBlock x:Name="ArtistName" Style="{ThemeResource DisplayTextBlockStyle}" TextWrapping="NoWrap" Foreground="{StaticResource TextBrush}" />
                     </Viewbox>
                     <TextBlock x:Name="StatsText" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
-                    <StackPanel x:Name="CommandBar" Orientation="Horizontal" Spacing="8">
+                    <playerctl:WrapPanel x:Name="CommandBar" HorizontalSpacing="8" VerticalSpacing="8">
                         <SplitButton x:Name="HeroPlayButton" Click="OnPlayClick">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE768;" />
@@ -106,7 +107,7 @@
                                     <MenuFlyoutSeparator />
                                     <MenuFlyoutItem x:Uid="Hub_NewPlaylist" IsEnabled="False">
                                         <MenuFlyoutItem.Icon>
-                                            <FontIcon Glyph="&#xE93C;" />
+                                            <FontIcon Glyph="&#xE93F;" FontFamily="{StaticResource MediaPlayerIcons}" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                 </MenuFlyout>
@@ -131,13 +132,14 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                    </StackPanel>
+                    </playerctl:WrapPanel>
                 </StackPanel>
             </Grid>
 
             <!-- Albums by this artist (one flat grid, no grouping) or the artist's songs, picked with the segmented control. -->
             <StackPanel x:Name="DiscographySection" Margin="56,32,56,0" Spacing="12">
                 <TextBlock x:Uid="Hub_Discography" Style="{ThemeResource SubtitleTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
+
                 <controls:Segmented x:Name="ContentSwitch" SelectedIndex="0" HorizontalAlignment="Left" Foreground="{StaticResource TextBrush}">
                     <controls:SegmentedItem x:Name="AlbumsSegment" x:Uid="Hub_Albums" Tag="Albums" Foreground="{StaticResource TextBrush}" />
                     <controls:SegmentedItem x:Name="SongsSegment" x:Uid="Hub_Songs" Tag="Songs" Foreground="{StaticResource TextBrush}" />

@@ -36,6 +36,15 @@ public sealed class AppleMusicLinkParserTests
     }
 
     [TestMethod]
+    public void TryGetLookupId_UsesArtistIdForArtistLinks()
+    {
+        var found = AppleMusicLinkParser.TryGetLookupId("https://music.apple.com/us/artist/rick-astley/82465", out var id);
+
+        Assert.IsTrue(found);
+        Assert.AreEqual("82465", id);
+    }
+
+    [TestMethod]
     public void TryGetLookupId_IgnoresNonNumericTrackId()
     {
         var found = AppleMusicLinkParser.TryGetLookupId("https://music.apple.com/us/album/alone-again/1499378108?i=abc", out var id);
@@ -98,7 +107,7 @@ public sealed class AppleMusicLinkParserTests
     [TestMethod]
     public void BuildSearchQuery_CombinesArtistAndTitle()
     {
-        var track = new AppleMusicTrack("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.Zero);
+        var track = new MusicTrack("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.Zero);
 
         Assert.AreEqual("Gilbert O'Sullivan - Alone Again", AppleMusicLinkParser.BuildSearchQuery(track));
     }
@@ -106,7 +115,7 @@ public sealed class AppleMusicLinkParserTests
     [TestMethod]
     public void IsSameSong_MatchesTitleAndArtistIgnoringCaseAndSpaces()
     {
-        var track = new AppleMusicTrack("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.Zero);
+        var track = new MusicTrack("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.Zero);
 
         Assert.IsTrue(AppleMusicLinkParser.IsSameSong(track, " alone again ", "GILBERT O'SULLIVAN"));
     }
@@ -114,7 +123,7 @@ public sealed class AppleMusicLinkParserTests
     [TestMethod]
     public void IsSameSong_RejectsDifferentArtist()
     {
-        var track = new AppleMusicTrack("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.Zero);
+        var track = new MusicTrack("Alone Again", "Gilbert O'Sullivan", "Himself", null, null, TimeSpan.Zero);
 
         Assert.IsFalse(AppleMusicLinkParser.IsSameSong(track, "Alone Again", "Someone Else"));
     }

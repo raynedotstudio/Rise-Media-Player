@@ -53,6 +53,10 @@ internal sealed partial class ExtensionsSettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
+    public Visibility LoadingVisibility => IsLoading ? Visibility.Visible : Visibility.Collapsed;
+
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(LoadingVisibility));
+
     // Rebuilds the list from the installed extensions plus the catalogue, without blocking the UI thread.
     public async Task RefreshAsync()
     {

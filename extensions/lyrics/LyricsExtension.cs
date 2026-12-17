@@ -28,6 +28,9 @@ public sealed class LyricsExtension : IRiseExtension
     private int activeIndex = -1;
     private readonly LyricsLoader loader = new();
     private LyricsSettings settings = new();
+    private bool isOpen;
+    private JsonElement? currentMedia;
+    private string loadedMediaKey = "";
 
     public void Initialize(IExtensionHost host)
     {
@@ -82,15 +85,21 @@ public sealed class LyricsExtension : IRiseExtension
                         view?.ApplyActive(index);
                     });
                 view.ApplyFont(settings.FontFamily, settings.FontSize);
-                host.AttachView(PlayerSidebarPanel, view);
+                host.AttachView(PlayerSidebarPanel, view.Root);
                 if (lastState is { } state) view.ApplyState(state);
                 view.ApplyActive(activeIndex);
             }
+            isOpen = open;
             view?.SetActive(open);
+            if (open) _ = LoadCurrentMediaAsync();
         });
 
-        // Lyrics follow the track, so they load whenever the player reports a new current track.
-        host.Subscribe(PlayerCurrentMedia, payload => _ = LoadTrackAsync(payload));
+        // Lyrics are only fetched while the panel is open, so a closed panel costs no file or network work.
+        host.Subscribe(PlayerCurrentMedia, payload =>
+        {
+            currentMedia = payload;
+            if (isOpen) _ = LoadCurrentMediaAsync();
+        });
 
         // The player samples position every 500 ms. Between samples, CurrentPosition extrapolates from the sample time.
         host.Subscribe(PlayerPosition, payload =>
@@ -99,7 +108,7 @@ public sealed class LyricsExtension : IRiseExtension
             samplePosition = ms.GetInt64();
             sampleClock.Restart();
             samplePlaying = p.TryGetProperty("playing", out var playing) && playing.ValueKind == JsonValueKind.True;
-            UpdateActive(samplePosition);
+            if (isOpen) UpdateActive(samplePosition);
         });
 
         host.Handle("lyrics.load", async payload =>
@@ -128,9 +137,12 @@ public sealed class LyricsExtension : IRiseExtension
         ui?.TryEnqueue(() => view?.ApplyActive(index));
     }
 
-    private async Task LoadTrackAsync(JsonElement? payload)
+    private async Task LoadCurrentMediaAsync()
     {
-        if (payload is not { ValueKind: JsonValueKind.Object }) return;
+        if (currentMedia is not { ValueKind: JsonValueKind.Object } payload) return;
+        var key = $"{ReadString(payload, "path")}\n{ReadString(payload, "title")}\n{ReadString(payload, "artist")}";
+        if (key == loadedMediaKey) return;
+        loadedMediaKey = key;
         await LoadAsync(payload);
     }
 

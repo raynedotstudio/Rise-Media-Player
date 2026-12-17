@@ -38,6 +38,17 @@ internal sealed class PlayerMenus : IDisposable
     private readonly Action showVideoPanel;
     private readonly Action showSettingsPanel;
     private readonly Action<TransportControl> showBarFlyout;
+    private Func<bool>? hubOpen;
+    private Action<string>? navigateAlbum;
+    private Action<string>? navigateArtist;
+
+    // Lets the player menus offer Show album / Show artist while the content hub is the page behind now playing.
+    internal void SetHubNavigation(Func<bool> isHubOpen, Action<string> showAlbum, Action<string> showArtist)
+    {
+        hubOpen = isHubOpen;
+        navigateAlbum = showAlbum;
+        navigateArtist = showArtist;
+    }
 
     internal PlayerMenus(PlayerViewModel model, IntPtr owner, Action showVideoPanel, Action showSettingsPanel,
         Action<TransportControl> showBarFlyout)
@@ -97,16 +108,16 @@ internal sealed class PlayerMenus : IDisposable
 
     private void ComposeOpenAndPlayback(IList<MenuFlyoutItemBase> items, bool context)
     {
-        // Open >, hidden from the overflow while the Open button is on the bar
-        var openSub = Submenu(items, Strings.Get("Menu_Open.Text"), "\uE8E5", () => model.CanOpenSource,
+        // Open >, hidden from the overflow while the Open button is on the bar. Uses the shared open icons and labels.
+        var openSub = Submenu(items, Strings.Get("Menu_Open.Text"), Icons.Open, () => model.CanOpenSource,
             () => !OnBar(TransportControl.Open, context));
         overflowGroup.Add(openSub);
-        Add(openSub.Items, Strings.Get("Menu_Open_Files.Text"), "\uE8E5", model.OpenFilesCommand, enabled: () => model.CanOpenSource, shortcut: "Ctrl+O");
-        Add(openSub.Items, Strings.Get("Menu_Open_Folder.Text"), "\uE8B7", model.OpenFolderCommand, enabled: () => model.CanOpenSource);
-        Add(openSub.Items, Strings.Get("Menu_Open_Url.Text"), "\uE774", model.RequestStreamCommand, enabled: () => model.CanOpenSource);
-        Add(openSub.Items, Strings.Get("Menu_Open_Audio_Cd.Text"), "\uF414", model.OpenAudioCdCommand,
+        Add(openSub.Items, Strings.Get("Menu_Open_Files.Text"), Icons.OpenFiles, model.OpenFilesCommand, enabled: () => model.CanOpenSource, shortcut: "Ctrl+O");
+        Add(openSub.Items, Strings.Get("Menu_Open_Folder.Text"), Icons.OpenFolder, model.OpenFolderCommand, enabled: () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Url.Text"), Icons.OpenUrl, model.RequestStreamCommand, enabled: () => model.CanOpenSource);
+        Add(openSub.Items, Strings.Get("Menu_Open_Audio_Cd.Text"), Icons.AudioCd, model.OpenAudioCdCommand,
             enabled: () => model.CanOpenSource, visible: () => model.HasAudioCd);
-        Add(openSub.Items, Strings.Get("Menu_Open_Dvd.Text"), "\uE958", model.OpenDvdCommand,
+        Add(openSub.Items, Strings.Get("Menu_Open_Dvd.Text"), Icons.Dvd, model.OpenDvdCommand,
             enabled: () => model.CanOpenSource, visible: () => model.HasDvd);
 
         // Bar overflow, ordered left, centre, right. Each entry shows only while its control is off the bar.
@@ -178,18 +189,32 @@ internal sealed class PlayerMenus : IDisposable
 
     private void ComposeShareAndFile(IList<MenuFlyoutItemBase> items, bool context)
     {
+        ComposeHubNavigation(items, Strings.Get("Menu_ShowAlbum.Text"), () => model.Properties?.Album, navigateAlbum);
+        ComposeHubNavigation(items, Strings.Get("Menu_ShowArtist.Text"), () => model.Properties?.Artist, navigateArtist);
+
         // Share, Cast
-        AddBarOverflow(items, Strings.Get("Menu_Share.Text"), "\uE72D", null,
+        AddBarOverflow(items, Strings.Get("Menu_Share.Text"), Icons.Share, null,
             () => model.CanOpenFileLocation, TransportControl.Share, ShareCurrentMedia, context);
-        AddBarOverflow(items, Strings.Get("Menu_Cast.Text"), "\uEC15", null,
+        AddBarOverflow(items, Strings.Get("Menu_Cast.Text"), Icons.Cast, null,
             () => model.HasMedia, TransportControl.Cast, () => CastFlyoutHelper.ShowCastFlyout(Options.Target ?? Context.Target, model), context);
 
         AddSeparator(items);
 
         // Open file location, Properties
-        AddBarOverflow(items, Strings.Get("Menu_Open_File_Location.Text"), "\uEC50", model.OpenFileLocationCommand,
+        AddBarOverflow(items, Strings.Get("Menu_Open_File_Location.Text"), Icons.OpenFileLocation, model.OpenFileLocationCommand,
             () => model.CanOpenFileLocation, TransportControl.OpenFileLocation, context: context);
         ComposeExtensionItems(items);
+    }
+
+    // Navigation items are only present when the hub owns the page and the current track carries the field.
+    private void ComposeHubNavigation(IList<MenuFlyoutItemBase> items, string text, Func<string?> value, Action<string>? navigate)
+    {
+        if (navigate is null) return;
+        var glyph = ReferenceEquals(navigate, navigateAlbum) ? Icons.Album : Icons.Artist;
+        var item = new MenuFlyoutItem { Text = text, Icon = MenuIcons.Create(glyph) };
+        item.Click += (_, _) => { var current = value(); if (!string.IsNullOrWhiteSpace(current)) navigate(current); };
+        items.Add(item);
+        updates.Add(() => item.Visibility = ((hubOpen?.Invoke() ?? false) && !string.IsNullOrWhiteSpace(value())).ToVisibility());
     }
 
     // Extensions load in the background, so their menu items are added after the menus are first composed.
@@ -457,15 +482,8 @@ internal sealed class PlayerMenus : IDisposable
         }
     }
 
-    private const string AudioCdGlyph = "\uF414";
-
-    // Audio CD uses the media player icon font. Other glyphs keep the default icon font.
-    private static FontIcon Icon(string glyph)
-    {
-        var icon = new FontIcon { Glyph = glyph };
-        if (glyph == AudioCdGlyph) icon.FontFamily = (FontFamily)Application.Current.Resources["MediaPlayerIcons"];
-        return icon;
-    }
+    // Shared icon factory routes media-font glyphs (play, playlist, CD, album) to the right font.
+    private static FontIcon Icon(string glyph) => MenuIcons.Create(glyph);
 
     private void Add(IList<MenuFlyoutItemBase> items, string text, string glyph, ICommand? command = null,
         object? parameter = null, Func<bool>? enabled = null, Action<MenuFlyoutItem>? update = null,

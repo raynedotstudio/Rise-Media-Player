@@ -19,6 +19,12 @@ public sealed partial class NoticePositionSettingCard : UserControl
         InitializeComponent();
         // The property callback does not run for the default value, so apply it once here.
         ComboBoxTagHelper.SelectByTag(PositionCombo, IsAtBottom ? "Bottom" : "Top", selectFirstWhenMissing: true);
+        SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width <= 0) return;
+            var minimum = Math.Clamp(e.NewSize.Width - 80, 96, 180);
+            if (Math.Abs(PositionCombo.MinWidth - minimum) > 0.5) PositionCombo.MinWidth = minimum;
+        };
     }
 
     public event EventHandler? Changed;

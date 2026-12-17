@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -9,7 +10,7 @@ using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
-public sealed partial class HubGenresPage : UserControl
+public sealed partial class HubGenresPage : UserControl, IHubEmptyAware
 {
     private readonly LibraryHubController hub;
     private readonly IContentHubHost viewModel;
@@ -17,6 +18,10 @@ public sealed partial class HubGenresPage : UserControl
     private bool showTitle = true;
     private bool showTrackCount;
     private bool horizontalCards;
+    private LibraryCardSize cardSize = LibraryCardSize.Medium;
+
+    public bool IsLibraryEmpty => hub.IsEmpty;
+    public event EventHandler? EmptyStateChanged { add => hub.EmptyStateChanged += value; remove => hub.EmptyStateChanged -= value; }
 
     public HubGenresPage(IContentHubHost viewModel)
     {
@@ -33,7 +38,7 @@ public sealed partial class HubGenresPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            EmptyView);
+            emptyView: EmptyView);
         hub.EntriesRefreshed += OnEntriesRefreshed;
         SortButton.Flyout = hub.BuildSortMenu(
             (Strings.Get("Hub_Sort_Name"), LibrarySortField.Title),
@@ -51,6 +56,7 @@ public sealed partial class HubGenresPage : UserControl
         flyout.Items.Add(title);
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_NumberOfTracks"), showTrackCount, value => showTrackCount = value, ApplyAllCards));
+        LibraryHubController.AddCardSizeOptions(flyout, () => cardSize, value => { cardSize = value; ApplyAllCards(); });
 
         return flyout;
     }
@@ -75,6 +81,7 @@ public sealed partial class HubGenresPage : UserControl
 
     private void ApplyCardState(LibraryHubEntry entry)
     {
+        entry.Card.SetSize(cardSize);
         entry.Card.ArtVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TitleVisibility = showTitle ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TrackCountVisibility = showTrackCount ? Visibility.Visible : Visibility.Collapsed;

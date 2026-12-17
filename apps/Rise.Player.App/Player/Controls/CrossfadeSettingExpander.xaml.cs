@@ -9,7 +9,7 @@ namespace Rise.App.Player;
 // Crossfade toggle and length picker shared by Settings and onboarding. The host supplies the length bounds.
 public sealed partial class CrossfadeSettingExpander : UserControl
 {
-    public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.Register(
+    public static new readonly DependencyProperty IsEnabledProperty = DependencyProperty.Register(
         nameof(IsEnabled),
         typeof(bool),
         typeof(CrossfadeSettingExpander),
@@ -46,7 +46,7 @@ public sealed partial class CrossfadeSettingExpander : UserControl
 
     public event EventHandler? SecondsChanged;
 
-    public bool IsEnabled
+    public new bool IsEnabled
     {
         get => (bool)GetValue(IsEnabledProperty);
         set => SetValue(IsEnabledProperty, value);

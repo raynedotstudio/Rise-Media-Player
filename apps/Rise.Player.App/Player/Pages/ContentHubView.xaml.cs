@@ -46,7 +46,7 @@ public sealed partial class ContentHubView : UserControl
     internal Window? TitleBarWindow
     {
         get => HubTitleBar.Window;
-        set => HubTitleBar.Window = value;
+        set => HubTitleBar.Window = value!;
     }
 
     internal ContentHubView(PlayerViewModel playerViewModel, IPlayerSettings hubSettings, PlayerMenus playerMenus, Action<ElementTheme> onThemeChanged)
@@ -296,7 +296,7 @@ public sealed partial class ContentHubView : UserControl
             {
                 Content = playlist.Name,
                 Tag = tag,
-                Icon = new FontIcon { Glyph = "\uE93C" },
+                Icon = new FontIcon { Glyph = Icons.Playlist, FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MediaPlayerIcons"] },
             });
         }
         playlistsItem.IsExpanded = playlistsItem.MenuItems.Count > 0;
@@ -339,7 +339,7 @@ public sealed partial class ContentHubView : UserControl
         var mi = new MenuFlyoutItem
         {
             Text = text,
-            Icon = new FontIcon { Glyph = glyph },
+            Icon = MenuIcons.Create(glyph),
             IsEnabled = enabled,
         };
         mi.Click += (_, _) => onClick();
@@ -465,6 +465,8 @@ public sealed partial class ContentHubView : UserControl
         }
     }
 
+    private MenuFlyout? openMediaMenu;
+
     private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.InvokedItemContainer is not NavigationViewItem { Tag: string tag }) return;
@@ -472,7 +474,8 @@ public sealed partial class ContentHubView : UserControl
         switch (tag)
         {
             case "open":
-                viewModel.OpenFilesCommand.Execute(null);
+                openMediaMenu ??= OpenMediaMenu.Create(viewModel);
+                if (args.InvokedItemContainer is FrameworkElement anchor) openMediaMenu.ShowAt(anchor);
                 break;
             case "addFolders":
                 ShowSettings();
@@ -480,6 +483,11 @@ public sealed partial class ContentHubView : UserControl
                 break;
         }
     }
+
+    // Lets the player menus navigate to an album or artist while the hub is open.
+    internal void OpenAlbumByNamePublic(string albumName) => OpenAlbumByName(albumName);
+
+    internal void OpenArtistByNamePublic(string artistName) => OpenArtistPage(artistName);
 
     private void OnTitleBarBackClick(object sender, RoutedEventArgs e) => GoBack();
 
@@ -499,11 +507,15 @@ public sealed partial class ContentHubView : UserControl
             ShowHome();
     }
 
+    private object? emptyAwareContent;
+    private bool hubTitleAllowed = true;
+
     private void ShowHome()
     {
         hubBackStack.Clear();
         ClearArtistTint();
         ClearAdaptiveTheme();
+        SetEmptyAwareContent(null);
         hubHomePage ??= new HubHomePage(viewModel, hubSettings);
         hubHomePage.Refresh();
         HomeHost.Content = hubHomePage;
@@ -511,6 +523,21 @@ public sealed partial class ContentHubView : UserControl
         ShowChrome(homeVisible: true);
         UpdateBackButton();
         PlayPageTransition(hubHomePage, forward: false);
+    }
+
+    private void SetEmptyAwareContent(object? content)
+    {
+        if (emptyAwareContent is IHubEmptyAware oldPage) oldPage.EmptyStateChanged -= OnHubPageEmptyStateChanged;
+        emptyAwareContent = content;
+        if (content is IHubEmptyAware newPage) newPage.EmptyStateChanged += OnHubPageEmptyStateChanged;
+    }
+
+    private void OnHubPageEmptyStateChanged(object? sender, EventArgs e) => UpdateHubTitleVisibility();
+
+    private void UpdateHubTitleVisibility()
+    {
+        var empty = emptyAwareContent is IHubEmptyAware page && page.IsLibraryEmpty;
+        HubTitle.Visibility = (hubTitleAllowed && !empty).ToVisibility();
     }
 
     // The bottom bar only appears while media is loaded, so an idle hub keeps its full content area.
@@ -534,6 +561,8 @@ public sealed partial class ContentHubView : UserControl
 
     private void ShowSettings()
     {
+        SetEmptyAwareContent(null);
+        hubTitleAllowed = false;
         settingsView ??= new SettingsView(playerViewModel, onThemeChanged, compactSidebar: false);
         HubFrame.Content = settingsView;
         HomeContent.Visibility = Visibility.Collapsed;
@@ -633,7 +662,10 @@ public sealed partial class ContentHubView : UserControl
         HubFrame.Content = content;
         if (content is not HubArtistDetailsPage) ClearArtistTint();
         if (content is not (HubArtistDetailsPage or AlbumDetailsPage)) ClearAdaptiveTheme();
-        ShowChrome(homeVisible: false, showHubTitle: content is not (HubArtistDetailsPage or AlbumDetailsPage or HubPlaylistDetailsPage or HubSearchPage));
+        SetEmptyAwareContent(content);
+        hubTitleAllowed = content is not (HubArtistDetailsPage or AlbumDetailsPage or HubPlaylistDetailsPage or HubSearchPage);
+        ShowChrome(homeVisible: false, showHubTitle: hubTitleAllowed);
+        UpdateHubTitleVisibility();
         UpdateBackButton();
         PlayPageTransition(content, forward);
     }
@@ -645,6 +677,7 @@ public sealed partial class ContentHubView : UserControl
     {
         HomeContent.Visibility = homeVisible ? Visibility.Visible : Visibility.Collapsed;
         HubFrame.Visibility = homeVisible ? Visibility.Collapsed : Visibility.Visible;
+        hubTitleAllowed = showHubTitle;
         HubTitle.Visibility = showHubTitle ? Visibility.Visible : Visibility.Collapsed;
     }
 

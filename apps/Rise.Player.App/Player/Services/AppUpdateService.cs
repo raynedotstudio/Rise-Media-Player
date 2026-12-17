@@ -19,10 +19,10 @@ internal static class AppUpdateService
         if (!NetworkStatus.HasInternetAccess()) return null;
         try
         {
-            using var http = new System.Net.Http.HttpClient();
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("RiseMediaPlayer");
-            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-            using var response = await http.GetAsync(LatestReleaseUrl);
+            using var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, LatestReleaseUrl);
+            request.Headers.UserAgent.ParseAdd("RiseMediaPlayer");
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using var response = await StreamingHttp.Shared.SendAsync(request);
             if (!response.IsSuccessStatusCode) return null;
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var root = doc.RootElement;

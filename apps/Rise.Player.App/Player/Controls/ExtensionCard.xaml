@@ -2,14 +2,15 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
-    xmlns:vm="using:Rise.App.Player.ViewModels">
+    xmlns:vm="using:Rise.App.Player.ViewModels"
+    xmlns:playerctl="using:Rise.App.Player.Controls">
 
     <controls:SettingsExpander Header="{x:Bind Item.Name, Mode=OneWay}" Description="{x:Bind Item.Version, Mode=OneWay}" HeaderIcon="{x:Bind HeaderIconFor(Item), Mode=OneWay}">
 
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <playerctl:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
             <Button x:Uid="Settings_InstallExtensionButton" Click="OnInstallClick" Visibility="{x:Bind Item.InstallVisibility, Mode=OneWay}" />
             <Button x:Uid="Settings_RemoveExtensionButton" Click="OnRemoveClick" Visibility="{x:Bind RemoveButtonVisibility}" />
-        </StackPanel>
+        </playerctl:WrapPanel>
         <controls:SettingsExpander.Items>
             <controls:SettingsCard x:Uid="Settings_ExtensionId">
                 <TextBlock Text="{x:Bind Item.Id, Mode=OneWay}" IsTextSelectionEnabled="True" />

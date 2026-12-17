@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Rise.Lyrics;
@@ -13,6 +14,7 @@ internal sealed class LyricsLoader
     internal const string LrclibSource = "LRCLIB";
 
     private int version;
+    private CancellationTokenSource? activeLoad;
     private IReadOnlyList<LyricLine> lines = Array.Empty<LyricLine>();
     private IReadOnlyList<LyricLineDto> displayLines = Array.Empty<LyricLineDto>();
     private string source = "";
@@ -39,44 +41,63 @@ internal sealed class LyricsLoader
     internal async Task<LyricsStateDto> LoadAsync(LoadRequest request)
     {
         var token = ++version;
-        lines = Array.Empty<LyricLine>();
-        source = submitter = submitterKeyId = videoId = "";
-
-        var local = await Task.Run(() => LyricFileReader.Load(request.Path));
-        if (token != version) return Snapshot();
-        lines = local;
-
-        var untimedOnly = request.InternetUntimed && lines.Count > 0 && !lines.Any(l => l.HasTimestamp);
-        var needsOnline = lines.Count == 0 || untimedOnly;
-        if (needsOnline && request.InternetFallback && !string.IsNullOrWhiteSpace(request.Title))
+        var previous = activeLoad;
+        var cts = new CancellationTokenSource();
+        activeLoad = cts;
+        try { previous?.Cancel(); } catch (ObjectDisposedException) { }
+        var ct = cts.Token;
+        try
         {
-            // Untimed text is replaced, not kept as a fallback, so it is dropped before the online lookup.
-            if (untimedOnly) lines = Array.Empty<LyricLine>();
-            try
-            {
-                await FetchOnlineAsync(request);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Online lyrics failed: {ex}");
-            }
-            if (token != version) return Snapshot();
-        }
+            lines = Array.Empty<LyricLine>();
+            source = submitter = submitterKeyId = videoId = "";
 
-        displayLines = BuildDisplayLines(request);
-        return Snapshot();
+            var local = await Task.Run(() => LyricFileReader.Load(request.Path));
+            if (token != version || ct.IsCancellationRequested) return Snapshot();
+            lines = local;
+
+            var untimedOnly = request.InternetUntimed && lines.Count > 0 && !lines.Any(l => l.HasTimestamp);
+            var needsOnline = lines.Count == 0 || untimedOnly;
+            if (needsOnline && request.InternetFallback && !string.IsNullOrWhiteSpace(request.Title))
+            {
+                // Untimed text is replaced, not kept as a fallback, so it is dropped before the online lookup.
+                if (untimedOnly) lines = Array.Empty<LyricLine>();
+                try
+                {
+                    await FetchOnlineAsync(request, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return Snapshot();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Online lyrics failed: {ex}");
+                }
+                if (token != version || ct.IsCancellationRequested) return Snapshot();
+            }
+
+            displayLines = BuildDisplayLines(request);
+            return Snapshot();
+        }
+        finally
+        {
+            if (ReferenceEquals(activeLoad, cts)) activeLoad = null;
+            cts.Dispose();
+        }
     }
 
     // Tries Unison, then LRCLIB. Sets the source and submitter fields for whichever one returns lyrics.
-    private async Task FetchOnlineAsync(LoadRequest request)
+    private async Task FetchOnlineAsync(LoadRequest request, CancellationToken ct)
     {
-        var duration = await Task.Run(() => LyricFileReader.GetDurationSeconds(request.Path));
+        var duration = await Task.Run(() => LyricFileReader.GetDurationSeconds(request.Path), ct);
 
         if (request.Unison)
         {
-            var plain = await OnlineLyrics.TryFetchPlainAsync(request.Title, request.Artist, request.Album, duration);
+            var plain = await OnlineLyrics.TryFetchPlainAsync(request.Title, request.Artist, request.Album, duration, ct);
+            ct.ThrowIfCancellationRequested();
             var referenceLines = plain?.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
-            var unison = await UnisonLyrics.TryFetchAsync(request.Title, request.Artist, request.Album, referenceLines);
+            var unison = await UnisonLyrics.TryFetchAsync(request.Title, request.Artist, request.Album, referenceLines, ct);
+            ct.ThrowIfCancellationRequested();
             if (unison != null)
             {
                 lines = unison.Lines;
@@ -90,7 +111,8 @@ internal sealed class LyricsLoader
 
         if (request.Lrclib)
         {
-            var online = await OnlineLyrics.TryFetchAsync(request.Title, request.Artist, request.Album, duration);
+            var online = await OnlineLyrics.TryFetchAsync(request.Title, request.Artist, request.Album, duration, ct);
+            ct.ThrowIfCancellationRequested();
             if (online != null)
             {
                 lines = online.Lines;

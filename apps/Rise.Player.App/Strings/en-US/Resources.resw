@@ -157,7 +157,7 @@
     <value>Language</value>
   </data>
   <data name="Settings_Language.Description" xml:space="preserve">
-    <value>Choose the display language. Restart the app to apply.</value>
+    <value>Choose the display language. Restart the app to apply</value>
   </data>
   <data name="Settings_Language_EnGB.Content" xml:space="preserve">
     <value>English (United Kingdom)</value>
@@ -199,7 +199,7 @@
     <value>Notice auto-dismiss</value>
   </data>
   <data name="Settings_NoticeTimeout.Description" xml:space="preserve">
-    <value>Seconds before a notice closes automatically. Set to 0 to keep notices open.</value>
+    <value>Seconds before a notice closes automatically. Set to 0 to keep notices open</value>
   </data>
   <data name="Lyrics_Font_Family.Text" xml:space="preserve">
     <value>Lyrics font</value>
@@ -334,13 +334,13 @@
     <value>Resume automatically</value>
   </data>
   <data name="Settings_AutoResume.Description" xml:space="preserve">
-    <value>Continue files from where you stopped without asking. Off shows a notice with a Resume button instead.</value>
+    <value>Continue files from where you stopped without asking. Off shows a notice with a Resume button instead</value>
   </data>
   <data name="Settings_TrackLanguages.Header" xml:space="preserve">
     <value>Preferred tracks</value>
   </data>
   <data name="Settings_TrackLanguages.Description" xml:space="preserve">
-    <value>Choose the audio and subtitle track that loads automatically, using language codes in order of preference, separated by commas.</value>
+    <value>Choose the audio and subtitle track that loads automatically, using language codes in order of preference, separated by commas</value>
   </data>
   <data name="Settings_PreferredAudioLanguages.Header" xml:space="preserve">
     <value>Preferred audio languages</value>
@@ -601,7 +601,7 @@
     <value>Embed found lyrics into files</value>
   </data>
   <data name="Settings_LyricsEmbed.Description" xml:space="preserve">
-    <value>Save lyrics into the file's tags when the format supports it (MP3, FLAC, OGG, Opus, M4A, MP4). Files with existing lyrics are not changed.</value>
+    <value>Save lyrics into the file's tags when the format supports it (MP3, FLAC, OGG, Opus, M4A, MP4). Files with existing lyrics are not changed</value>
   </data>
   <data name="Settings_SectionAmm.Text" xml:space="preserve">
     <value>Rise Metadata Manager</value>
@@ -1342,7 +1342,7 @@
     <value>Hidden items</value>
   </data>
   <data name="Settings_HiddenItems.Description" xml:space="preserve">
-    <value>Items hidden from the library. Unhide them to show them again.</value>
+    <value>Items hidden from the library. Unhide them to show them again</value>
   </data>
   <data name="Settings_UnhideAllButton.Content" xml:space="preserve">
     <value>Unhide all</value>
@@ -1597,7 +1597,7 @@
     <value>Share all files</value>
   </data>
   <data name="Menu_ShareAppleMusicLink.Text" xml:space="preserve">
-    <value>Apple Music link</value>
+    <value>Apple Music</value>
   </data>
   <data name="Menu_ShareInfo.Text" xml:space="preserve">
     <value>Share info</value>
@@ -1658,49 +1658,49 @@ Album by {1}</value>
     <value>Indexing settings</value>
   </data>
   <data name="Settings_IndexingSettings.Description" xml:space="preserve">
-    <value>Control the caches created while indexing the library.</value>
+    <value>Control the caches created while indexing the library</value>
   </data>
   <data name="Settings_InternetInfo.Header" xml:space="preserve">
     <value>Show extra library information from the internet</value>
   </data>
   <data name="Settings_InternetInfo.Description" xml:space="preserve">
-    <value>Choose which extra details are fetched for artists in your library.</value>
+    <value>Choose which extra details are fetched for artists in your library</value>
   </data>
   <data name="Settings_ArtistInfo.Header" xml:space="preserve">
     <value>Show artist info</value>
   </data>
   <data name="Settings_ArtistInfo.Description" xml:space="preserve">
-    <value>Fetch artist biographies from the online service.</value>
+    <value>Fetch artist biographies from the online service</value>
   </data>
   <data name="Settings_AlbumInfo.Header" xml:space="preserve">
     <value>Show album info</value>
   </data>
   <data name="Settings_AlbumInfo.Description" xml:space="preserve">
-    <value>Fetch album notes from the online service.</value>
+    <value>Fetch album notes from the online service</value>
   </data>
   <data name="Settings_SimilarArtists.Header" xml:space="preserve">
     <value>Show similar artists not in my library</value>
   </data>
   <data name="Settings_SimilarArtists.Description" xml:space="preserve">
-    <value>Fetch names of related artists you don't have yet. When off, only artists in your library are shown.</value>
+    <value>Fetch names of related artists you don't have yet. When off, only artists in your library are shown</value>
   </data>
   <data name="Settings_InternetArtistArt.Header" xml:space="preserve">
     <value>Get artist art from the internet</value>
   </data>
   <data name="Settings_InternetArtistArt.Description" xml:space="preserve">
-    <value>Download artist pictures from online sources when no local artwork is available. Artist names are sent to the online service.</value>
+    <value>Download artist pictures from online sources when no local artwork is available. Artist names are sent to the online service</value>
   </data>
   <data name="Settings_CacheArtistArt.Header" xml:space="preserve">
     <value>Cache artist art and logos</value>
   </data>
   <data name="Settings_CacheArtistArt.Description" xml:space="preserve">
-    <value>Save downloaded artist art to disk so it isn't fetched again.</value>
+    <value>Save downloaded artist art to disk so it isn't fetched again</value>
   </data>
   <data name="Settings_AnimatedArt.Header" xml:space="preserve">
     <value>Animated album and artist art</value>
   </data>
   <data name="Settings_AnimatedArt.Description" xml:space="preserve">
-    <value>Play Apple Music animated covers and artist header videos when available.</value>
+    <value>Play Apple Music animated covers and artist header videos when available</value>
   </data>
   <data name="Settings_ClearArtistArtCache.Header" xml:space="preserve">
     <value>Clear artist art cache</value>
@@ -1712,7 +1712,7 @@ Album by {1}</value>
     <value>Cache album art</value>
   </data>
   <data name="Settings_CacheAlbumArt.Description" xml:space="preserve">
-    <value>Save album art extracted from files to disk so it isn't read again.</value>
+    <value>Save album art extracted from files to disk so it isn't read again</value>
   </data>
   <data name="Settings_ClearAlbumArtCache.Header" xml:space="preserve">
     <value>Clear album art cache</value>
@@ -1724,7 +1724,7 @@ Album by {1}</value>
     <value>Cache video thumbnails</value>
   </data>
   <data name="Settings_CacheVideoThumbnails.Description" xml:space="preserve">
-    <value>Save video thumbnails to disk so they aren't generated again.</value>
+    <value>Save video thumbnails to disk so they aren't generated again</value>
   </data>
   <data name="Settings_ClearVideoThumbnailsCache.Header" xml:space="preserve">
     <value>Clear video thumbnail cache</value>
@@ -2744,25 +2744,25 @@ Album by {1}</value>
     <value>On-screen controls</value>
   </data>
   <data name="Settings_OnScreenControls.Description" xml:space="preserve">
-    <value>Show and hide the now-playing bar, and customise its layout.</value>
+    <value>Show and hide the now-playing bar, and customise its layout</value>
   </data>
   <data name="Settings_ShowControlsWhenPaused.Header" xml:space="preserve">
     <value>Show controls when paused</value>
   </data>
   <data name="Settings_ShowControlsWhenPaused.Description" xml:space="preserve">
-    <value>Keep the on-screen controls visible while playback is paused.</value>
+    <value>Keep the on-screen controls visible while playback is paused</value>
   </data>
   <data name="Settings_StartInContentHub.Header" xml:space="preserve">
     <value>Start in content hub</value>
   </data>
   <data name="Settings_StartInContentHub.Description" xml:space="preserve">
-    <value>Open the content hub instead of the player when the app starts.</value>
+    <value>Open the content hub instead of the player when the app starts</value>
   </data>
   <data name="Settings_DismissControlsAfter.Header" xml:space="preserve">
     <value>Dismiss controls after</value>
   </data>
   <data name="Settings_DismissControlsAfter.Description" xml:space="preserve">
-    <value>How long the on-screen controls stay up after your last interaction.</value>
+    <value>How long the on-screen controls stay up after your last interaction</value>
   </data>
   <data name="Settings_DismissNever.Content" xml:space="preserve">
     <value>Never</value>
@@ -2783,7 +2783,7 @@ Album by {1}</value>
     <value>Customise controls</value>
   </data>
   <data name="Settings_CustomiseControls.Description" xml:space="preserve">
-    <value>Arrange the buttons on the now-playing bar and choose what it shows.</value>
+    <value>Arrange the buttons on the now-playing bar and choose what it shows</value>
   </data>
   <data name="Settings_CustomiseControlsButton.Content" xml:space="preserve">
     <value>Customise controls</value>
@@ -2813,19 +2813,19 @@ Album by {1}</value>
     <value>Time on the seek bar</value>
   </data>
   <data name="Settings_TimeOnSeekBar.Description" xml:space="preserve">
-    <value>Shows elapsed or remaining time on the left of the seek bar and the total on the right.</value>
+    <value>Shows elapsed or remaining time on the left of the seek bar and the total on the right</value>
   </data>
   <data name="Settings_ShuffleRepeatInQueue.Header" xml:space="preserve">
     <value>Show shuffle and repeat in queue</value>
   </data>
   <data name="Settings_ShuffleRepeatInQueue.Description" xml:space="preserve">
-    <value>When off, shuffle and repeat move to the now-playing bar, where you can place them with the other controls.</value>
+    <value>When off, shuffle and repeat move to the now-playing bar, where you can place them with the other controls</value>
   </data>
   <data name="Settings_ControlsPreset.Header" xml:space="preserve">
     <value>Preset</value>
   </data>
   <data name="Settings_ControlsPreset.Description" xml:space="preserve">
-    <value>Default is the built-in layout. Custom keeps your changes, saved as you make them.</value>
+    <value>Default is the built-in layout. Custom keeps your changes, saved as you make them</value>
   </data>
   <data name="Settings_VolumeBoost.Header" xml:space="preserve">
     <value>Volume boost</value>
@@ -2854,4 +2854,121 @@ Album by {1}</value>
   <data name="Library_RemoveFolder.Text" xml:space="preserve">
     <value>Remove folder</value>
   </data>
-</root>
+  <data name="Menu_ChangeCover.Text" xml:space="preserve">
+    <value>Change cover</value>
+  </data>
+  <data name="Menu_RemoveCover.Text" xml:space="preserve">
+    <value>Remove custom cover</value>
+  </data>
+  <data name="Menu_SharePlaylistInfo.Text" xml:space="preserve">
+    <value>Share playlist info</value>
+  </data>
+  <data name="Menu_SharePlaylistFile.Text" xml:space="preserve">
+    <value>Share playlist file</value>
+  </data>
+  <data name="Share_PlaylistInfo.Text" xml:space="preserve">
+    <value>{0} ({1} tracks)</value>
+  </data>
+  <data name="Hub_CardSize_Small.Text" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="Hub_CardSize_Medium.Text" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Hub_CardSize_Large.Text" xml:space="preserve">
+    <value>Large</value>
+  </data>  <data name="Onboarding_StepCounter.Text" xml:space="preserve">
+    <value>Step {0} of {1}</value>
+  </data>
+  <data name="Onboarding_GetStarted.Content" xml:space="preserve">
+    <value>Get started</value>
+  </data>
+  <data name="Onboarding_Feature_Library_Title.Text" xml:space="preserve">
+    <value>Your media, organised</value>
+  </data>
+  <data name="Onboarding_Feature_Library_Description.Text" xml:space="preserve">
+    <value>Songs, albums, artists, genres and videos are indexed automatically from your folders.</value>
+  </data>
+  <data name="Onboarding_Feature_Streaming_Title.Text" xml:space="preserve">
+    <value>Links and streams</value>
+  </data>
+  <data name="Onboarding_Feature_Streaming_Description.Text" xml:space="preserve">
+    <value>Paste a link from Apple Music, Spotify or YouTube, or open any direct stream.</value>
+  </data>
+  <data name="Onboarding_Feature_Extensions_Title.Text" xml:space="preserve">
+    <value>Make it yours</value>
+  </data>
+  <data name="Onboarding_Feature_Extensions_Description.Text" xml:space="preserve">
+    <value>Add lyrics, visualisers and more with extensions from the built-in catalogue.</value>
+  </data>
+  <data name="Onboarding_KeySettings_Description.Text" xml:space="preserve">
+    <value>Tune how Rise looks and behaves. You can change these later in Settings.</value>
+  </data>
+  <data name="Onboarding_AddMedia_FolderCount_One.Text" xml:space="preserve">
+    <value>1 folder ready to index</value>
+  </data>
+  <data name="Onboarding_AddMedia_FolderCount_Many.Text" xml:space="preserve">
+    <value>{0} folders ready to index</value>
+  </data>
+  <data name="Onboarding_Extensions_Loading.Text" xml:space="preserve">
+    <value>Loading extensions…</value>
+  </data>
+  <data name="Onboarding_Extensions_None_Installed.Text" xml:space="preserve">
+    <value>No extensions installed yet. You can add them later from Settings.</value>
+  </data>
+  <data name="Onboarding_Extensions_Installed_One.Text" xml:space="preserve">
+    <value>1 extension installed</value>
+  </data>
+  <data name="Onboarding_Extensions_Installed_Many.Text" xml:space="preserve">
+    <value>{0} extensions installed</value>
+  </data>  <data name="HubMediaBar_Close.AutomationProperties.Name" xml:space="preserve">
+    <value>Close media</value>
+  </data>
+  <data name="HubMediaBar_Close.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close media</value>
+  </data>
+  <data name="PlaylistDescription_Placeholder.Text" xml:space="preserve">
+    <value>What is this playlist about?</value>
+  </data>
+  <data name="Playlists_DescriptionTitle.Text" xml:space="preserve">
+    <value>Edit description</value>
+  </data>
+  <data name="Playlists_DescriptionSave.Text" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Menu_EditDescription.Text" xml:space="preserve">
+    <value>Edit description</value>
+  </data>
+  <data name="Menu_ShareLink.Text" xml:space="preserve">
+    <value>Share link</value>
+  </data>
+  <data name="Menu_ShareSpotifyLink.Text" xml:space="preserve">
+    <value>Spotify</value>
+  </data>
+  <data name="Menu_ShareYouTubeMusicLink.Text" xml:space="preserve">
+    <value>YouTube Music</value>
+  </data>
+  <data name="Hub_Toggle_Thumbnail" xml:space="preserve">
+    <value>Thumbnail</value>
+  </data>
+  <data name="Hub_Toggle_Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Settings_StreamingYtDlpInfo.Title" xml:space="preserve">
+    <value>yt-dlp is needed for streaming</value>
+  </data>
+  <data name="Settings_StreamingYtDlpInfo.Message" xml:space="preserve">
+    <value>Install yt-dlp and make sure it is on your PATH so links and online streams can play</value>
+  </data>
+  <data name="Settings_GetYtDlpButton.Content" xml:space="preserve">
+    <value>Get yt-dlp</value>
+  </data>
+  <data name="Settings_EnableStreaming.Header" xml:space="preserve">
+    <value>Enable streaming</value>
+  </data>
+  <data name="Settings_EnableStreaming.Description" xml:space="preserve">
+    <value>Allow links to Apple Music, Spotify and YouTube Music, and online stream playback</value>
+  </data>
+  <data name="Vm_Streaming_Disabled.Text" xml:space="preserve">
+    <value>Streaming is turned off. Turn it on in Settings, Playback, Streaming.</value>
+  </data></root>

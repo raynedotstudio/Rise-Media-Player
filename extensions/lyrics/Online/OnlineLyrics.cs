@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Rise.Lyrics.Online;
 
@@ -26,17 +27,17 @@ public static class OnlineLyrics
 
     // Returns LRCLIB's plain (unsynced) lyrics for the track, which keep the spaces between words. Used as a spacing reference.
     // durationSeconds is optional; LRCLIB uses it to pick the closest match when given.
-    public static async Task<string?> TryFetchPlainAsync(string title, string artist, string album, int durationSeconds = 0)
+    public static async Task<string?> TryFetchPlainAsync(string title, string artist, string album, int durationSeconds = 0, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
         if (!NetworkStatus.HasInternetAccess()) return null;
 
         try
         {
-            using var response = await Http.GetAsync(BuildUrl(title, artist, album, durationSeconds));
+            using var response = await Http.GetAsync(BuildUrl(title, artist, album, durationSeconds), cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
 
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
             var root = doc.RootElement;
             return root.TryGetProperty("plainLyrics", out var plain) && plain.ValueKind == JsonValueKind.String
                 ? plain.GetString()
@@ -49,17 +50,17 @@ public static class OnlineLyrics
     }
 
     // durationSeconds is optional; LRCLIB uses it to pick the closest match when given.
-    public static async Task<Result?> TryFetchAsync(string title, string artist, string album, int durationSeconds = 0)
+    public static async Task<Result?> TryFetchAsync(string title, string artist, string album, int durationSeconds = 0, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
         if (!NetworkStatus.HasInternetAccess()) return null;
 
         try
         {
-            using var response = await Http.GetAsync(BuildUrl(title, artist, album, durationSeconds));
+            using var response = await Http.GetAsync(BuildUrl(title, artist, album, durationSeconds), cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
 
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
             var root = doc.RootElement;
             if (root.TryGetProperty("instrumental", out var instrumental) && instrumental.ValueKind == JsonValueKind.True)
                 return null;

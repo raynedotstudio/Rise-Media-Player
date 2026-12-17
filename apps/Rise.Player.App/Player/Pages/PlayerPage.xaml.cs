@@ -45,6 +45,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
     private bool controlsHiding;
     private Point lastPointer;
     private double lastCompactTargetY = double.NaN;
+    private PlayerPageMetrics pageMetrics;
+    private bool hasAppliedMetrics;
 
     public PlayerViewModel ViewModel { get; }
     internal bool ControlsRevealed { get; private set; } = true;
@@ -94,6 +96,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             UpdateControls();
         };
         WindowLayout.ActualThemeChanged += (_, _) => UpdatePanelBackgrounds();
+        WindowLayout.SizeChanged += (_, _) => ApplyResponsiveLayout();
         WindowLayout.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnWindowPointerPressed), true);
         SeekBar.ScrubTooltipRequested += (_, args) => OnScrubTooltipRequested(args);
         timer = DispatcherQueue.CreateTimer();
@@ -111,8 +114,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         ViewModel.QueueChanged += (_, _) => OnQueueRefreshed();
         ViewModel.ControlsVisibilityChanged += (_, _) => UpdateControls();
         ViewModel.QueueShuffleChanging += (_, _) => AnimateQueueShuffle();
-        WindowLayout.SizeChanged += (_, _) => { UpdateVideoBounds(); UpdateMusicNowPlayingShift(); };
         MediaSpace.SizeChanged += (_, _) => { UpdateVideoBounds(); UpdateControls(); };
+        Root.SizeChanged += (_, _) => ApplyResponsiveLayout();
         Root.LayoutUpdated += (_, _) => UpdateVideoBounds();
         VideoView.AddHandler(UIElement.RightTappedEvent, new RightTappedEventHandler(OnVideoRightTapped), true);
         VideoView.AddHandler(UIElement.TappedEvent, new TappedEventHandler(OnVideoTapped), true);
@@ -124,10 +127,10 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         VideoArea.PointerWheelChanged += OnSphericalPointerWheel;
         foreach (var flyout in menus.Flyouts) TrackFlyout(flyout);
         TrackFlyout(OpenFilesFlyout);
-        Root.SizeChanged += (_, _) => UpdateMusicNowPlayingShift();
         // The toolkit splitter has no drag-complete event, so save when the pointer is released over it.
         PanelSplitter.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => sidebarColumn.RememberWidth()), handledEventsToo: true);
         PanelSplitter.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) => sidebarColumn.RememberWidth()), handledEventsToo: true);
+        ApplyResponsiveLayout();
         UpdateControls();
     }
 
@@ -149,8 +152,44 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         SecondarySubtitleOverlayText.Foreground = SubtitleOverlayText.Foreground;
         SubtitleOverlay.Padding = new Thickness(style.Padding);
         SubtitleOverlay.CornerRadius = new CornerRadius(style.CornerRadius);
-        SubtitleOverlay.Margin = new Thickness(24, 0, 24, style.BottomMargin);
+        UpdateSubtitleOverlayMargin(style);
         SubtitleOverlay.Background = SubtitleStyling.BoxBackground(style);
+    }
+
+    private void UpdateSubtitleOverlayMargin(PlayerSettings.SubtitleStyle style)
+    {
+        var side = hasAppliedMetrics ? pageMetrics.SubtitleSideMargin : 24;
+        SubtitleOverlay.Margin = new Thickness(side, 0, side, style.BottomMargin);
+    }
+
+    // Keeps the player chrome, artwork and overlays inside the content column at every window size.
+    private void ApplyResponsiveLayout()
+    {
+        if (WindowLayout.ActualWidth <= 0 || WindowLayout.XamlRoot is null) return;
+        var columnWidth = WindowLayout.ColumnDefinitions[0].ActualWidth;
+        var metrics = ResponsiveLayout.ForPlayerPage(WindowLayout.ActualWidth, columnWidth);
+        if (hasAppliedMetrics && metrics == pageMetrics) return;
+        pageMetrics = metrics;
+        hasAppliedMetrics = true;
+
+        ViewModel?.SetCompactLayout(metrics.CompactLayout);
+
+        var padding = new Thickness(metrics.PagePadding);
+        if (Root.Padding != padding) Root.Padding = padding;
+        var controlsPadding = new Thickness(metrics.ControlsPadding);
+        if (ControlsSurface.Padding != controlsPadding) ControlsSurface.Padding = controlsPadding;
+        var overlayMargin = new Thickness(metrics.HorizontalMargin, 0, metrics.HorizontalMargin, 0);
+        if (PlayerOverlays.Margin != overlayMargin) PlayerOverlays.Margin = overlayMargin;
+        var cardMargin = new Thickness(metrics.CardMargin);
+        if (CompactTrackCard.Margin != cardMargin) CompactTrackCard.Margin = cardMargin;
+        var musicMargin = new Thickness(metrics.MusicMargin);
+        if (MusicNowPlaying.Margin != musicMargin) MusicNowPlaying.Margin = musicMargin;
+        var introMargin = new Thickness(0, 0, metrics.CompactLayout ? 8 : 24, 22);
+        if (SkipIntroButton.Margin != introMargin) SkipIntroButton.Margin = introMargin;
+
+        UpdateSubtitleOverlayMargin(ViewModel?.CurrentSubtitleStyle ?? PlayerSettings.SubtitleStyle.Default);
+        UpdateVideoBounds();
+        UpdateMusicNowPlayingShift();
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs args)
@@ -166,6 +205,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         {
             if (ViewModel.HasMedia) { timer.Start(); hoverTimer.Start(); RecordInteraction(); } else { timer.Stop(); hoverTimer.Stop(); }
             if (!ViewModel.HasMedia) { menus.Hide(); _ = ViewModel.RefreshDiscAvailabilityAsync(); }
+            UpdateWaveformAnimation();
         }
         if (args.PropertyName is nameof(PlayerViewModel.IsImmersive) or nameof(PlayerViewModel.IsVisualising))
         {
@@ -195,6 +235,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             }
             UpdateControls();
             UpdateMusicNowPlayingShift();
+            UpdateWaveformAnimation();
         }
         if (args.PropertyName == nameof(PlayerViewModel.ShowLyrics))
         {
@@ -210,11 +251,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             or nameof(PlayerViewModel.VisualiserMode) or nameof(PlayerViewModel.IsVisualising)
             or nameof(PlayerViewModel.IsPlaying))
         {
-            if (args.PropertyName == nameof(PlayerViewModel.IsPlaying))
-            {
-                if (ViewModel.IsPlaying) StartWaveformAnimation();
-                else StopWaveformAnimation();
-            }
+            if (args.PropertyName == nameof(PlayerViewModel.IsPlaying)) UpdateWaveformAnimation();
             UpdateControls();
             UpdatePanelBackgrounds();
             UpdateMusicNowPlayingShift();
@@ -240,8 +277,8 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private static void SetSquareSize(FrameworkElement element, double size)
     {
-        element.Width = size;
-        element.Height = size;
+        if (Math.Abs(element.Width - size) > 0.5) element.Width = size;
+        if (Math.Abs(element.Height - size) > 0.5) element.Height = size;
     }
 
     private void UpdatePanelBackgrounds()
@@ -268,6 +305,7 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void UpdateVideoBounds()
     {
+        if (MediaSpace.XamlRoot is null || WindowLayout.XamlRoot is null) return;
         var margin = new Thickness(0);
         if (!ViewModel.IsImmersive)
         {
@@ -279,13 +317,13 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         Grid.SetRow(VideoArea, 0);
         Grid.SetRowSpan(VideoArea, 2);
         if (VideoArea.Margin != margin) VideoArea.Margin = margin;
-        var sizes = PlayerArtworkSizing.Calculate(WindowLayout.ActualWidth, WindowLayout.ActualHeight);
-        SetSquareSize(MusicArtworkFrame, sizes.Artwork);
-        SetSquareSize(MusicArtwork, sizes.Artwork);
-        MusicInfoPanel.MaxWidth = sizes.InfoMaxWidth;
+        var columnWidth = Math.Max(0, WindowLayout.ColumnDefinitions[0].ActualWidth);
+        var contentWidth = Math.Max(0, columnWidth - Root.Padding.Left - Root.Padding.Right);
+        var sizes = PlayerArtworkSizing.Calculate(contentWidth, WindowLayout.ActualHeight);
         SetSquareSize(CompactArtworkFrame, sizes.CompactArtwork);
         SetSquareSize(CompactArtwork, sizes.CompactArtwork);
-        CompactTrackCard.MaxWidth = sizes.CompactCardMaxWidth;
+        var cardMargin = hasAppliedMetrics ? pageMetrics.CardMargin : 20;
+        CompactTrackCard.MaxWidth = Math.Max(140, Math.Min(sizes.CompactCardMaxWidth, columnWidth - cardMargin * 2));
     }
 
     private void UpdateHover()
@@ -692,6 +730,13 @@ public sealed partial class PlayerPage : UserControl, IDisposable
 
     private void StopWaveformAnimation() => queueAnimator?.StopWaveform();
 
+    // The waveform lives in the queue panel, so it only ticks while that panel is open and media is playing.
+    private void UpdateWaveformAnimation()
+    {
+        if (ViewModel.HasMedia && ViewModel.IsPlaying && ViewModel.ShowQueue) StartWaveformAnimation();
+        else StopWaveformAnimation();
+    }
+
     private void OnPlaybackEnded(object? sender, EventArgs args)
     {
         touchControls = true;
@@ -967,16 +1012,18 @@ public sealed partial class PlayerPage : UserControl, IDisposable
             return;
         }
 
-        var winW = Root.ActualWidth > 0 ? Root.ActualWidth : (WindowLayout.ActualWidth > 0 ? WindowLayout.ActualWidth : 1000);
+        var columnWidth = WindowLayout.ColumnDefinitions[0].ActualWidth;
+        if (columnWidth <= 0) columnWidth = Root.ActualWidth > 0 ? Root.ActualWidth : (WindowLayout.ActualWidth > 0 ? WindowLayout.ActualWidth : 1000);
         var winH = WindowLayout.ActualHeight > 0 ? WindowLayout.ActualHeight : 700;
-        var leftAreaWidth = Math.Max(96, winW - 48);
+        var musicMargin = hasAppliedMetrics ? pageMetrics.MusicMargin : 24;
+        var leftAreaWidth = Math.Max(0, columnWidth - musicMargin * 2);
         var controlsH = ControlsSurface.Visibility == Visibility.Visible
             ? (ControlsSurface.ActualHeight > 0 ? ControlsSurface.ActualHeight : 116)
             : 24;
         var availableH = Math.Max(96, winH - controlsH - 64);
 
         MusicInfoPanel.Visibility = Visibility.Visible;
-        MusicInfoPanel.MaxWidth = 520;
+        MusicInfoPanel.MaxWidth = leftAreaWidth;
         MusicInfoPanel.Measure(new Windows.Foundation.Size(double.PositiveInfinity, availableH));
         var naturalInfoWidth = MusicInfoPanel.DesiredSize.Width;
         MusicInfoPanel.MaxWidth = leftAreaWidth;

@@ -6,7 +6,7 @@ namespace Rise.Library;
 /// Scans library folders for supported media files and caches the results on disk.
 /// Has no dependency on the host application so it can be used by content hub extensions.
 /// </summary>
-public sealed class LibraryIndexer
+public sealed class LibraryIndexer : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -22,6 +22,7 @@ public sealed class LibraryIndexer
 
     private readonly string _cachePath;
     private readonly IReadOnlySet<string> _extensions;
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private IReadOnlyList<SkippedFile> skipped = Array.Empty<SkippedFile>();
     private readonly object _watchLock = new();
     private readonly List<FileSystemWatcher> _watchers = new();
@@ -169,6 +170,7 @@ public sealed class LibraryIndexer
     public async Task RefreshAsync(IEnumerable<string> folders, CancellationToken cancellationToken = default)
     {
         var folderList = folders.ToArray();
+        await _refreshGate.WaitAsync(cancellationToken);
         IsIndexing = true;
         IndexingStarted?.Invoke(this, EventArgs.Empty);
         try
@@ -191,9 +193,12 @@ public sealed class LibraryIndexer
         finally
         {
             IsIndexing = false;
+            _refreshGate.Release();
             IndexingFinished?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    public void Dispose() => StopWatching();
 
     private readonly record struct ScanResult(List<IndexedMediaItem> Items, List<SkippedFile> Skipped, bool Changed);
 
@@ -203,58 +208,64 @@ public sealed class LibraryIndexer
         IReadOnlyDictionary<string, SkippedFile> previousSkipped,
         CancellationToken cancellationToken)
     {
-        var results = new List<IndexedMediaItem>();
-        var skippedNow = new List<SkippedFile>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var changed = false;
+        var files = new List<FileInfo>();
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            ReturnSpecialDirectories = false
+        };
 
         foreach (var folder in folders)
         {
             if (!Directory.Exists(folder)) continue;
-
-            var options = new EnumerationOptions
-            {
-                RecurseSubdirectories = true,
-                IgnoreInaccessible = true,
-                ReturnSpecialDirectories = false
-            };
-
             foreach (var file in Directory.EnumerateFiles(folder, "*", options))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-
                 var extension = Path.GetExtension(file);
                 if (!_extensions.Contains(extension) || !TagLibExtensions.Contains(extension) || !seen.Add(file)) continue;
-
-                var info = new FileInfo(file);
-                if (previous.TryGetValue(file, out var cached) &&
-                    cached.SizeBytes == info.Length &&
-                    cached.Modified == info.LastWriteTimeUtc)
-                {
-                    results.Add(cached);
-                    continue;
-                }
-
-                if (previousSkipped.TryGetValue(file, out var skip) &&
-                    skip.SizeBytes == info.Length &&
-                    skip.Modified == info.LastWriteTimeUtc)
-                {
-                    skippedNow.Add(skip);
-                    continue;
-                }
-
-                changed = true;
-                var item = ReadItem(info);
-                if (item is not null) results.Add(item);
-                else skippedNow.Add(new SkippedFile(file, info.Length, info.LastWriteTimeUtc));
+                files.Add(new FileInfo(file));
             }
         }
 
-        // A file that disappeared or left the folders counts as a change.
-        if (!changed && (results.Count + skippedNow.Count) != (previous.Count + previousSkipped.Count)) changed = true;
+        var results = new System.Collections.Concurrent.ConcurrentBag<IndexedMediaItem>();
+        var skippedNow = new System.Collections.Concurrent.ConcurrentBag<SkippedFile>();
+        var changed = 0;
+        var degree = Math.Clamp(Environment.ProcessorCount, 2, 8);
+        Parallel.ForEach(files, new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = degree }, info =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (previous.TryGetValue(info.FullName, out var cached) &&
+                cached.SizeBytes == info.Length &&
+                cached.Modified == info.LastWriteTimeUtc)
+            {
+                results.Add(cached);
+                return;
+            }
 
-        results.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        return new ScanResult(results, skippedNow, changed);
+            if (previousSkipped.TryGetValue(info.FullName, out var skip) &&
+                skip.SizeBytes == info.Length &&
+                skip.Modified == info.LastWriteTimeUtc)
+            {
+                skippedNow.Add(skip);
+                return;
+            }
+
+            Interlocked.Exchange(ref changed, 1);
+            var item = ReadItem(info);
+            if (item is not null) results.Add(item);
+            else skippedNow.Add(new SkippedFile(info.FullName, info.Length, info.LastWriteTimeUtc));
+        });
+
+        var resultItems = results.ToList();
+        var skippedList = skippedNow.ToList();
+        // A file that disappeared or left the folders counts as a change.
+        var hasChanges = changed == 1 || (resultItems.Count + skippedList.Count) != (previous.Count + previousSkipped.Count);
+
+        resultItems.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        skippedList.Sort((a, b) => string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase));
+        return new ScanResult(resultItems, skippedList, hasChanges);
     }
 
     // Returns null for files TagLib cannot read, so they are left out of the library.

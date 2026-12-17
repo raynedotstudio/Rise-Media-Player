@@ -90,6 +90,8 @@
     VerticalAlignment="Top"
     FontSize="{StaticResource HubTitleFontSize}"
     FontWeight="SemiBold"
+    TextTrimming="CharacterEllipsis"
+    HorizontalAlignment="Stretch"
     OpticalMarginAlignment="TrimSideBearings"
     AutomationProperties.HeadingLevel="Level1" />
                         <Grid>

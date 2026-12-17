@@ -28,7 +28,7 @@ internal sealed class TaskbarThumbnailToolbar : IDisposable
     private bool isPlaying;
     private bool hasMedia;
     private bool added;
-    private readonly System.Collections.Generic.List<IntPtr> icons = new();
+    private readonly System.Collections.Generic.Dictionary<(char Glyph, uint Rgb), IntPtr> iconCache = new();
     private bool disposed;
 
     public TaskbarThumbnailToolbar(IntPtr hwnd, Action<TransportCommand> onCommand)
@@ -45,6 +45,7 @@ internal sealed class TaskbarThumbnailToolbar : IDisposable
     public void SetPlaying(bool playing, bool mediaLoaded)
     {
         if (disposed || taskbar == null) return;
+        if (added && isPlaying == playing && hasMedia == mediaLoaded) return;
         isPlaying = playing;
         hasMedia = mediaLoaded;
         if (!added && !mediaLoaded) return;
@@ -65,8 +66,6 @@ internal sealed class TaskbarThumbnailToolbar : IDisposable
         {
             taskbar.ThumbBarUpdateButtons(hwnd, (uint)buttons.Length, buttons);
         }
-        foreach (var icon in icons) DestroyIcon(icon);
-        icons.Clear();
     }
 
     private static bool IsLightTaskbar()
@@ -79,8 +78,12 @@ internal sealed class TaskbarThumbnailToolbar : IDisposable
 
     private THUMBBUTTON Button(int id, string tip, char glyph, uint rgb)
     {
-        var icon = TransportGlyphIcons.Create(glyph, rgb);
-        icons.Add(icon);
+        var key = (glyph, rgb);
+        if (!iconCache.TryGetValue(key, out var icon))
+        {
+            icon = TransportGlyphIcons.Create(glyph, rgb);
+            iconCache[key] = icon;
+        }
         return new THUMBBUTTON
         {
             dwMask = THB_ICON | THB_TOOLTIP | THB_FLAGS,
@@ -116,8 +119,8 @@ internal sealed class TaskbarThumbnailToolbar : IDisposable
         RemoveWindowSubclass(hwnd, subclassProc, SubclassId);
         if (taskbar != null) Marshal.ReleaseComObject(taskbar);
         taskbar = null;
-        foreach (var icon in icons) DestroyIcon(icon);
-        icons.Clear();
+        foreach (var icon in iconCache.Values) DestroyIcon(icon);
+        iconCache.Clear();
     }
 
     private delegate IntPtr SubclassProc(IntPtr window, uint msg, IntPtr wParam, IntPtr lParam, IntPtr subclassId, IntPtr refData);

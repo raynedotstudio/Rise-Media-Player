@@ -51,6 +51,8 @@ internal sealed partial class HubMediaBar : UserControl
 
     private void OnNowPlayingClick(object sender, RoutedEventArgs e) => NowPlayingRequested?.Invoke(this, EventArgs.Empty);
 
+    private void OnCloseMediaClick(object sender, RoutedEventArgs e) => ViewModel.CloseMediaCommand.Execute(null);
+
     // Sidebar and options actions live in the full player, so the hub opens now playing with the matching panel.
     private void OnTransportSettingsRequested(object? sender, EventArgs e) => PlayerActionRequested?.Invoke(this, HubPlayerAction.Settings);
 

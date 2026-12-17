@@ -4,6 +4,7 @@
     xmlns:local="using:Rise.App.Player"
     xmlns:app="using:Rise.App"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:playerctl="using:Rise.App.Player.Controls"
     x:Uid="AdvancedConsoleWindow">
 
     <Grid x:Name="RootGrid" KeyDown="OnKeyDown">
@@ -21,7 +22,7 @@
             </controls:TitleBar.Icon>
         </controls:TitleBar>
 
-        <ScrollViewer Grid.Row="1" Padding="36,8,36,24" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="1" Padding="36,8,36,24" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Stretch">
                 <TextBlock x:Uid="Advanced_Title" Style="{ThemeResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
 
@@ -73,7 +74,7 @@
                     <StackPanel Spacing="12">
                         <TextBox x:Uid="Advanced_Property" Text="{x:Bind ViewModel.AdvancedProperty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBox x:Uid="Advanced_Value" Text="{x:Bind ViewModel.AdvancedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <playerctl:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                             <Button Command="{x:Bind ViewModel.ReadAdvancedInputCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE8A5;" />
@@ -86,13 +87,13 @@
                                     <TextBlock x:Uid="Advanced_Set" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </playerctl:WrapPanel>
                     </StackPanel>
                 </Border>
 
                 <Border Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                     <StackPanel Spacing="12">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <playerctl:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                             <Button Command="{x:Bind ViewModel.QueryAdvancedCatalogCommand}" CommandParameter="property-list">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE8A5;" />
@@ -111,7 +112,7 @@
                                     <TextBlock x:Uid="Advanced_Options" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </playerctl:WrapPanel>
                         <TextBox x:Uid="Advanced_Result" Text="{x:Bind ViewModel.AdvancedOutput, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="100" MaxHeight="220" />
                     </StackPanel>
                 </Border>

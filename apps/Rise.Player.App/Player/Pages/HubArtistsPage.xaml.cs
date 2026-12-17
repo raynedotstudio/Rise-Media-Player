@@ -15,7 +15,7 @@ using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
-public sealed partial class HubArtistsPage : UserControl
+public sealed partial class HubArtistsPage : UserControl, IHubEmptyAware
 {
     // Raised when an artist card is clicked or its play button is pressed; the host opens the artist page.
     public event EventHandler<LibraryHubEntry>? ArtistOpened;
@@ -32,6 +32,10 @@ public sealed partial class HubArtistsPage : UserControl
     private bool showTitle = true;
     private bool showTrackCount;
     private bool horizontalCards;
+    private LibraryCardSize cardSize = LibraryCardSize.Medium;
+
+    public bool IsLibraryEmpty => hub.IsEmpty;
+    public event EventHandler? EmptyStateChanged { add => hub.EmptyStateChanged += value; remove => hub.EmptyStateChanged -= value; }
 
     internal HubArtistsPage(IContentHubHost viewModel, IPlayerSettings settings)
     {
@@ -48,8 +52,8 @@ public sealed partial class HubArtistsPage : UserControl
             ZoomedOutList,
             CommandBar,
             IndexingRing,
-            SortByText, 
-            EmptyView);
+            SortByText,
+            emptyView: EmptyView);
         hub.EntriesRefreshed += OnEntriesRefreshed;
         ZoomedInList.ContainerContentChanging += OnArtistContainerContentChanging;
         settings.InternetArtistArtChanged += OnInternetArtistArtChanged;
@@ -79,6 +83,7 @@ public sealed partial class HubArtistsPage : UserControl
         flyout.Items.Add(new MenuFlyoutSeparator());
         var tracks = LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_NumberOfTracks"), showTrackCount, value => showTrackCount = value, ApplyAllCards);
         flyout.Items.Add(tracks);
+        LibraryHubController.AddCardSizeOptions(flyout, () => cardSize, value => { cardSize = value; ApplyAllCards(); });
 
         return flyout;
     }
@@ -104,6 +109,7 @@ public sealed partial class HubArtistsPage : UserControl
 
     private void ApplyCardState(LibraryHubEntry entry)
     {
+        entry.Card.SetSize(cardSize);
         // The logo takes the place of the name text when it's on and the artist has one.
         var logoShown = showLogo && entry.Card.Logo is not null;
         entry.Card.ArtVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;

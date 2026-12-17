@@ -102,6 +102,10 @@ internal sealed partial class HubSearchPage : UserControl
         }
     }
 
+    private readonly List<(LibrarySortField Field, RadioMenuFlyoutItem Item)> sortFieldItems = new();
+    private RadioMenuFlyoutItem? ascendingSortItem;
+    private RadioMenuFlyoutItem? descendingSortItem;
+
     private MenuFlyout BuildSortMenu()
     {
         var flyout = new MenuFlyout();
@@ -114,27 +118,38 @@ internal sealed partial class HubSearchPage : UserControl
             (Strings.Get("Hub_Sort_ReleaseYear"), LibrarySortField.Year),
             (Strings.Get("Hub_Sort_DateAdded"), LibrarySortField.Created),
         };
+        sortFieldItems.Clear();
         foreach (var (label, field) in fields)
         {
-            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "SortField", IsChecked = field == viewModel.SortField };
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "SearchSortField", IsChecked = field == viewModel.SortField };
             item.Click += (_, _) => SetSort(field, viewModel.Descending);
             flyout.Items.Add(item);
+            sortFieldItems.Add((field, item));
         }
 
         flyout.Items.Add(new MenuFlyoutSeparator());
-        var ascending = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Ascending"), GroupName = "SortDirection", IsChecked = !viewModel.Descending };
-        ascending.Click += (_, _) => SetSort(viewModel.SortField, false);
-        flyout.Items.Add(ascending);
-        var descendingItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Descending"), GroupName = "SortDirection", IsChecked = viewModel.Descending };
-        descendingItem.Click += (_, _) => SetSort(viewModel.SortField, true);
-        flyout.Items.Add(descendingItem);
+        ascendingSortItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Ascending"), GroupName = "SearchSortDirection", IsChecked = !viewModel.Descending };
+        ascendingSortItem.Click += (_, _) => SetSort(viewModel.SortField, false);
+        flyout.Items.Add(ascendingSortItem);
+        descendingSortItem = new RadioMenuFlyoutItem { Text = Strings.Get("Hub_Sort_Descending"), GroupName = "SearchSortDirection", IsChecked = viewModel.Descending };
+        descendingSortItem.Click += (_, _) => SetSort(viewModel.SortField, true);
+        flyout.Items.Add(descendingSortItem);
+        flyout.Opening += (_, _) => SyncSortMenu();
         return flyout;
+    }
+
+    private void SyncSortMenu()
+    {
+        foreach (var (field, item) in sortFieldItems) item.IsChecked = field == viewModel.SortField;
+        if (ascendingSortItem is not null) ascendingSortItem.IsChecked = !viewModel.Descending;
+        if (descendingSortItem is not null) descendingSortItem.IsChecked = viewModel.Descending;
     }
 
     private void SetSort(LibrarySortField field, bool descending)
     {
         viewModel.SortField = field;
         viewModel.Descending = descending;
+        SyncSortMenu();
         UpdateSortLabel();
     }
 
@@ -248,6 +263,8 @@ internal sealed partial class HubSearchPage : UserControl
         if (!LibraryHubController.PrepareCard(args) || args.Item is not LibraryHubEntry entry) return;
 
         LibraryHubController.AttachCommands(entry, Play, _ => { });
+        // Search uses the shared video card template, whose duration is hidden by default for other media kinds.
+        if (kind == LibrarySearchFilter.Videos) entry.Card.RuntimeVisibility = Visibility.Visible;
         coverCts ??= new CancellationTokenSource();
         host.Run(() => LoadCoverAsync(entry, kind, coverCts.Token));
     }

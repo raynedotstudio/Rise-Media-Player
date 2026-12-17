@@ -8,10 +8,13 @@ using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
-public sealed partial class HubSongsPage : UserControl
+public sealed partial class HubSongsPage : UserControl, IHubEmptyAware
 {
     private readonly LibraryHubController hub;
     private readonly IContentHubHost viewModel;
+
+    public bool IsLibraryEmpty => hub.IsEmpty;
+    public event EventHandler? EmptyStateChanged { add => hub.EmptyStateChanged += value; remove => hub.EmptyStateChanged -= value; }
 
     public HubSongsPage(IContentHubHost viewModel)
     {
@@ -28,7 +31,7 @@ public sealed partial class HubSongsPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            EmptyView);
+            emptyView: EmptyView);
         SortButton.Flyout = hub.BuildSortMenu(
             (Strings.Get("Hub_Sort_Title"), LibrarySortField.Title),
             (Strings.Get("Hub_Sort_Album"), LibrarySortField.Album),

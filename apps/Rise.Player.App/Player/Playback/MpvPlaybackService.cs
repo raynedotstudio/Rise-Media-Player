@@ -20,6 +20,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     private const int EndReasonEof = 0;
     private const int EndReasonError = 4;
     private const int MpvPropertyUnavailable = -10;
+    private readonly IStreamingService streaming;
     private readonly object gate = new();
     private readonly object renderGate = new();
     private readonly SemaphoreSlim openGate = new(1, 1);
@@ -70,6 +71,9 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
     private bool queuedPending;
     private bool gaplessEofPending;
     private Timer? gaplessFallbackTimer;
+
+    internal MpvPlaybackService(IStreamingService? streaming = null) =>
+        this.streaming = streaming ?? StreamingService.Instance;
 
     public event EventHandler<string>? Failed;
     public event EventHandler? Completed;
@@ -338,13 +342,13 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         var file = stream ? null : new FileInfo(path);
         var title = FirstNonEmpty(mpvTitle, MediaSource.DisplayName(path));
         var artwork = stream ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(path);
-        if (RemoteTrackRegistry.TryGet(path, out var remote))
+        if (streaming.TryGet(path, out var remote))
         {
             return new MediaProperties(path, remote.Title, remote.Artist, remote.Album, 0, tracks)
             {
                 IsVideo = false,
                 IsStream = true,
-                AlbumArt = RemoteTrackRegistry.GetCachedArtwork(path),
+                AlbumArt = streaming.GetCachedArtwork(path),
             };
         }
         return new MediaProperties(path, title, mpvArtist, mpvAlbum, file is { Exists: true } ? file.Length : 0, tracks)
@@ -506,7 +510,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             string? discDevice = null;
             if (stream)
             {
-                var resolved = StreamResolver.ResolveAsync(fullPath).GetAwaiter().GetResult();
+                var resolved = streaming.ResolveDirectStreamAsync(fullPath).GetAwaiter().GetResult();
                 if (resolved.Error != null) throw new InvalidOperationException(resolved.Error);
                 fullPath = resolved.MediaUrl;
                 referer = resolved.RefererUrl;

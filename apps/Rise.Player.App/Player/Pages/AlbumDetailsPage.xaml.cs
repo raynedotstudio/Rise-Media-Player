@@ -50,6 +50,7 @@ public sealed partial class AlbumDetailsPage : UserControl
         ApplyDefaultTextColor();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        Hero.SizeChanged += (_, e) => HeroMedia.Height = Math.Max(HeroHeight, e.NewSize.Height) * 2.5;
         PlayButton.Click += OnPlayClick;
         PlayButton.Flyout = BuildPlayMenu();
         ShuffleButton.Click += OnShuffleClick;
@@ -279,7 +280,14 @@ public sealed partial class AlbumDetailsPage : UserControl
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        HeroMedia.Height = HeroHeight * 2.5;
+        var contentWidth = Math.Max(0, e.NewSize.Width - 112);
+        var art = ResponsiveLayout.DetailArtworkSize(contentWidth);
+        if (Math.Abs(AlbumArtFrame.Width - art) > 0.5)
+        {
+            AlbumArtFrame.Width = art;
+            AlbumArtFrame.Height = art;
+        }
+        HeroMedia.Height = Math.Max(HeroHeight, Hero.ActualHeight) * 2.5;
         HeroMedia.Width = e.NewSize.Width;
     }
 

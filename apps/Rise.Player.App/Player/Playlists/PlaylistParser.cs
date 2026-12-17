@@ -49,6 +49,23 @@ public static class PlaylistParser
             .Where(line => line.StartsWith("File", StringComparison.OrdinalIgnoreCase) && line.Contains('='))
             .Select(line => line[(line.IndexOf('=') + 1)..].Trim());
 
+    // Reads the playlist description stored in an XSPF annotation. Other formats don't carry one.
+    public static string? TryReadDescription(string playlistPath)
+    {
+        try
+        {
+            if (PlaylistFormats.FromPath(playlistPath) != PlaylistFormat.Xspf) return null;
+            var document = XDocument.Parse(File.ReadAllText(playlistPath, Encoding.UTF8));
+            XNamespace ns = "http://xspf.org/ns/0/";
+            var annotation = document.Root?.Element(ns + "annotation")?.Value?.Trim();
+            return string.IsNullOrWhiteSpace(annotation) ? null : annotation;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     private static IEnumerable<string> ParseXspf(string text)
     {
         var document = XDocument.Parse(text);

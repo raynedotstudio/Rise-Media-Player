@@ -15,7 +15,7 @@ using Rise.App.Player.Services;
 
 namespace Rise.App.Player;
 
-public sealed partial class HubAlbumsPage : UserControl
+public sealed partial class HubAlbumsPage : UserControl, IHubEmptyAware
 {
     // Raised when an album card is clicked; the host opens the album page.
     public event EventHandler<LibraryHubEntry>? AlbumOpened;
@@ -34,6 +34,10 @@ public sealed partial class HubAlbumsPage : UserControl
     private bool showYear;
     private bool showRating;
     private bool horizontalCards;
+    private LibraryCardSize cardSize = LibraryCardSize.Medium;
+
+    public bool IsLibraryEmpty => hub.IsEmpty;
+    public event EventHandler? EmptyStateChanged { add => hub.EmptyStateChanged += value; remove => hub.EmptyStateChanged -= value; }
 
     internal HubAlbumsPage(IContentHubHost viewModel, IPlayerSettings settings)
     {
@@ -51,7 +55,7 @@ public sealed partial class HubAlbumsPage : UserControl
             CommandBar,
             IndexingRing,
             SortByText,
-            EmptyView);
+            emptyView: EmptyView);
         hub.EntriesRefreshed += OnEntriesRefreshed;
         ZoomedInList.ContainerContentChanging += OnAlbumContainerContentChanging;
         Unloaded += (_, _) => CancelLoads();
@@ -78,6 +82,7 @@ public sealed partial class HubAlbumsPage : UserControl
         flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_Runtime"), showRuntime, value => showRuntime = value, ApplyAllCards));
         flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_ReleaseYear"), showYear, value => showYear = value, ApplyAllCards));
         flyout.Items.Add(LibraryHubController.CreateDetailToggle(Strings.Get("Hub_Toggle_Rating"), showRating, value => showRating = value, ApplyAllCards));
+        LibraryHubController.AddCardSizeOptions(flyout, () => cardSize, value => { cardSize = value; ApplyAllCards(); });
         return flyout;
     }
 
@@ -103,6 +108,7 @@ public sealed partial class HubAlbumsPage : UserControl
     // Sets which card parts are visible for one album, from the View menu state.
     private void ApplyCardState(LibraryHubEntry entry)
     {
+        entry.Card.SetSize(cardSize);
         entry.Card.ArtVisibility = showArt ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.PlaceholderVisibility = showArt && entry.Card.Cover is null ? Visibility.Visible : Visibility.Collapsed;
         entry.Card.TitleVisibility = showTitle ? Visibility.Visible : Visibility.Collapsed;
