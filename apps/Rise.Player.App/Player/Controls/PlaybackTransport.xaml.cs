@@ -41,6 +41,7 @@ public sealed partial class PlaybackTransport : UserControl
         elements[TransportControl.Volume] = VolumeButton;
         elements[TransportControl.Tracks] = TracksButton;
         elements[TransportControl.Lyrics] = LyricsButton;
+        LyricsButton.ContextFlyout = LyricsFontMenu.Create();
         elements[TransportControl.Queue] = QueueButton;
         elements[TransportControl.Fit] = VideoFitButton;
         elements[TransportControl.FullScreen] = FullScreenButton;
@@ -90,6 +91,7 @@ public sealed partial class PlaybackTransport : UserControl
         {
             menus = value;
             OptionsButton.Flyout = value?.Options;
+            TracksButton.Flyout = value?.Subtitles;
         }
     }
 

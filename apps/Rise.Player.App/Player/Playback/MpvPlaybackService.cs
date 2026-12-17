@@ -334,10 +334,19 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             mpvAlbum = MpvNative.GetProperty(player, "metadata/album");
             tracks = ReadTracks();
         }
-        var stream = MediaSource.IsStream(path) || MediaSource.IsDisc(path) || MediaSource.IsYtdlSearch(path);
+        var stream = MediaSource.IsStream(path) || MediaSource.IsDisc(path);
         var file = stream ? null : new FileInfo(path);
         var title = FirstNonEmpty(mpvTitle, MediaSource.DisplayName(path));
         var artwork = stream ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(path);
+        if (RemoteTrackRegistry.TryGet(path, out var remote))
+        {
+            return new MediaProperties(path, remote.Title, remote.Artist, remote.Album, 0, tracks)
+            {
+                IsVideo = false,
+                IsStream = true,
+                AlbumArt = RemoteTrackRegistry.GetCachedArtwork(path),
+            };
+        }
         return new MediaProperties(path, title, mpvArtist, mpvAlbum, file is { Exists: true } ? file.Length : 0, tracks)
         {
             IsVideo = false,
@@ -484,9 +493,8 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         {
             var stream = MediaSource.IsStream(path);
             var disc = MediaSource.IsDisc(path);
-            var ytdlSearch = MediaSource.IsYtdlSearch(path);
             FileInfo? file = null;
-            if (!stream && !disc && !ytdlSearch)
+            if (!stream && !disc)
             {
                 file = new FileInfo(path);
                 if (!file.Exists) throw new FileNotFoundException("The media file no longer exists.", path);
@@ -498,7 +506,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             string? discDevice = null;
             if (stream)
             {
-                var resolved = HtmlStreamResolver.ResolveAsync(fullPath).GetAwaiter().GetResult();
+                var resolved = StreamResolver.ResolveAsync(fullPath).GetAwaiter().GetResult();
                 if (resolved.Error != null) throw new InvalidOperationException(resolved.Error);
                 fullPath = resolved.MediaUrl;
                 referer = resolved.RefererUrl;
@@ -514,7 +522,8 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 fullPath = "dvd://";
             }
             RenderDiagnostics.Write($"open begin {displayName}");
-            var remote = stream || ytdlSearch;
+            var remote = stream;
+            var musicTrack = stream && MediaSource.IsYouTubeMusic(path);
             var artwork = remote || disc ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(fullPath);
             var isVideo = disc
                 ? fullPath.StartsWith("dvd", StringComparison.OrdinalIgnoreCase)
@@ -545,7 +554,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                     MpvNative.mpv_set_property_string(player, "referrer", "");
                 if (disc && !string.IsNullOrEmpty(discDevice))
                     MpvNative.mpv_set_property_string(player, isVideo ? "dvd-device" : "cdrom-device", discDevice);
-                var effect = stream || isVideo ? AudioVisualisation.AlbumArt : visualisation;
+                var effect = (stream && !musicTrack) || isVideo ? AudioVisualisation.AlbumArt : visualisation;
                 RenderVisualisation = effect;
                 SetLavfiGraph(effect);
                 Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "yes" : "no"), "set pause state");
@@ -563,7 +572,9 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                     MpvNative.mpv_set_property_string(player, "alang", audioLangs);
                     MpvNative.mpv_set_property_string(player, "slang", subLangs);
                 }
-                Check(MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
+                Check(musicTrack
+                    ? MpvNative.Command(player, "loadfile", fullPath, "replace", "-1", "ytdl-format=bestaudio/best")
+                    : MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
                 RenderDiagnostics.Write("loadfile sent");
                 if (crossfadeSeconds > 0 && !remote && !disc) StartFade(0, 1, crossfadeSeconds * 1000);
             }
@@ -578,7 +589,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 ThrowIfDisposed();
                 if (remote)
                 {
-                    isVideo = (GetAvailableFeatures() & PlaybackRequirement.Video) != 0;
+                    isVideo = !musicTrack && (GetAvailableFeatures() & PlaybackRequirement.Video) != 0;
                     if (!isVideo && visualisation != AudioVisualisation.AlbumArt)
                     {
                         RenderVisualisation = visualisation;
@@ -644,6 +655,8 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             SetOption("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiseMediaPlayer/1.0");
             SetOption("ytdl", "yes");
             SetOption("volume-max", MaxVolumeCeiling.ToString(CultureInfo.InvariantCulture));
+            // The WinUI subtitle overlay is the only renderer, so mpv's own subtitle drawing stays off from the start.
+            SetOption("sub-visibility", PlayerSettings.SubtitleStyle.MpvVisibility);
             ApplyStreamOptions();
             var device = PlayerSettingsStore.Instance.LoadAudioDevice();
             if (device.Length > 0) SetOption("audio-device", device);

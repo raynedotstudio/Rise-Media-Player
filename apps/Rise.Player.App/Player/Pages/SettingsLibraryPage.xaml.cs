@@ -85,6 +85,7 @@ public sealed partial class SettingsLibraryPage : UserControl
             CacheAlbumArtToggle.IsOn = Preferences.CacheAlbumArt;
             CacheVideoThumbnailsToggle.IsOn = Preferences.CacheVideoThumbnails;
             ArtistInfoToggle.IsOn = Preferences.ArtistInfo;
+            AlbumInfoToggle.IsOn = Preferences.AlbumInfo;
             SimilarArtistsToggle.IsOn = Preferences.SimilarArtists;
         }
         finally
@@ -133,6 +134,12 @@ public sealed partial class SettingsLibraryPage : UserControl
     {
         if (initializing) return;
         Preferences.ArtistInfo = ArtistInfoToggle.IsOn;
+    }
+
+    private void OnAlbumInfoToggled(object sender, RoutedEventArgs e)
+    {
+        if (initializing) return;
+        Preferences.AlbumInfo = AlbumInfoToggle.IsOn;
     }
 
     private void OnSimilarArtistsToggled(object sender, RoutedEventArgs e)

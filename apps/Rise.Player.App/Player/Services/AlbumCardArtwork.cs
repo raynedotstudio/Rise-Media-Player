@@ -64,7 +64,7 @@ internal static class AlbumCardArtwork
 
     private static async Task<Uri?> GetArtworkUriAsync(string mediaPath, bool cacheToDisk)
     {
-        if (!File.Exists(mediaPath)) return null;
+        if (MediaSource.IsStream(mediaPath) || MediaSource.IsDisc(mediaPath) || !File.Exists(mediaPath)) return null;
 
         try
         {

@@ -67,6 +67,9 @@ public sealed partial class HubArtistDetailsPage : UserControl
         albums = LibraryHubEntries.Build(LibraryHubKind.Albums, tracks, LibraryHiddenStore.Paths)
             .OrderBy(a => a.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+        // Commands are set before the cards bind, because the bindings do not refresh when a command is assigned later.
+        foreach (var album in albums)
+            LibraryHubController.AttachCommands(album, a => PlayPaths(a.Paths), a => AlbumOpened?.Invoke(this, a));
         songs = LibraryHubEntries.Build(LibraryHubKind.Songs, tracks, LibraryHiddenStore.Paths)
             .OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -173,11 +176,15 @@ public sealed partial class HubArtistDetailsPage : UserControl
         RelatedSwitch.Visibility = similarEnabled ? Visibility.Visible : Visibility.Collapsed;
         if (similarEnabled) names.AddRange(await ArtistCardArtwork.LoadSimilarArtistsAsync(artistName, ct));
 
+        var libraryPaths = libraryMusic
+            .Where(i => !string.IsNullOrWhiteSpace(i.Artist))
+            .GroupBy(i => i.Artist!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(i => i.Path).ToList(), StringComparer.OrdinalIgnoreCase);
         var related = names
             .Where(n => !string.Equals(n, artistName, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(24)
-            .Select(n => new LibraryHubEntry { Title = n, Artist = n })
+            .Select(n => CreateRelatedArtist(n, libraryPaths))
             .ToList();
         if (related.Count == 0) return;
 
@@ -185,6 +192,19 @@ public sealed partial class HubArtistDetailsPage : UserControl
         ApplyRelatedFilter();
         foreach (var item in related) viewModel.Run(() => LoadRelatedArtistArtAsync(item));
     }
+
+    // Artists in the library can be played. Artists outside it have no library files, so their play button is hidden.
+    private LibraryHubEntry CreateRelatedArtist(string name, IReadOnlyDictionary<string, IReadOnlyList<string>> libraryPaths)
+    {
+        var entry = new LibraryHubEntry { Title = name, Artist = name };
+        if (libraryPaths.TryGetValue(name, out var paths))
+            LibraryHubController.AttachCommands(entry, _ => PlayPaths(paths), _ => ArtistOpened?.Invoke(this, name));
+        else
+            entry.Card.PlayButtonVisibility = Visibility.Collapsed;
+        return entry;
+    }
+
+    private void PlayPaths(IReadOnlyList<string> paths) => viewModel.Run(() => viewModel.OpenAsync(paths, scanFolder: false));
 
     // Shows related artists that are, or are not, in the library, based on the segmented control.
     private void ApplyRelatedFilter()
@@ -375,9 +395,6 @@ public sealed partial class HubArtistDetailsPage : UserControl
     {
         var loads = albums.Select(async album =>
         {
-            album.PlayCommand ??= new RelayCommand(() => viewModel.Run(() => viewModel.OpenAsync(album.Paths, scanFolder: false)));
-            album.OpenCommand ??= new RelayCommand(() => AlbumOpened?.Invoke(this, album));
-
             var uri = await AlbumCardArtwork.LoadAsync(album, settings.CacheAlbumArt);
             if (uri is null) return;
 
@@ -428,7 +445,7 @@ public sealed partial class HubArtistDetailsPage : UserControl
         return flyout;
     }
 
-    private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenAsync(artistPaths.ToArray(), scanFolder: false));
+    private void OnPlayClick(SplitButton sender, SplitButtonClickEventArgs args) => PlayPaths(artistPaths);
 
     private void OnShuffleClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenShuffledAsync(artistPaths.ToArray()));
 

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace Rise.App.Player;
 
-internal static partial class HtmlStreamResolver
+internal static partial class StreamResolver
 {
     private static readonly HttpClient Http = new(new HttpClientHandler
     {
@@ -18,7 +18,7 @@ internal static partial class HtmlStreamResolver
         Timeout = TimeSpan.FromSeconds(12)
     };
 
-    static HtmlStreamResolver()
+    static StreamResolver()
     {
         Http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiseMediaPlayer/1.0");
     }

@@ -20,6 +20,7 @@ public sealed class LibraryCardState : INotifyPropertyChanged
     private Visibility yearVisibility = Visibility.Collapsed;
     private Visibility ratingVisibility = Visibility.Collapsed;
     private Visibility detailsVisibility = Visibility.Collapsed;
+    private Visibility playButtonVisibility = Visibility.Visible;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -97,6 +98,12 @@ public sealed class LibraryCardState : INotifyPropertyChanged
     {
         get => detailsVisibility;
         set => Set(ref detailsVisibility, value);
+    }
+
+    public Visibility PlayButtonVisibility
+    {
+        get => playButtonVisibility;
+        set => Set(ref playButtonVisibility, value);
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

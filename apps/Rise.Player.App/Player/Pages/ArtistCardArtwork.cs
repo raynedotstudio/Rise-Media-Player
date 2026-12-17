@@ -164,7 +164,14 @@ internal static class ArtistCardArtwork
         if (string.IsNullOrWhiteSpace(artistName)) return null;
 
         using var document = await FetchArtistPageDataAsync(artistName, ct).ConfigureAwait(false);
-        return document is null ? null : FindBio(document.RootElement);
+        return document is null ? null : FindString(document.RootElement, "bio");
+    }
+
+    // Apple's album description, or null when the album page has none.
+    internal static async Task<string?> LoadAlbumNotesAsync(string albumTitle, string artistName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(albumTitle)) return null;
+        return await FindAlbumPageAsync(albumTitle, artistName, root => Task.FromResult(FindString(root, "paragraphText")), ct).ConfigureAwait(false);
     }
 
     // Apple's "Similar Artists" shelf on the artist page. Returns the names in Apple's order.
@@ -232,17 +239,17 @@ internal static class ArtistCardArtwork
             ? value.GetString()
             : null;
 
-    // The artist header item carries the biography as a plain string beside its artwork.
-    private static string? FindBio(JsonElement element)
+    // Depth-first search for the first non-empty string stored under key.
+    private static string? FindString(JsonElement element, string key)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
-            if (element.TryGetProperty("bio", out var bio) && bio.ValueKind == JsonValueKind.String && bio.GetString() is { Length: > 0 } text)
+            if (element.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text)
                 return text;
 
             foreach (var property in element.EnumerateObject())
             {
-                var found = FindBio(property.Value);
+                var found = FindString(property.Value, key);
                 if (found is not null) return found;
             }
         }
@@ -250,7 +257,7 @@ internal static class ArtistCardArtwork
         {
             foreach (var item in element.EnumerateArray())
             {
-                var found = FindBio(item);
+                var found = FindString(item, key);
                 if (found is not null) return found;
             }
         }
@@ -272,10 +279,15 @@ internal static class ArtistCardArtwork
     }
 
     // Reads Apple's album page for the animated album art and the album's background colour. Returns null when neither exists.
-    internal static async Task<ArtistHeroMedia?> LoadAlbumHeroMediaAsync(string albumTitle, string artistName, IPlayerSettings settings, CancellationToken ct = default)
+    internal static Task<ArtistHeroMedia?> LoadAlbumHeroMediaAsync(string albumTitle, string artistName, IPlayerSettings settings, CancellationToken ct = default)
     {
-        if (!settings.InternetArtistArt || string.IsNullOrWhiteSpace(albumTitle)) return null;
+        if (!settings.InternetArtistArt || string.IsNullOrWhiteSpace(albumTitle)) return Task.FromResult<ArtistHeroMedia?>(null);
+        return FindAlbumPageAsync(albumTitle, artistName, root => BuildHeroMediaAsync(root, settings.AnimatedArt, ct), ct);
+    }
 
+    // Searches iTunes for the album and runs read on each matching Apple Music album page until one yields a result.
+    private static async Task<T?> FindAlbumPageAsync<T>(string albumTitle, string artistName, Func<JsonElement, Task<T?>> read, CancellationToken ct) where T : class
+    {
         var term = Uri.EscapeDataString($"{artistName} {albumTitle}".Trim());
         var search = await GetJsonAsync($"https://itunes.apple.com/search?term={term}&entity=album&limit=5", ct).ConfigureAwait(false);
         if (search is null || !search.Value.TryGetProperty("results", out var results)) return null;
@@ -290,8 +302,8 @@ internal static class ArtistCardArtwork
             using var document = await FetchPageDataAsync(pageUrl, ct).ConfigureAwait(false);
             if (document is null) continue;
 
-            var hero = await BuildHeroMediaAsync(document.RootElement, settings.AnimatedArt, ct).ConfigureAwait(false);
-            if (hero is not null) return hero;
+            var result = await read(document.RootElement).ConfigureAwait(false);
+            if (result is not null) return result;
         }
 
         return null;

@@ -426,7 +426,7 @@
                     <Image Source="{Binding Card.Cover}" Stretch="UniformToFill" Visibility="{Binding Card.ArtVisibility}" />
                     <FontIcon Glyph="&#xE77B;" FontSize="56" Opacity="0.6" Visibility="{Binding Card.PlaceholderVisibility}" />
                 </Grid>
-                <Button x:Name="PlayButton" Width="40" Height="40" Margin="0,0,8,8" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}">
+                <Button x:Name="PlayButton" Width="40" Height="40" Margin="0,0,8,8" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="99" Opacity="0" Style="{ThemeResource AccentButtonStyle}" Command="{Binding PlayCommand}" Visibility="{Binding Card.PlayButtonVisibility}">
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="16" />
                 </Button>
             </Grid>

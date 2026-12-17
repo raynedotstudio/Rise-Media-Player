@@ -67,6 +67,7 @@ internal static class PlayerSettings
     private const string KeyCacheVideoThumbnails = "Library.Cache.VideoThumbnails";
     private const string KeyAnimatedArt = "Library.AnimatedArt";
     private const string KeyArtistInfo = "Internet.ArtistInfo";
+    private const string KeyAlbumInfo = "Internet.AlbumInfo";
     private const string KeySimilarArtists = "Internet.SimilarArtists";
     private const string KeyControlsShowWhenPaused = "Player.Controls.ShowWhenPaused";
     private const string KeyControlsDismissSeconds = "Player.Controls.DismissSeconds";
@@ -450,6 +451,10 @@ internal static class PlayerSettings
     internal static bool LoadArtistInfo() => LoadInternetArtistArt() && Read(KeyArtistInfo, true);
 
     internal static void SaveArtistInfo(bool enabled) => Write(KeyArtistInfo, enabled);
+
+    internal static bool LoadAlbumInfo() => LoadInternetArtistArt() && Read(KeyAlbumInfo, true);
+
+    internal static void SaveAlbumInfo(bool enabled) => Write(KeyAlbumInfo, enabled);
 
     internal static bool LoadSimilarArtists() => LoadInternetArtistArt() && Read(KeySimilarArtists, false);
 

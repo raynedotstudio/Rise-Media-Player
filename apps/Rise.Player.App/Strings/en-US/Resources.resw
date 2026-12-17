@@ -1281,6 +1281,9 @@
   <data name="Hub_ArtistInfo.ToolTipService.ToolTip" xml:space="preserve">
     <value>Artist info</value>
   </data>
+  <data name="Hub_AlbumInfo.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Album info</value>
+  </data>
   <data name="Hub_AddTo.Text" xml:space="preserve">
     <value>Add to</value>
   </data>
@@ -1668,6 +1671,12 @@ Album by {1}</value>
   </data>
   <data name="Settings_ArtistInfo.Description" xml:space="preserve">
     <value>Fetch artist biographies from the online service.</value>
+  </data>
+  <data name="Settings_AlbumInfo.Header" xml:space="preserve">
+    <value>Show album info</value>
+  </data>
+  <data name="Settings_AlbumInfo.Description" xml:space="preserve">
+    <value>Fetch album notes from the online service.</value>
   </data>
   <data name="Settings_SimilarArtists.Header" xml:space="preserve">
     <value>Show similar artists not in my library</value>

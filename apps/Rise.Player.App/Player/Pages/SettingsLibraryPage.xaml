@@ -136,6 +136,9 @@
                     <controls:SettingsCard x:Uid="Settings_ArtistInfo">
                         <ToggleSwitch x:Name="ArtistInfoToggle" x:FieldModifier="internal" Toggled="OnArtistInfoToggled" />
                     </controls:SettingsCard>
+                    <controls:SettingsCard x:Uid="Settings_AlbumInfo">
+                        <ToggleSwitch x:Name="AlbumInfoToggle" x:FieldModifier="internal" Toggled="OnAlbumInfoToggled" />
+                    </controls:SettingsCard>
                     <controls:SettingsCard x:Uid="Settings_SimilarArtists">
                         <ToggleSwitch x:Name="SimilarArtistsToggle" x:FieldModifier="internal" Toggled="OnSimilarArtistsToggled" />
                     </controls:SettingsCard>

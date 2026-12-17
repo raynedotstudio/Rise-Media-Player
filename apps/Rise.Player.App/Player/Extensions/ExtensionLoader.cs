@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Rise.Player.Extensions;
@@ -26,7 +27,9 @@ internal static class ExtensionLoader
 
     internal static LoadedExtension? Load(string id, string shadowFolder, string entry)
     {
-        var assembly = Assembly.LoadFrom(Path.Combine(shadowFolder, entry));
+        var entryPath = Path.Combine(shadowFolder, entry);
+        var context = new ExtensionLoadContext(Path.GetDirectoryName(entryPath)!, shadowFolder);
+        var assembly = context.LoadFromAssemblyPath(entryPath);
 
         var attribute = assembly.GetCustomAttribute<RiseExtensionAttribute>();
         if (attribute == null) return null;
@@ -59,6 +62,33 @@ internal static class ExtensionLoader
         });
         done.Wait();
         if (failure != null) throw failure;
+    }
+
+    // Each extension gets its own context, so a reinstalled build with the same assembly name can load
+    // alongside the copy already in memory. The host's Rise.Player.Extensions contract is always shared
+    // from the default context so the extension's interface types match the host's.
+    private sealed class ExtensionLoadContext : AssemblyLoadContext
+    {
+        private readonly string[] searchFolders;
+
+        public ExtensionLoadContext(params string[] searchFolders) : base(isCollectible: false)
+        {
+            this.searchFolders = searchFolders;
+        }
+
+        protected override Assembly? Load(AssemblyName assemblyName)
+        {
+            // Host-provided assemblies (the contract, WinUI, the BCL) resolve from the default context first.
+            try { return Default.LoadFromAssemblyName(assemblyName); }
+            catch (FileNotFoundException) { }
+
+            foreach (var folder in searchFolders)
+            {
+                var path = Path.Combine(folder, assemblyName.Name + ".dll");
+                if (File.Exists(path)) return LoadFromAssemblyPath(path);
+            }
+            return null;
+        }
     }
 }
 

@@ -51,6 +51,7 @@ public sealed partial class AlbumDetailsPage : UserControl
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         PlayButton.Click += OnPlayClick;
+        PlayButton.Flyout = BuildPlayMenu();
         ShuffleButton.Click += OnShuffleClick;
         AddToButton.Flyout = BuildAddToMenu();
         ShareButton.Flyout = BuildShareMenu();
@@ -71,7 +72,11 @@ public sealed partial class AlbumDetailsPage : UserControl
         loadCts?.Dispose();
         loadCts = new CancellationTokenSource();
         var token = loadCts.Token;
-        viewModel.Run(() => LoadHeroAsync(token));
+        viewModel.Run(async () =>
+        {
+            await LoadHeroAsync(token);
+            await LoadAlbumInfoAsync(token);
+        });
     }
 
     private async Task LoadHeroAsync(CancellationToken ct)
@@ -108,6 +113,19 @@ public sealed partial class AlbumDetailsPage : UserControl
             StartAnimatedArt(video, HeroVideo, HeroImage, fadeTarget: HeroMedia, overlay: HeroVideoFade);
             StartAnimatedArt(video, AlbumArtVideo, AlbumArtImage);
         }
+    }
+
+    // Loads Apple's album notes into the Info flyout. The button stays hidden when album info is off or Apple has no notes.
+    private async Task LoadAlbumInfoAsync(CancellationToken ct)
+    {
+        if (!settings.AlbumInfo) return;
+
+        var notes = await ArtistCardArtwork.LoadAlbumNotesAsync(album.Title, album.Artist, ct);
+        if (notes is null) return;
+
+        AlbumInfoText.Blocks.Clear();
+        AlbumInfoText.Blocks.Add(BioParser.ToParagraph(notes));
+        AlbumInfoButton.Visibility = Visibility.Visible;
     }
 
     // Without an Apple colour, text follows the app theme so it stays readable in light and dark mode.
@@ -267,16 +285,21 @@ public sealed partial class AlbumDetailsPage : UserControl
 
     private void OnArtistClick(object sender, RoutedEventArgs e) => ArtistOpened?.Invoke(this, album.Artist);
 
-    private void OnPlayClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenAsync(album.Paths, scanFolder: false));
+    private void OnPlayClick(SplitButton sender, SplitButtonClickEventArgs args) => viewModel.Run(() => viewModel.OpenAsync(album.Paths, scanFolder: false));
 
-    private void OnShuffleClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenShuffledAsync(album.Paths));
-
-    // Play next first, then the shared Add to submenu, so the album page offers the same queue and playlist choices as the library menus.
-    private MenuFlyout BuildAddToMenu()
+    private MenuFlyout BuildPlayMenu()
     {
         var flyout = new MenuFlyout();
         flyout.Items.Add(LibraryContextMenu.PlayNextItem(() => viewModel.EnqueuePaths(album.Paths, playNext: true)));
-        flyout.Items.Add(new MenuFlyoutSeparator());
+        return flyout;
+    }
+
+    private void OnShuffleClick(object sender, RoutedEventArgs e) => viewModel.Run(() => viewModel.OpenShuffledAsync(album.Paths));
+
+    // The shared Add to submenu, so the album page offers the same queue and playlist choices as the library menus.
+    private MenuFlyout BuildAddToMenu()
+    {
+        var flyout = new MenuFlyout();
         LibraryContextMenu.AddToItems(flyout.Items, album.Title, album.Paths, viewModel);
         return flyout;
     }

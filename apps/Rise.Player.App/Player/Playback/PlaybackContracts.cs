@@ -52,7 +52,7 @@ public sealed partial class QueueItem : CommunityToolkit.Mvvm.ComponentModel.Obs
         Title = title;
         Artist = artist;
         Album = album;
-        Artwork = artwork;
+        _artwork = artwork;
         _isCurrent = isCurrent;
     }
 
@@ -61,7 +61,21 @@ public sealed partial class QueueItem : CommunityToolkit.Mvvm.ComponentModel.Obs
     public string Title { get; }
     public string Artist { get; }
     public string Album { get; }
-    public byte[]? Artwork { get; }
+    private byte[]? _artwork;
+
+    public byte[]? Artwork
+    {
+        get => _artwork;
+        set
+        {
+            if (SetProperty(ref _artwork, value))
+            {
+                OnPropertyChanged(nameof(HasArtwork));
+                OnPropertyChanged(nameof(HasArtworkNotCurrent));
+            }
+        }
+    }
+
     public string ArtistAlbum => string.IsNullOrWhiteSpace(Album) ? Artist : string.IsNullOrWhiteSpace(Artist) ? Album : $"{Artist} \u00B7 {Album}";
     public bool HasArtwork => Artwork is { Length: > 0 };
     public bool HasArtistAlbum => !string.IsNullOrEmpty(ArtistAlbum);

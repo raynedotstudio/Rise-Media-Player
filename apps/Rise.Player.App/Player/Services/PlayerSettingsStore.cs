@@ -137,6 +137,7 @@ internal sealed class PlayerSettingsStore : IPlayerSettings
     public bool AdaptiveAppTheme { get => PlayerSettings.LoadAdaptiveAppTheme(); set => PlayerSettings.SaveAdaptiveAppTheme(value); }
     public bool AnimatedArt { get => PlayerSettings.LoadAnimatedArt(); set => PlayerSettings.SaveAnimatedArt(value); }
     public bool ArtistInfo { get => PlayerSettings.LoadArtistInfo(); set => PlayerSettings.SaveArtistInfo(value); }
+    public bool AlbumInfo { get => PlayerSettings.LoadAlbumInfo(); set => PlayerSettings.SaveAlbumInfo(value); }
     public bool CacheAlbumArt { get => PlayerSettings.LoadCacheAlbumArt(); set => PlayerSettings.SaveCacheAlbumArt(value); }
     public bool CacheArtistArt { get => PlayerSettings.LoadCacheArtistArt(); set => PlayerSettings.SaveCacheArtistArt(value); }
     public bool CacheVideoThumbnails { get => PlayerSettings.LoadCacheVideoThumbnails(); set => PlayerSettings.SaveCacheVideoThumbnails(value); }

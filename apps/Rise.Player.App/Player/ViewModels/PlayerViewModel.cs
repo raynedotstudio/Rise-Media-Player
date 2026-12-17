@@ -18,6 +18,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Rise.App.Player;
@@ -1411,6 +1412,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
             selected = selected.Select(path => MediaSource.IsStream(path) ? MediaSource.ValidateStream(path) : path).ToArray();
         }
         catch (ArgumentException ex) { Report(ex); return; }
+        if (selected.Length == 1 && AppleMusicLinkParser.IsAppleMusicUrl(selected[0]))
+        {
+            await OpenAppleMusicAsync(selected[0]);
+            return;
+        }
+
         var scanFolderTarget = scanFolder
             && selected.Length == 1 && !MediaSource.IsStream(selected[0]) && !MediaSource.IsDisc(selected[0])
             ? selected[0]
@@ -1422,6 +1429,53 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         await OpenCurrentAsync();
         if (scanFolderTarget != null && !disposed)
             _ = ScanFolderInBackgroundAsync(scanFolderTarget, scanToken);
+    }
+
+    // Expands an Apple Music song or album into one YouTube Music search per track, so the whole album plays in order.
+    private async Task OpenAppleMusicAsync(string url)
+    {
+        AppleMusicResolution resolution;
+        IsBusy = true;
+        try
+        {
+            resolution = await AppleMusicResolver.ResolveAsync(url);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        if (resolution.Error != null)
+        {
+            Error = resolution.Error;
+            return;
+        }
+
+        using var throttle = new SemaphoreSlim(4);
+        var matches = await Task.WhenAll(resolution.Tracks.Select(async track =>
+        {
+            await throttle.WaitAsync();
+            try { return (track, watchUrl: await YtDlp.ResolveTrackAsync(track)); }
+            finally { throttle.Release(); }
+        }));
+        var paths = matches.Where(match => match.watchUrl != null).Select(match =>
+        {
+            var track = match.track;
+            RemoteTrackRegistry.Register(match.watchUrl!, new RemoteTrackInfo(track.Title, track.Artist, track.Album, track.ArtworkUrl));
+            return match.watchUrl!;
+        }).ToArray();
+        if (paths.Length == 0)
+        {
+            Error = "No matching YouTube Music tracks found.";
+            return;
+        }
+        await OpenAsync(paths, scanFolder: false);
+    }
+
+    // Registers the stream's title, artist, album and cover so the player shows them instead of the video frame.
+    private static async Task RegisterStreamMetadataAsync(string url)
+    {
+        var info = await StreamMetadata.ResolveAsync(url);
+        if (info != null) RemoteTrackRegistry.Register(url, info);
     }
 
     public Task OpenShuffledAsync(IEnumerable<string> paths)
@@ -1481,10 +1535,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         }
         try
         {
+            if (MediaSource.IsStream(queue.Current) && !RemoteTrackRegistry.TryGet(queue.Current, out _))
+                await RegisterStreamMetadataAsync(queue.Current);
             Properties = playback is IVisualisationPlaybackService visualPlayback
                 ? await visualPlayback.OpenAsync(queue.Current, EffectiveVisualisation)
                 : await playback.OpenAsync(queue.Current);
             if (disposed) return;
+            if (RemoteTrackRegistry.TryGet(queue.Current, out _))
+            {
+                await RemoteTrackRegistry.GetArtworkAsync(queue.Current);
+                Properties = Properties with { AlbumArt = RemoteTrackRegistry.GetCachedArtwork(queue.Current) };
+            }
             HasMedia = true;
             RecentlyPlayedStore.Record(Properties);
             RefreshRecentlyPlayed();
@@ -2684,9 +2745,22 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
                 ? Properties.Title
                 : tags.Title;
             QueueItems.Add(new QueueItem(i, path, title, tags.Artist, tags.Album, tags.Artwork, isCurrent));
+            if (RemoteTrackRegistry.TryGet(path, out _)) _ = LoadRemoteArtworkAsync(path);
         }
         RebuildQueueAlbumItems();
         QueueChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Remote tracks have no embedded art, so their artwork arrives after the rows are built and is applied to the matching row.
+    private async Task LoadRemoteArtworkAsync(string path)
+    {
+        var artwork = await RemoteTrackRegistry.GetArtworkAsync(path);
+        if (disposed || artwork is null) return;
+        dispatcher.Enqueue(() =>
+        {
+            foreach (var item in QueueItems.Where(item => item.Path == path))
+                item.Artwork = artwork;
+        });
     }
 
     private static (string Title, string Artist, string Album, byte[]? Artwork) ReadQueueTags(string path)
@@ -2695,6 +2769,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         var artist = string.Empty;
         var album = string.Empty;
         byte[]? artwork = null;
+        if (RemoteTrackRegistry.TryGet(path, out var remote))
+            return (remote.Title, remote.Artist, remote.Album, artwork);
         if (MediaSource.IsStream(path) || MediaSource.IsDisc(path)) return (title, artist, album, artwork);
         try
         {

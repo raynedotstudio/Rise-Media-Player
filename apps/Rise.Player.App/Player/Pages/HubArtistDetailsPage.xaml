@@ -70,30 +70,26 @@
                     </Viewbox>
                     <TextBlock x:Name="StatsText" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{StaticResource TextBrush}" />
                     <StackPanel x:Name="CommandBar" Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="HeroPlayButton" Style="{StaticResource AccentButtonStyle}" Click="OnPlayClick">
+                        <SplitButton x:Name="HeroPlayButton" Click="OnPlayClick">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE768;" />
                                 <TextBlock x:Uid="Hub_Play" />
                             </StackPanel>
-                        </Button>
+                            <SplitButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Click="OnPlayNextClick" x:Uid="Menu_PlayNext">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xF5EB;" FontFamily="{StaticResource MediaPlayerIcons}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </SplitButton.Flyout>
+                        </SplitButton>
                         <Button x:Name="HeroShuffleButton" Click="OnShuffleClick">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="16" Glyph="&#xE8B1;" />
                                 <TextBlock x:Uid="Hub_Shuffle" />
                             </StackPanel>
-                        </Button>
-                        <Button x:Name="HeroInfoButton" Click="OnInfoClick" x:Uid="Hub_ArtistInfo" Visibility="Collapsed">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="16" Glyph="&#xE946;" />
-                                <TextBlock x:Uid="Hub_Info" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <Flyout x:Name="ArtistInfoFlyout" Placement="Bottom">
-                                    <ScrollViewer MaxWidth="420" MaxHeight="360">
-                                        <RichTextBlock x:Name="ArtistInfoText" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
-                                    </ScrollViewer>
-                                </Flyout>
-                            </Button.Flyout>
                         </Button>
                         <DropDownButton x:Name="AddToButton">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -102,12 +98,6 @@
                             </StackPanel>
                             <DropDownButton.Flyout>
                                 <MenuFlyout>
-                                    <MenuFlyoutItem Click="OnPlayNextClick" x:Uid="Menu_PlayNext">
-                                        <MenuFlyoutItem.Icon>
-                                            <FontIcon Glyph="&#xF5EB;" FontFamily="{StaticResource MediaPlayerIcons}" />
-                                        </MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutSeparator />
                                     <MenuFlyoutItem Click="OnAddToQueueClick" x:Uid="Hub_Queue">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE8FD;" />
@@ -128,6 +118,19 @@
                                 <TextBlock x:Uid="Hub_Share" />
                             </StackPanel>
                         </DropDownButton>
+                        <Button x:Name="HeroInfoButton" Click="OnInfoClick" x:Uid="Hub_ArtistInfo" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="16" Glyph="&#xE946;" />
+                                <TextBlock x:Uid="Hub_Info" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout x:Name="ArtistInfoFlyout" Placement="Bottom">
+                                    <ScrollViewer MaxWidth="420" MaxHeight="360">
+                                        <RichTextBlock x:Name="ArtistInfoText" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+                                    </ScrollViewer>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                     </StackPanel>
                 </StackPanel>
             </Grid>

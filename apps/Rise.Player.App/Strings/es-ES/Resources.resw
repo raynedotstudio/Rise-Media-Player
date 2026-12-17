@@ -1245,6 +1245,9 @@
   <data name="Hub_ArtistInfo.ToolTipService.ToolTip" xml:space="preserve">
     <value>Información del artista</value>
   </data>
+  <data name="Hub_AlbumInfo.ToolTipService.ToolTip" xml:space="preserve">
+    <value>InformaciÃ³n del Ã¡lbum</value>
+  </data>
   <data name="Hub_AddTo.Text" xml:space="preserve">
     <value>Añadir a</value>
   </data>
@@ -1629,6 +1632,12 @@ Album de {1}</value>
   </data>
   <data name="Settings_ArtistInfo.Description" xml:space="preserve">
     <value>Obtiene las biografías de los artistas del servicio en línea.</value>
+  </data>
+  <data name="Settings_AlbumInfo.Header" xml:space="preserve">
+    <value>Mostrar información del álbum</value>
+  </data>
+  <data name="Settings_AlbumInfo.Description" xml:space="preserve">
+    <value>Obtiene las notas de los álbumes del servicio en línea.</value>
   </data>
   <data name="Settings_SimilarArtists.Header" xml:space="preserve">
     <value>Mostrar artistas similares que no están en mi biblioteca</value>
