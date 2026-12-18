@@ -197,6 +197,25 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         {
             if (PathsOf(payload) is { Length: > 0 } paths) await OpenShuffledAsync(paths);
         });
+        ExtensionHost.Services["host.closePathsUnderRoot"] = payload =>
+        {
+            var rootPath = payload is { ValueKind: System.Text.Json.JsonValueKind.Object } obj &&
+                           obj.TryGetProperty("rootPath", out var rp) ? rp.GetString() : null;
+            if (string.IsNullOrWhiteSpace(rootPath))
+                return Task.FromResult<System.Text.Json.JsonElement?>(null);
+
+            var tcs = new TaskCompletionSource<System.Text.Json.JsonElement?>();
+            dispatcher.Enqueue(async () =>
+            {
+                try
+                {
+                    await ClosePathsUnderRootAsync(rootPath);
+                    tcs.TrySetResult(null);
+                }
+                catch (Exception ex) { tcs.TrySetException(ex); }
+            });
+            return tcs.Task;
+        };
         ExtensionHost.Services["host.showNotice"] = payload => InvokeOnUiAsync(() =>
         {
             if (payload is { ValueKind: System.Text.Json.JsonValueKind.Object } obj &&
@@ -1959,6 +1978,30 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
                 StatusMessage = Strings.Format(loadedStatusKey, Path.GetFileName(selected[0]));
             });
         });
+    }
+
+    private async Task ClosePathsUnderRootAsync(string rootPath)
+    {
+        if (disposed || queue.Count == 0) return;
+
+        var normalizedRoot = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        static bool IsUnderRoot(string? path, string root) =>
+            !string.IsNullOrWhiteSpace(path) &&
+            path.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+
+        if (IsUnderRoot(queue.Current, normalizedRoot) || queue.Files.All(f => IsUnderRoot(f, normalizedRoot)))
+        {
+            await CloseMediaAsync();
+            return;
+        }
+
+        var currentPath = queue.Current;
+        var remaining = queue.Files.Where(f => !IsUnderRoot(f, normalizedRoot)).ToArray();
+        if (remaining.Length == queue.Count) return;
+
+        var newIndex = string.IsNullOrEmpty(currentPath) ? 0 : Math.Max(0, Array.IndexOf(remaining, currentPath));
+        UpdateQueuePaths(remaining, newIndex);
+        UpdateNextPath();
     }
 
     [RelayCommand]

@@ -15,6 +15,8 @@ namespace Rise.DeviceSupport;
 internal interface IMediaDeviceService : IDisposable
 {
     event EventHandler? DevicesChanged;
+    event EventHandler<MediaDeviceInfo>? DeviceRemoved;
+    Func<string, Task>? BeforeEjectAsync { get; set; }
     IReadOnlyList<MediaDeviceInfo> GetDevices();
     MediaDeviceInfo? GetDevice(string id);
     void Start();
@@ -55,6 +57,8 @@ internal sealed class MediaDeviceService : IMediaDeviceService
     private bool disposed;
 
     public event EventHandler? DevicesChanged;
+    public event EventHandler<MediaDeviceInfo>? DeviceRemoved;
+    public Func<string, Task>? BeforeEjectAsync { get; set; }
 
     public IReadOnlyList<MediaDeviceInfo> GetDevices() =>
         devices.Values.OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
@@ -87,7 +91,14 @@ internal sealed class MediaDeviceService : IMediaDeviceService
 
     public async Task<bool> EjectDeviceAsync(string deviceId, string? rootPath, CancellationToken cancellationToken = default)
     {
-        var ejected = await Task.Run(() => TryEjectCore(deviceId, rootPath), cancellationToken).ConfigureAwait(false);
+        var effectiveRoot = rootPath ?? (devices.TryGetValue(deviceId, out var existing) ? existing.RootPath : null);
+        if (!string.IsNullOrWhiteSpace(effectiveRoot) && BeforeEjectAsync is not null)
+        {
+            try { await BeforeEjectAsync(effectiveRoot).ConfigureAwait(false); }
+            catch { }
+        }
+
+        var ejected = await Task.Run(() => TryEjectCore(deviceId, effectiveRoot), cancellationToken).ConfigureAwait(false);
         if (ejected)
         {
             devices.TryRemove(deviceId, out _);
@@ -145,8 +156,12 @@ internal sealed class MediaDeviceService : IMediaDeviceService
 
     private void OnDeviceRemoved(DeviceWatcher sender, DeviceInformationUpdate update)
     {
-        if (devices.TryRemove(update.Id, out _) && enumerationCompleted)
-            DevicesChanged?.Invoke(this, EventArgs.Empty);
+        if (devices.TryRemove(update.Id, out var removed))
+        {
+            DeviceRemoved?.Invoke(this, removed);
+            if (enumerationCompleted)
+                DevicesChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void OnEnumerationCompleted(DeviceWatcher sender, object args)

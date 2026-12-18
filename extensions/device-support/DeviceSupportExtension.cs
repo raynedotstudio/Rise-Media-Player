@@ -28,6 +28,8 @@ public sealed class DeviceSupportExtension : IRiseExtension
         devicesViewModel = new DevicesViewModel(service, bridge, uiQueue);
         devicesViewModel.AppleDeviceRequested += (_, device) => OpenAppleDeviceDetails(device);
 
+        service.BeforeEjectAsync = rootPath => bridge.ClosePathsUnderRootAsync(rootPath);
+        service.DeviceRemoved += (_, removed) => _ = bridge.ClosePathsUnderRootAsync(removed.RootPath);
         service.DevicesChanged += (_, _) => bridge.Raise("devices.changed");
         service.Start();
 

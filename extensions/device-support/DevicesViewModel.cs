@@ -82,6 +82,11 @@ internal sealed class DeviceHostBridge
     public Task ShufflePathsAsync(string[] paths) =>
         host.Request("host.shufflePaths", JsonSerializer.SerializeToElement(new { paths }));
 
+    public Task ClosePathsUnderRootAsync(string? rootPath) =>
+        string.IsNullOrWhiteSpace(rootPath)
+            ? Task.CompletedTask
+            : host.Request("host.closePathsUnderRoot", JsonSerializer.SerializeToElement(new { rootPath }));
+
     public Task ShowNoticeAsync(string message, string glyph) =>
         host.Request("host.showNotice", JsonSerializer.SerializeToElement(new { message, glyph }));
 
