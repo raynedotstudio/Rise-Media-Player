@@ -2586,7 +2586,7 @@ n del dispositivo</value>
     <value>Inserte un DVD en la unidad óptica. La reproducción comenzará automáticamente cuando se detecte.</value>
   </data>
   <data name="Cd_Insert_Body.Text" xml:space="preserve">
-    <value>Inserte un CD de audio en la unidad óptica. La reproducción comenzará automáticamente cuando se detecte.</value>
+    <value>Inserte un CD de audio en la unidad óptica. Su página de álbum se abrirá automáticamente cuando se detecte.</value>
   </data>
   <data name="Dvd_Insert_Title.Text" xml:space="preserve">
     <value>Insertar DVD</value>
@@ -2984,4 +2984,76 @@ n del dispositivo</value>
   </data>
   <data name="Vm_Streaming_Disabled.Text" xml:space="preserve">
     <value>Streaming is turned off. Turn it on in Settings, Playback, Streaming.</value>
+  </data>
+  <data name="Cd_UnknownArtist.Text" xml:space="preserve">
+    <value>Artista desconocido</value>
+  </data>
+  <data name="Cd_TrackTitle.Text" xml:space="preserve">
+    <value>Pista {0}</value>
+  </data>
+  <data name="Cd_NoAudioTracks.Text" xml:space="preserve">
+    <value>Este disco no contiene pistas de audio.</value>
+  </data>
+  <data name="Cd_ReadFailed.Text" xml:space="preserve">
+    <value>No se pudo leer el CD de audio: {0}</value>
+  </data>
+  <data name="Settings_SectionDevices.Text" xml:space="preserve">
+    <value>Dispositivos</value>
+  </data>
+  <data name="Settings_CdRipping.Header" xml:space="preserve">
+    <value>Opciones de extracción de CD</value>
+  </data>
+  <data name="Settings_CdRipping.Description" xml:space="preserve">
+    <value>Elige qué quieres que ocurra al extraer un CD de audio</value>
+  </data>
+  <data name="Settings_CdRipFormat.Header" xml:space="preserve">
+    <value>Formato</value>
+  </data>
+  <data name="Settings_CdRipFormat_AAC.Content" xml:space="preserve">
+    <value>AAC (predeterminado)</value>
+  </data>
+  <data name="Settings_CdRipFormat_MP3.Content" xml:space="preserve">
+    <value>MP3</value>
+  </data>
+  <data name="Settings_CdRipFormat_WMA.Content" xml:space="preserve">
+    <value>WMA</value>
+  </data>
+  <data name="Settings_CdRipFormat_FLAC.Content" xml:space="preserve">
+    <value>FLAC (sin pérdida)</value>
+  </data>
+  <data name="Settings_CdRipFormat_ALAC.Content" xml:space="preserve">
+    <value>ALAC (sin pérdida)</value>
+  </data>
+  <data name="Settings_CdRipBitrate.Header" xml:space="preserve">
+    <value>Tasa de bits</value>
+  </data>
+  <data name="Settings_CdRipBitrate_96.Content" xml:space="preserve">
+    <value>96 kbps</value>
+  </data>
+  <data name="Settings_CdRipBitrate_128.Content" xml:space="preserve">
+    <value>128 kbps</value>
+  </data>
+  <data name="Settings_CdRipBitrate_192.Content" xml:space="preserve">
+    <value>192 kbps</value>
+  </data>
+  <data name="Settings_CdRipBitrate_256.Content" xml:space="preserve">
+    <value>256 kbps (predeterminado)</value>
+  </data>
+  <data name="Settings_CdRipBitrate_320.Content" xml:space="preserve">
+    <value>320 kbps</value>
+  </data>
+  <data name="Hub_RipCD.Text" xml:space="preserve">
+    <value>Extraer CD</value>
+  </data>
+  <data name="Cd_RipSettingsLink.Content" xml:space="preserve">
+    <value>Ajustes de extracción</value>
+  </data>
+  <data name="Cd_Ripping_Preparing.Text" xml:space="preserve">
+    <value>Preparando la extracción...</value>
+  </data>
+  <data name="Cd_Ripping.Text" xml:space="preserve">
+    <value>Extrayendo pista {0} de {1}: {2}</value>
+  </data>
+  <data name="Cd_Ripped.Text" xml:space="preserve">
+    <value>CD extraído</value>
   </data></root>

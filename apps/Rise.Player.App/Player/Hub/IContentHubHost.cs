@@ -46,6 +46,8 @@ public interface IContentHubHost : INotifyPropertyChanged
     Task<IReadOnlyList<string>> MoveFilesToBinAsync(IEnumerable<string> paths);
     Task DeletePermanentlyAsync(IEnumerable<string> paths);
     Task OpenAsync(IEnumerable<string> paths, bool scanFolder = true);
+    Task<string?> PickFolderPathAsync();
+    Task RipAudioCdAsync(AudioCdDisc disc, string destinationFolder, Action<CdRipProgress> onProgress);
     Task OpenShuffledAsync(IEnumerable<string> paths);
     Task OpenRecentAsync(RecentlyPlayedItem item);
     Task SetQueuePathsAsync(IReadOnlyList<string> paths, int startIndex);

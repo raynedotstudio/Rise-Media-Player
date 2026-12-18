@@ -25,27 +25,44 @@ public sealed partial class AlbumDetailsPage : UserControl
     private readonly IPlayerSettings settings;
     private readonly LibraryHubEntry album;
     private readonly LibraryHubEntry[] tracks;
+    private readonly AudioCdDisc? disc;
+    private readonly bool isDisc;
+    private bool ripping;
+    private bool ripCompleted;
     private Windows.UI.Color? sourceColor;
     private CancellationTokenSource? loadCts;
 
     internal AlbumDetailsPage(IContentHubHost viewModel, IPlayerSettings settings, LibraryHubEntry album, IEnumerable<IndexedMediaItem> libraryItems)
+        : this(viewModel, settings, album, BuildLibraryTracks(album, libraryItems))
+    {
+    }
+
+    internal AlbumDetailsPage(IContentHubHost viewModel, IPlayerSettings settings, LibraryHubEntry album,
+        IReadOnlyList<LibraryHubEntry> albumTracks, AudioCdDisc? disc = null)
     {
         InitializeComponent();
         this.viewModel = viewModel;
         this.settings = settings;
         this.album = album;
-
-        var albumPaths = new HashSet<string>(album.Paths, StringComparer.OrdinalIgnoreCase);
-        tracks = LibraryHubEntries.Build(LibraryHubKind.Songs, libraryItems
-                .Where(i => !LibraryHubRules.IsVideo(i) && albumPaths.Contains(i.Path)), LibraryHiddenStore.Paths)
+        this.disc = disc;
+        tracks = albumTracks
             .OrderBy(t => t.TrackNumber)
             .ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
+        isDisc = album.Paths.Count > 0 && MediaSource.IsDisc(album.Paths[0]);
 
         TitleText.Text = album.Title;
         SubtitleText.Text = album.Artist;
         StatsText.Text = GetSubtext(album.Year, tracks.Length, TimeSpan.FromTicks(tracks.Sum(t => t.Duration.Ticks)));
         ItemList.ItemsSource = tracks;
+        if (isDisc)
+        {
+            AddToButton.Visibility = Visibility.Collapsed;
+            ShareButton.Visibility = Visibility.Collapsed;
+            ArtistButton.IsEnabled = false;
+            RipButton.Visibility = Visibility.Visible;
+            RipSettingsButton.Visibility = Visibility.Visible;
+        }
 
         ApplyDefaultTextColor();
         Loaded += OnLoaded;
@@ -61,9 +78,18 @@ public sealed partial class AlbumDetailsPage : UserControl
         ItemList.RightTapped += OnSongRightTapped;
     }
 
+    private static LibraryHubEntry[] BuildLibraryTracks(LibraryHubEntry album, IEnumerable<IndexedMediaItem> libraryItems)
+    {
+        var albumPaths = new HashSet<string>(album.Paths, StringComparer.OrdinalIgnoreCase);
+        return LibraryHubEntries.Build(LibraryHubKind.Songs, libraryItems
+                .Where(item => !LibraryHubRules.IsVideo(item) && albumPaths.Contains(item.Path)), LibraryHiddenStore.Paths)
+            .ToArray();
+    }
+
     public event EventHandler<string>? ArtistOpened;
     public event EventHandler<Windows.UI.Color>? TintRequested;
     public event EventHandler<ElementTheme>? AppThemeRequested;
+    public event EventHandler? RipSettingsRequested;
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -82,7 +108,10 @@ public sealed partial class AlbumDetailsPage : UserControl
 
     private async Task LoadHeroAsync(CancellationToken ct)
     {
-        var mediaTask = ArtistCardArtwork.LoadAlbumHeroMediaAsync(album.Title, album.Artist, settings, ct);
+        // Optical discs already carry their cover from the lookup, so they skip the Apple animated art request.
+        var mediaTask = isDisc
+            ? Task.FromResult<ArtistHeroMedia?>(null)
+            : ArtistCardArtwork.LoadAlbumHeroMediaAsync(album.Title, album.Artist, settings, ct);
         var coverTask = AlbumCardArtwork.LoadAsync(album, settings.CacheAlbumArt);
         await Task.WhenAll(mediaTask, coverTask);
 
@@ -119,7 +148,7 @@ public sealed partial class AlbumDetailsPage : UserControl
     // Loads Apple's album notes into the Info flyout. The button stays hidden when album info is off or Apple has no notes.
     private async Task LoadAlbumInfoAsync(CancellationToken ct)
     {
-        if (!settings.AlbumInfo) return;
+        if (!settings.AlbumInfo || isDisc) return;
 
         var notes = await ArtistCardArtwork.LoadAlbumNotesAsync(album.Title, album.Artist, ct);
         if (notes is null) return;
@@ -291,9 +320,63 @@ public sealed partial class AlbumDetailsPage : UserControl
         HeroMedia.Width = e.NewSize.Width;
     }
 
-    private void OnArtistClick(object sender, RoutedEventArgs e) => ArtistOpened?.Invoke(this, album.Artist);
+    private void OnArtistClick(object sender, RoutedEventArgs e)
+    {
+        if (!isDisc) ArtistOpened?.Invoke(this, album.Artist);
+    }
 
     private void OnPlayClick(SplitButton sender, SplitButtonClickEventArgs args) => viewModel.Run(() => viewModel.OpenAsync(album.Paths, scanFolder: false));
+
+    private void OnRipSettingsClick(object sender, RoutedEventArgs e) => RipSettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnRipClick(object sender, RoutedEventArgs e)
+    {
+        if (disc is null || ripping) return;
+        viewModel.Run(RipAsync);
+    }
+
+    private async Task RipAsync()
+    {
+        if (disc is null || ripping) return;
+        var destination = await viewModel.PickFolderPathAsync();
+        if (string.IsNullOrWhiteSpace(destination)) return;
+
+        ripping = true;
+        ripCompleted = false;
+        RipButton.IsEnabled = false;
+        RipStatusPanel.Visibility = Visibility.Visible;
+        RipProgressBar.Visibility = Visibility.Visible;
+        RipProgressBar.Value = 0;
+        RipDoneIcon.Visibility = Visibility.Collapsed;
+        RipStatusText.Text = Strings.Get("Cd_Ripping_Preparing.Text");
+        try
+        {
+            await viewModel.RipAudioCdAsync(disc, destination, progress =>
+                DispatcherQueue.TryEnqueue(() => ApplyRipProgress(progress)));
+            ripCompleted = true;
+            RipProgressBar.Value = 100;
+            RipProgressBar.Visibility = Visibility.Collapsed;
+            RipDoneIcon.Visibility = Visibility.Visible;
+            RipStatusText.Text = Strings.Get("Cd_Ripped.Text");
+        }
+        catch
+        {
+            RipStatusPanel.Visibility = Visibility.Collapsed;
+            throw;
+        }
+        finally
+        {
+            ripping = false;
+            RipButton.IsEnabled = true;
+        }
+    }
+
+    private void ApplyRipProgress(CdRipProgress progress)
+    {
+        if (ripCompleted) return;
+        RipProgressBar.Value = Math.Clamp(progress.Percent, 0, 100);
+        RipStatusText.Text = Strings.Format("Cd_Ripping.Text", progress.TrackNumber, progress.TrackCount, progress.TrackTitle);
+    }
 
     private MenuFlyout BuildPlayMenu()
     {
@@ -331,7 +414,7 @@ public sealed partial class AlbumDetailsPage : UserControl
     private void OnSongRightTapped(object sender, RightTappedRoutedEventArgs e) =>
         LibraryContextMenu.Show(e.OriginalSource, ItemList, e.GetPosition(ItemList), LibraryHubKind.Songs, viewModel,
             showAlbum: null,
-            showArtist: _ => ArtistOpened?.Invoke(this, album.Artist));
+            showArtist: isDisc ? null : _ => ArtistOpened?.Invoke(this, album.Artist));
 
     private static string GetSubtext(uint year, int songsCount, TimeSpan duration)
     {

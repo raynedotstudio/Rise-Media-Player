@@ -80,6 +80,7 @@ public sealed partial class ShellWindow : Window
         ViewModel.FullScreenRequested += OnFullScreenRequested;
         ViewModel.StreamRequested += OnStreamRequested;
         ViewModel.WaitForDiscRequested += async (_, dvd) => await playerPage.ShowWaitForDiscDialogAsync(dvd, WindowLayout.XamlRoot);
+        ViewModel.AudioCdOpened += OnAudioCdOpened;
         ViewModel.SettingsRequested += OnSettingsRequested;
         ViewModel.VideoSizeReady += OnVideoSizeReady;
         mediaControls = TryCreateMediaControls(handle);
@@ -117,6 +118,13 @@ public sealed partial class ShellWindow : Window
         ShowPage();
         Closed += OnClosed;
     }
+
+    private void OnAudioCdOpened(object? sender, AudioCdDisc disc) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (nowPlayingOpen) HideNowPlaying();
+        contentHub.ShowAudioCd(disc);
+        OpenContentHub();
+    });
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs args)
     {
@@ -481,6 +489,7 @@ public sealed partial class ShellWindow : Window
     private void OpenContentHub()
     {
         contentHubOpen = true;
+        _ = ViewModel.RefreshDiscAvailabilityAsync();
         ShowPage();
     }
 
@@ -988,6 +997,7 @@ public sealed partial class ShellWindow : Window
         playerPage.ControlsRevealedChanged -= OnControlsRevealedChanged;
         ViewModel.FullScreenRequested -= OnFullScreenRequested;
         ViewModel.StreamRequested -= OnStreamRequested;
+        ViewModel.AudioCdOpened -= OnAudioCdOpened;
         ViewModel.SettingsRequested -= OnSettingsRequested;
         ViewModel.VideoSizeReady -= OnVideoSizeReady;
         StreamDialog.Hide();

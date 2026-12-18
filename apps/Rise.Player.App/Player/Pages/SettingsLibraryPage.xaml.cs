@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Rise.App.Player.Services;
@@ -41,6 +42,12 @@ public sealed partial class SettingsLibraryPage : UserControl
     internal void SetInitializing(bool value) => initializing = value;
 
     internal void ExpandLibraryLocations() => LibraryLocationsExpander.IsExpanded = true;
+
+    internal void ExpandCdRipping()
+    {
+        CdRippingExpander.IsExpanded = true;
+        DispatcherQueue.TryEnqueue(() => CdRippingExpander.StartBringIntoView());
+    }
 
     private void Unsubscribe(PlayerViewModel previous)
     {
@@ -87,11 +94,37 @@ public sealed partial class SettingsLibraryPage : UserControl
             ArtistInfoToggle.IsOn = Preferences.ArtistInfo;
             AlbumInfoToggle.IsOn = Preferences.AlbumInfo;
             SimilarArtistsToggle.IsOn = Preferences.SimilarArtists;
+            ComboBoxTagHelper.SelectByTag(CdRipFormatCombo, Preferences.CdRipFormat, selectFirstWhenMissing: true);
+            ComboBoxTagHelper.SelectByTag(CdRipBitrateCombo, Preferences.CdRipBitrate.ToString(CultureInfo.InvariantCulture), selectFirstWhenMissing: true);
+            UpdateCdRipBitrateEnabled();
         }
         finally
         {
             initializing = false;
         }
+    }
+
+    private void OnCdRipFormatSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || CdRipFormatCombo.SelectedItem is not ComboBoxItem item) return;
+        var tag = item.Tag?.ToString();
+        if (string.IsNullOrEmpty(tag)) return;
+        Preferences.CdRipFormat = CdRipper.NormaliseFormat(tag);
+        UpdateCdRipBitrateEnabled();
+    }
+
+    private void OnCdRipBitrateSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (initializing || CdRipBitrateCombo.SelectedItem is not ComboBoxItem item) return;
+        if (int.TryParse(item.Tag?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var bitrate))
+            Preferences.CdRipBitrate = CdRipper.NormaliseBitrate(bitrate);
+    }
+
+    private void UpdateCdRipBitrateEnabled()
+    {
+        var lossless = CdRipper.ParseFormat(Preferences.CdRipFormat) is CdRipFormat.Flac or CdRipFormat.Alac;
+        CdRipBitrateCombo.IsEnabled = !lossless;
+        CdRipBitrateCard.Opacity = lossless ? 0.5 : 1;
     }
 
     private void OnShowRecentToggled(object sender, RoutedEventArgs e)

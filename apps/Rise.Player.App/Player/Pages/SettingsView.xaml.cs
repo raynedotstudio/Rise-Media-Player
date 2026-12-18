@@ -119,6 +119,14 @@ public sealed partial class SettingsView : UserControl
         libraryPage.ExpandLibraryLocations();
     }
 
+    // Opens the Library segment with the CD ripping options expander expanded.
+    public void ShowCdRippingOptions()
+    {
+        SelectSegment(0);
+        ShowPage(0);
+        libraryPage.ExpandCdRipping();
+    }
+
     private void SelectSegment(int page)
     {
         var segment = segments.First(s => s.Page == page);

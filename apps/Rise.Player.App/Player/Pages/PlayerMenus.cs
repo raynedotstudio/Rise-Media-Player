@@ -189,8 +189,11 @@ internal sealed class PlayerMenus : IDisposable
 
     private void ComposeShareAndFile(IList<MenuFlyoutItemBase> items, bool context)
     {
-        ComposeHubNavigation(items, Strings.Get("Menu_ShowAlbum.Text"), () => model.Properties?.Album, navigateAlbum);
-        ComposeHubNavigation(items, Strings.Get("Menu_ShowArtist.Text"), () => model.Properties?.Artist, navigateArtist);
+        // Audio CD tracks are not in the library index, so the hub album and artist pages have nothing to show.
+        ComposeHubNavigation(items, Strings.Get("Menu_ShowAlbum.Text"),
+            () => MediaSource.IsDisc(model.Properties?.Path ?? "") ? null : model.Properties?.Album, navigateAlbum);
+        ComposeHubNavigation(items, Strings.Get("Menu_ShowArtist.Text"),
+            () => MediaSource.IsDisc(model.Properties?.Path ?? "") ? null : model.Properties?.Artist, navigateArtist);
 
         // Share, Cast
         AddBarOverflow(items, Strings.Get("Menu_Share.Text"), Icons.Share, null,

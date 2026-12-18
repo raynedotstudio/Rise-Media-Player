@@ -72,6 +72,13 @@ public sealed partial class PlayerViewModel
             if (artwork is null && remote.ArtworkUrl is not null && remoteArtworkRequested.Add(path))
                 _ = LoadRemoteArtworkAsync(path);
         }
+        else if (AudioCdRegistry.TryGetTrack(path, out var cd))
+        {
+            title = cd.Title;
+            artist = cd.Artist;
+            album = cd.Album;
+            artwork = cd.Artwork;
+        }
         else if (MediaSource.IsStream(path) || MediaSource.IsDisc(path))
         {
             title = MediaSource.DisplayName(path);

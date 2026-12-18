@@ -650,7 +650,10 @@ public sealed partial class PlayerPage : UserControl, IDisposable
         finally { timer.Stop(); }
 
         if (!string.IsNullOrEmpty(detectedDrive))
-            await ViewModel.PlayDiscDriveAsync(dvd, detectedDrive);
+        {
+            if (dvd) await ViewModel.PlayDiscDriveAsync(true, detectedDrive);
+            else await ViewModel.ShowAudioCdAsync(detectedDrive);
+        }
     }
 
     private void OnOpenFlyoutItemClick(object sender, RoutedEventArgs args) => OpenFilesFlyout.Hide();

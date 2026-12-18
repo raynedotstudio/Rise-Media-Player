@@ -2637,7 +2637,7 @@ Album by {1}</value>
     <value>Insert a DVD or Blu-ray into your optical drive. Playback will start automatically once detected.</value>
   </data>
   <data name="Cd_Insert_Body.Text" xml:space="preserve">
-    <value>Insert an Audio CD into your optical drive. Playback will start automatically once detected.</value>
+    <value>Insert an Audio CD into your optical drive. Its album page will open automatically once detected.</value>
   </data>
   <data name="Dvd_Insert_Title.Text" xml:space="preserve">
     <value>Insert DVD / Blu-ray</value>
@@ -2984,4 +2984,76 @@ Album by {1}</value>
   </data>
   <data name="Vm_Streaming_Disabled.Text" xml:space="preserve">
     <value>Streaming is turned off. Turn it on in Settings, Playback, Streaming.</value>
+  </data>
+  <data name="Cd_UnknownArtist.Text" xml:space="preserve">
+    <value>Unknown Artist</value>
+  </data>
+  <data name="Cd_TrackTitle.Text" xml:space="preserve">
+    <value>Track {0}</value>
+  </data>
+  <data name="Cd_NoAudioTracks.Text" xml:space="preserve">
+    <value>This disc contains no audio tracks.</value>
+  </data>
+  <data name="Cd_ReadFailed.Text" xml:space="preserve">
+    <value>Unable to read the audio CD: {0}</value>
+  </data>
+  <data name="Settings_SectionDevices.Text" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="Settings_CdRipping.Header" xml:space="preserve">
+    <value>CD ripping options</value>
+  </data>
+  <data name="Settings_CdRipping.Description" xml:space="preserve">
+    <value>Choose what you want to happen when you rip an Audio CD</value>
+  </data>
+  <data name="Settings_CdRipFormat.Header" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="Settings_CdRipFormat_AAC.Content" xml:space="preserve">
+    <value>AAC (default)</value>
+  </data>
+  <data name="Settings_CdRipFormat_MP3.Content" xml:space="preserve">
+    <value>MP3</value>
+  </data>
+  <data name="Settings_CdRipFormat_WMA.Content" xml:space="preserve">
+    <value>WMA</value>
+  </data>
+  <data name="Settings_CdRipFormat_FLAC.Content" xml:space="preserve">
+    <value>FLAC (lossless)</value>
+  </data>
+  <data name="Settings_CdRipFormat_ALAC.Content" xml:space="preserve">
+    <value>ALAC (lossless)</value>
+  </data>
+  <data name="Settings_CdRipBitrate.Header" xml:space="preserve">
+    <value>Bit rate</value>
+  </data>
+  <data name="Settings_CdRipBitrate_96.Content" xml:space="preserve">
+    <value>96 kbps</value>
+  </data>
+  <data name="Settings_CdRipBitrate_128.Content" xml:space="preserve">
+    <value>128 kbps</value>
+  </data>
+  <data name="Settings_CdRipBitrate_192.Content" xml:space="preserve">
+    <value>192 kbps</value>
+  </data>
+  <data name="Settings_CdRipBitrate_256.Content" xml:space="preserve">
+    <value>256 kbps (default)</value>
+  </data>
+  <data name="Settings_CdRipBitrate_320.Content" xml:space="preserve">
+    <value>320 kbps</value>
+  </data>
+  <data name="Hub_RipCD.Text" xml:space="preserve">
+    <value>Rip CD</value>
+  </data>
+  <data name="Cd_RipSettingsLink.Content" xml:space="preserve">
+    <value>Ripping settings</value>
+  </data>
+  <data name="Cd_Ripping_Preparing.Text" xml:space="preserve">
+    <value>Preparing to rip...</value>
+  </data>
+  <data name="Cd_Ripping.Text" xml:space="preserve">
+    <value>Ripping track {0} of {1}: {2}</value>
+  </data>
+  <data name="Cd_Ripped.Text" xml:space="preserve">
+    <value>CD ripped</value>
   </data></root>

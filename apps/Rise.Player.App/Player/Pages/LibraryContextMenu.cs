@@ -44,6 +44,20 @@ public static class LibraryContextMenu
         var isAlbum = kind == LibraryHubKind.Albums;
         var isArtist = kind == LibraryHubKind.Artists;
 
+        // Optical disc tracks only support playback and queue actions; they are not files on disk.
+        if (entry.Paths.Count > 0 && MediaSource.IsDisc(entry.Paths[0]))
+        {
+            flyout.Items.Add(Item(Strings.Get(isSong || isVideo ? "Menu_Play.Text" : "Menu_PlayAll.Text"), Icons.Play,
+                () => viewModel.Run(() => viewModel.OpenAsync(entry.Paths, scanFolder: false))));
+            flyout.Items.Add(PlayNextItem(() => viewModel.EnqueuePaths(entry.Paths, playNext: true)));
+            if (isSong && showArtist is not null)
+            {
+                flyout.Items.Add(new MenuFlyoutSeparator());
+                flyout.Items.Add(Item(Strings.Get("Menu_ShowArtist.Text"), Icons.Artist, () => showArtist(entry.Artist)));
+            }
+            return flyout;
+        }
+
         flyout.Items.Add(Item(Strings.Get(isSong || isVideo ? "Menu_Play.Text" : "Menu_PlayAll.Text"), Icons.Play, () => viewModel.Run(() => viewModel.OpenAsync(entry.Paths, scanFolder: false))));
         if (!isSong && !isVideo) flyout.Items.Add(Item(Strings.Get("Menu_Shuffle.Text"), Icons.Shuffle, () => viewModel.Run(() => viewModel.OpenShuffledAsync(entry.Paths))));
         flyout.Items.Add(new MenuFlyoutSeparator());
