@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using Windows.Storage.FileProperties;
 using Windows.Storage.Pickers;
 using Windows.System;
 using Windows.UI.Core;
@@ -41,6 +42,9 @@ internal sealed class AppleDeviceDetailsPage : UserControl
     private readonly Brush? cardBorderBrush;
     private readonly TextBlock titleText;
     private readonly TextBlock typeText;
+    private readonly StackPanel batteryPanel;
+    private readonly FontIcon batteryGlyph;
+    private readonly TextBlock batteryText;
     private readonly StackPanel storagePanel;
     private readonly TextBlock storageTextBlock;
     private readonly Grid storageSegmentsGrid;
@@ -53,6 +57,7 @@ internal sealed class AppleDeviceDetailsPage : UserControl
     private readonly TextBlock firmwareStatusText;
     private readonly ProgressBar firmwareProgressBar;
     private readonly Segmented categorySwitch;
+    private readonly SegmentedItem appsSegmentItem;
     private readonly TabViewState[] tabs;
 
     public AppleDeviceDetailsPage(AppleDeviceDetailsViewModel viewModel)
@@ -123,7 +128,24 @@ internal sealed class AppleDeviceDetailsPage : UserControl
             Foreground = Application.Current.Resources["TextFillColorSecondaryBrush"] as Brush,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        infoStack.Children.Add(typeText);
+        batteryGlyph = new FontIcon { FontSize = 14, Foreground = Application.Current.Resources["TextFillColorSecondaryBrush"] as Brush };
+        batteryText = new TextBlock
+        {
+            Style = Application.Current.Resources["CaptionTextBlockStyle"] as Style,
+            Foreground = Application.Current.Resources["TextFillColorSecondaryBrush"] as Brush,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        batteryPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Visibility = Visibility.Collapsed,
+            Children = { batteryGlyph, batteryText },
+        };
+        infoStack.Children.Add(new FlowWrapPanel(12, 4)
+        {
+            Children = { typeText, batteryPanel },
+        });
 
         storageTextBlock = new TextBlock
         {
@@ -163,10 +185,8 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         var moreBtn = CreateIconActionButton("\uE712", ResourceStrings.Get("AppleDevice_More"), command: null, subtle: true);
         moreBtn.Flyout = moreFlyout;
 
-        var actionsBar = new StackPanel
+        var actionsBar = new FlowWrapPanel(8, 8)
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
             Margin = new Thickness(0, 4, 0, 0),
             Children = { checkUpdatesBtn, restoreBtn, ejectBtn, moreBtn },
         };
@@ -224,6 +244,8 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_Movies"), Tag = "Movies" });
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_TvShows"), Tag = "TvShows" });
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_Photos"), Tag = "Photos" });
+        appsSegmentItem = new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_Apps"), Tag = "Apps" };
+        categorySwitch.Items.Add(appsSegmentItem);
         categorySwitch.SelectionChanged += (_, _) => UpdateTabVisibility();
         headerStack.Children.Add(categorySwitch);
 
@@ -237,6 +259,7 @@ internal sealed class AppleDeviceDetailsPage : UserControl
             BuildListTab(() => viewModel.MovieItems, () => viewModel.MovieItems.Count, CreateMediaRowTemplate(), "\uE8B2", ResourceStrings.Get("AppleDevice_Empty_Movies_Title"), ResourceStrings.Get("AppleDevice_Empty_Movies_Message"), OnMediaItemClick),
             BuildListTab(() => viewModel.TvShowItems, () => viewModel.TvShowItems.Count, CreateMediaRowTemplate(), "\uE7F4", ResourceStrings.Get("AppleDevice_Empty_TvShows_Title"), ResourceStrings.Get("AppleDevice_Empty_TvShows_Message"), OnMediaItemClick),
             BuildPhotosTab(),
+            BuildListTab(() => viewModel.AppItems, () => viewModel.AppItems.Count, CreateAppRowTemplate(), "\uE74C", ResourceStrings.Get("AppleDevice_Empty_Apps_Title"), ResourceStrings.Get("AppleDevice_Empty_Apps_Message"), null),
         ];
 
         var tabHost = new Grid { Margin = new Thickness(56, 0, 56, 24) };
@@ -262,6 +285,10 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         titleText.Text = viewModel.DeviceName;
         typeText.Text = viewModel.DeviceType;
 
+        batteryPanel.Visibility = viewModel.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+        batteryGlyph.Glyph = viewModel.BatteryGlyph;
+        batteryText.Text = viewModel.BatteryText;
+
         storagePanel.Visibility = viewModel.HasStorage ? Visibility.Visible : Visibility.Collapsed;
         storageTextBlock.Text = viewModel.StorageText;
         RebuildStorageBar(viewModel.StorageSegments);
@@ -282,6 +309,9 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         restoreBtn.IsEnabled = !viewModel.IsFirmwareBusy;
         playMenuItem.IsEnabled = viewModel.HasMusic;
         shuffleMenuItem.IsEnabled = viewModel.HasMusic;
+        appsSegmentItem.Visibility = viewModel.IsIosDevice ? Visibility.Visible : Visibility.Collapsed;
+        if (!viewModel.IsIosDevice && categorySwitch.SelectedIndex == 5)
+            categorySwitch.SelectedIndex = 0;
 
         firmwarePanel.Visibility = viewModel.IsFirmwareBusy ? Visibility.Visible : Visibility.Collapsed;
         firmwareStatusText.Text = viewModel.FirmwareStatusText;
@@ -447,6 +477,7 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         };
         if (Application.Current.Resources.TryGetValue("GridViewItemMediaCardStyle", out var styleObj) && styleObj is Style style)
             grid.ItemContainerStyle = style;
+        grid.ContainerContentChanging += OnPhotoContainerContentChanging;
         grid.ItemClick += (_, e) =>
         {
             if (e.ClickedItem is AppleDevicePhotoItem photo)
@@ -455,6 +486,61 @@ internal sealed class AppleDeviceDetailsPage : UserControl
 
         var container = new Grid { Visibility = Visibility.Collapsed, Children = { empty, grid, ring } };
         return new TabViewState(container, grid, empty, ring, () => viewModel.PhotoItems, () => viewModel.PhotoItems.Count);
+    }
+
+    private static void OnPhotoContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        var img = FindDescendant<Image>(args.ItemContainer?.ContentTemplateRoot);
+        if (img is null) return;
+
+        if (args.InRecycleQueue)
+        {
+            img.Source = null;
+            return;
+        }
+
+        if (args.Phase != 0 || args.Item is not AppleDevicePhotoItem photo)
+            return;
+
+        img.Tag = photo;
+        if (!string.IsNullOrWhiteSpace(photo.FilePath))
+        {
+            img.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(photo.FilePath)) { DecodePixelWidth = 160 };
+        }
+        else if (photo.StorageFile is not null)
+        {
+            img.Source = null;
+            _ = LoadStorageThumbnailAsync(photo, img);
+        }
+    }
+
+    private static async Task LoadStorageThumbnailAsync(AppleDevicePhotoItem photo, Image target)
+    {
+        if (photo.StorageFile is null) return;
+        try
+        {
+            using var thumb = await photo.StorageFile.GetThumbnailAsync(ThumbnailMode.PicturesView, 160);
+            if (thumb is null || !ReferenceEquals(target.Tag, photo)) return;
+
+            var bmp = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+            await bmp.SetSourceAsync(thumb);
+            if (ReferenceEquals(target.Tag, photo))
+                target.Source = bmp;
+        }
+        catch { }
+    }
+
+    private static T? FindDescendant<T>(DependencyObject? root) where T : DependencyObject
+    {
+        if (root is null) return null;
+        if (root is T match) return match;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var found = FindDescendant<T>(VisualTreeHelper.GetChild(root, i));
+            if (found is not null) return found;
+        }
+        return null;
     }
 
     private async Task OnCheckUpdatesClickAsync()
@@ -668,6 +754,22 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         </DataTemplate>
         """);
 
+    private static DataTemplate CreateAppRowTemplate() => (DataTemplate)XamlReader.Load("""
+        <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+            <Grid Padding="12,10" ColumnSpacing="12" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Text="{Binding BundleId}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Version}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            </Grid>
+        </DataTemplate>
+        """);
+
     private static DataTemplate CreatePhotoCardTemplate() => (DataTemplate)XamlReader.Load("""
         <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
             <Grid Width="168" Padding="4" RowSpacing="6" Background="Transparent">
@@ -678,10 +780,61 @@ internal sealed class AppleDeviceDetailsPage : UserControl
                 <Border Width="160" Height="120" CornerRadius="6" BorderThickness="1"
                         BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
                         Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
-                    <Image Source="{Binding FilePath}" Stretch="UniformToFill" />
+                    <Image Stretch="UniformToFill" />
                 </Border>
                 <TextBlock Grid.Row="1" Text="{Binding Name}" Style="{ThemeResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" HorizontalAlignment="Center" />
             </Grid>
         </DataTemplate>
         """);
+
+    private sealed class FlowWrapPanel(double horizontalSpacing, double verticalSpacing) : Panel
+    {
+        protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+        {
+            var maxWidth = double.IsInfinity(availableSize.Width) ? double.MaxValue : availableSize.Width;
+            double x = 0, y = 0, rowHeight = 0, totalWidth = 0;
+
+            foreach (var child in Children)
+            {
+                child.Measure(new Windows.Foundation.Size(availableSize.Width, availableSize.Height));
+                var desired = child.DesiredSize;
+                if (x > 0 && x + desired.Width > maxWidth)
+                {
+                    totalWidth = Math.Max(totalWidth, x - horizontalSpacing);
+                    x = 0;
+                    y += rowHeight + verticalSpacing;
+                    rowHeight = 0;
+                }
+
+                x += desired.Width + horizontalSpacing;
+                rowHeight = Math.Max(rowHeight, desired.Height);
+            }
+
+            if (x > 0)
+                totalWidth = Math.Max(totalWidth, x - horizontalSpacing);
+
+            return new Windows.Foundation.Size(Math.Min(totalWidth, maxWidth), y + rowHeight);
+        }
+
+        protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+        {
+            double x = 0, y = 0, rowHeight = 0;
+            foreach (var child in Children)
+            {
+                var desired = child.DesiredSize;
+                if (x > 0 && x + desired.Width > finalSize.Width)
+                {
+                    x = 0;
+                    y += rowHeight + verticalSpacing;
+                    rowHeight = 0;
+                }
+
+                child.Arrange(new Windows.Foundation.Rect(x, y, desired.Width, desired.Height));
+                x += desired.Width + horizontalSpacing;
+                rowHeight = Math.Max(rowHeight, desired.Height);
+            }
+
+            return new Windows.Foundation.Size(finalSize.Width, y + rowHeight);
+        }
+    }
 }

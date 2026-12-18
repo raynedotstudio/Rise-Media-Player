@@ -73,6 +73,7 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
         this.device = device;
         dispatcher = DispatcherQueue.GetForCurrentThread();
         DeviceName = device.Name;
+        StorageText = device.StorageText;
         DeviceType = FormatSubtitle(device.Hardware, device.Name, device.Model);
         var rel = AppleDeviceParser.ResolveIconRelativePath(
             device.Hardware ?? new AppleDeviceHardwareInfo(DeviceType, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
@@ -87,10 +88,14 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
     public IReadOnlyList<AppleDeviceMediaItem> MovieItems { get; private set; } = Array.Empty<AppleDeviceMediaItem>();
     public IReadOnlyList<AppleDeviceMediaItem> TvShowItems { get; private set; } = Array.Empty<AppleDeviceMediaItem>();
     public IReadOnlyList<AppleDevicePhotoItem> PhotoItems { get; private set; } = Array.Empty<AppleDevicePhotoItem>();
+    public IReadOnlyList<AppleDeviceAppItem> AppItems { get; private set; } = Array.Empty<AppleDeviceAppItem>();
     public ObservableCollection<AppleDeviceDetailRow> DetailItems { get; } = new();
     public IReadOnlyList<AppleDeviceStorageSegment> StorageSegments { get; private set; } = Array.Empty<AppleDeviceStorageSegment>();
-    public bool HasStorage => device.HasStorage;
-    public string StorageText => device.StorageText;
+    public bool HasStorage => StorageSegments.Count > 0 || device.HasStorage;
+    public string StorageText { get; private set; }
+    public string BatteryText { get; private set; } = string.Empty;
+    public string BatteryGlyph { get; private set; } = "\uEBB5";
+    public bool HasBattery => BatteryText.Length > 0;
 
     public bool HasMusic => MusicItems.Count > 0;
     public bool IsIosDevice =>
@@ -151,7 +156,11 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
             MovieItems = snapshot.Movies;
             TvShowItems = snapshot.TvShows;
             PhotoItems = snapshot.Photos;
+            AppItems = snapshot.Apps ?? Array.Empty<AppleDeviceAppItem>();
             StorageSegments = BuildStorageSegments(snapshot);
+            if (snapshot.TotalBytesOverride is > 0 && snapshot.FreeBytesOverride is >= 0)
+                StorageText = MediaDeviceClassifier.FormatStorageSummary((ulong)snapshot.TotalBytesOverride.Value, (ulong)snapshot.FreeBytesOverride.Value);
+            UpdateBattery(snapshot.Battery);
             BuildDetailRows(snapshot);
         }
         catch (OperationCanceledException)
@@ -379,19 +388,48 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
         firmwareCts = null;
     }
 
+    private void UpdateBattery(AppleIosBatteryInfo? battery)
+    {
+        if (battery is null)
+        {
+            BatteryText = string.Empty;
+            return;
+        }
+
+        var state = battery.IsCharging ? "Charging"
+            : battery.ExternalConnected ? "Plugged in"
+            : string.Empty;
+        BatteryText = string.IsNullOrEmpty(state) ? $"{battery.LevelPercent}%" : $"{battery.LevelPercent}% · {state}";
+        BatteryGlyph = battery.IsCharging || battery.ExternalConnected ? "\uEBB5" : battery.LevelPercent switch
+        {
+            >= 90 => "\uEBA7",
+            >= 70 => "\uEBA5",
+            >= 50 => "\uEBA3",
+            >= 30 => "\uEBA1",
+            >= 10 => "\uEB9F",
+            _ => "\uEB9D",
+        };
+    }
+
     private void BuildDetailRows(AppleDeviceLibrarySnapshot snapshot)
     {
         DetailItems.Clear();
         var hw = snapshot.Hardware;
         AddDetail("AppleDevice_Detail_SoftwareVersion", hw.SoftwareVersion);
-        if (device.HasStorage)
+        if (HasStorage)
         {
+            var total = snapshot.TotalBytesOverride is > 0 ? (ulong)snapshot.TotalBytesOverride.Value : device.TotalBytes;
+            var free = snapshot.FreeBytesOverride is >= 0 ? (ulong)snapshot.FreeBytesOverride.Value : device.FreeBytes;
+            var pct = total is > 0 && free is not null && free <= total
+                ? Math.Clamp(100.0 * (total.Value - free.Value) / total.Value, 0, 100)
+                : device.StorageUsedPercent;
             DetailItems.Add(new AppleDeviceDetailRow(
                 ResourceStrings.Get("AppleDevice_Detail_Storage"),
-                device.StorageText,
-                device.StorageUsedPercent,
+                StorageText,
+                pct,
                 Visibility.Visible));
         }
+        AddDetail("AppleDevice_Detail_Battery", BatteryText);
         AddDetail("AppleDevice_Detail_Location", device.RootPath);
         AddDetail("AppleDevice_Detail_DeviceType", hw.DeviceType);
         AddDetail("AppleDevice_Detail_Generation", hw.Generation);
@@ -407,24 +445,31 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
 
     private IReadOnlyList<AppleDeviceStorageSegment> BuildStorageSegments(AppleDeviceLibrarySnapshot snapshot)
     {
-        if (device.TotalBytes is not > 0)
+        var total = snapshot.TotalBytesOverride is > 0
+            ? snapshot.TotalBytesOverride.Value
+            : device.TotalBytes is > 0 ? (long)Math.Min(device.TotalBytes.Value, long.MaxValue) : 0L;
+        if (total <= 0)
             return Array.Empty<AppleDeviceStorageSegment>();
 
-        var total = (long)Math.Min(device.TotalBytes.Value, long.MaxValue);
-        var free = device.FreeBytes is ulong fb ? Math.Clamp((long)Math.Min(fb, long.MaxValue), 0, total) : 0L;
+        var free = snapshot.FreeBytesOverride is >= 0
+            ? Math.Clamp(snapshot.FreeBytesOverride.Value, 0, total)
+            : device.FreeBytes is ulong fb ? Math.Clamp((long)Math.Min(fb, long.MaxValue), 0, total) : 0L;
         var used = Math.Max(0L, total - free);
 
         var audio = Math.Clamp(snapshot.AudioBytes, 0, used);
         var video = Math.Clamp(snapshot.VideoBytes, 0, Math.Max(0, used - audio));
         var photos = Math.Clamp(snapshot.PhotoBytes, 0, Math.Max(0, used - audio - video));
         var apps = Math.Clamp(snapshot.AppBytes, 0, Math.Max(0, used - audio - video - photos));
-        var other = Math.Max(0L, used - audio - video - photos - apps);
+        var docs = Math.Clamp(snapshot.DocumentsBytes, 0, Math.Max(0, used - audio - video - photos - apps));
+        var remaining = Math.Max(0L, used - audio - video - photos - apps - docs);
+        var other = snapshot.OtherBytes > 0 ? Math.Clamp(snapshot.OtherBytes, 0, remaining) : remaining;
 
-        var list = new List<AppleDeviceStorageSegment>(6);
+        var list = new List<AppleDeviceStorageSegment>(7);
         AddSegment(list, "Audio", audio, total, Color.FromArgb(255, 244, 162, 126), isFree: false);
         AddSegment(list, "Video", video, total, Color.FromArgb(255, 167, 139, 250), isFree: false);
         AddSegment(list, "Photos", photos, total, Color.FromArgb(255, 96, 165, 250), isFree: false);
         AddSegment(list, "Apps", apps, total, Color.FromArgb(255, 251, 191, 36), isFree: false);
+        AddSegment(list, "Documents & Data", docs, total, Color.FromArgb(255, 45, 212, 191), isFree: false);
         AddSegment(list, "Other", other, total, Color.FromArgb(255, 100, 116, 139), isFree: false);
         AddSegment(list, "Free", free, total, Colors.Transparent, isFree: true);
         return list;

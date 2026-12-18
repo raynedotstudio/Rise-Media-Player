@@ -93,6 +93,15 @@
   <data name="AppleDevice_Tab_Photos" xml:space="preserve">
     <value>Photos</value>
   </data>
+  <data name="AppleDevice_Tab_Apps" xml:space="preserve">
+    <value>Apps</value>
+  </data>
+  <data name="AppleDevice_Empty_Apps_Title" xml:space="preserve">
+    <value>No apps available</value>
+  </data>
+  <data name="AppleDevice_Empty_Apps_Message" xml:space="preserve">
+    <value>Trust this computer on your iOS device to view installed apps.</value>
+  </data>
   <data name="AppleDevice_Empty_Music_Title" xml:space="preserve">
     <value>No music on this device</value>
   </data>
@@ -146,6 +155,9 @@
   </data>
   <data name="AppleDevice_Detail_Storage" xml:space="preserve">
     <value>Storage</value>
+  </data>
+  <data name="AppleDevice_Detail_Battery" xml:space="preserve">
+    <value>Battery</value>
   </data>
   <data name="AppleDevice_Detail_Location" xml:space="preserve">
     <value>Drive location</value>

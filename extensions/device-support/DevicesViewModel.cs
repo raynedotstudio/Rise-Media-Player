@@ -75,6 +75,9 @@ internal sealed class DeviceHostBridge
         return string.IsNullOrEmpty(path) ? null : new BitmapImage(new Uri(path));
     }
 
+    public string ResolveSystemDeviceIconPath(MediaDeviceKind kind) =>
+        WindowsDeviceIconExtractor.ExtractToCache(kind, iconCacheDir);
+
     public Task OpenPathsAsync(string[] paths) =>
         host.Request("host.openPaths", JsonSerializer.SerializeToElement(new { paths }));
 
@@ -136,7 +139,7 @@ internal sealed class MediaDeviceItemViewModel
         };
         IconPath = info.Kind == MediaDeviceKind.AppleDevice && !string.IsNullOrEmpty(info.IconRelativePath)
             ? bridge.ResolveIconPath(info.IconRelativePath)
-            : string.Empty;
+            : bridge.ResolveSystemDeviceIconPath(info.Kind);
         IconBitmap = string.IsNullOrEmpty(IconPath) ? null : new BitmapImage(new Uri(IconPath));
     }
 

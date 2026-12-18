@@ -379,9 +379,21 @@ public sealed partial class ContentHubView : UserControl
 
     private NavigationViewItem CreateItem(string sectionId, string itemId)
     {
+        object content = itemId == "playlists"
+            ? CreateSidebarActionRow(
+                ItemTitle(itemId),
+                "\uE710",
+                Strings.Get("Playlists_NewTitle.Text"),
+                () => viewModel.Run(async () =>
+                {
+                    var name = await PlaylistNameDialog.ShowAsync(XamlRoot, Strings.Get("Playlists_NewTitle.Text"), Strings.Get("Playlists_NewCreate.Text"));
+                    if (name is not null) await viewModel.CreatePlaylistAsync(name, []);
+                }))
+            : ItemTitle(itemId);
+
         var item = new NavigationViewItem
         {
-            Content = ItemTitle(itemId),
+            Content = content,
             Tag = itemId,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Icon = UsesMediaPlayerIcons(itemId)

@@ -22,6 +22,11 @@ internal sealed record AppleDevicePhotoItem(
     string? FilePath,
     StorageFile? StorageFile);
 
+internal sealed record AppleDeviceAppItem(
+    string Name,
+    string BundleId,
+    string Version);
+
 internal sealed record AppleDeviceLibrarySnapshot(
     string DeviceName,
     AppleDeviceHardwareInfo Hardware,
@@ -32,7 +37,13 @@ internal sealed record AppleDeviceLibrarySnapshot(
     long AudioBytes = 0,
     long VideoBytes = 0,
     long PhotoBytes = 0,
-    long AppBytes = 0);
+    long AppBytes = 0,
+    long DocumentsBytes = 0,
+    long OtherBytes = 0,
+    long? TotalBytesOverride = null,
+    long? FreeBytesOverride = null,
+    AppleIosBatteryInfo? Battery = null,
+    IReadOnlyList<AppleDeviceAppItem>? Apps = null);
 
 internal static class AppleDeviceLibraryService
 {
@@ -103,6 +114,11 @@ internal static class AppleDeviceLibraryService
         long audioBytes = 0;
         long videoBytes = 0;
 
+        var diskSizes = BuildDirectoryFileSizeMap(Path.Combine(rootPath, "iPod_Control", "Music"), cancellationToken);
+        long totalMusicDirBytes = 0;
+        foreach (var kv in diskSizes)
+            totalMusicDirBytes += kv.Value;
+
         var dbPath = Path.Combine(rootPath, "iPod_Control", "iTunes", "iTunesDB");
         if (File.Exists(dbPath))
         {
@@ -115,15 +131,34 @@ internal static class AppleDeviceLibraryService
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var fullPath = AppleDeviceParser.ConvertIpodPath(rootPath, entry.RelativeOrFullPath);
-                    if (string.IsNullOrEmpty(fullPath) || !File.Exists(fullPath)) continue;
+                    if (string.IsNullOrEmpty(fullPath)) continue;
+
+                    long fileSize;
+                    if (diskSizes.Count > 0)
+                    {
+                        if (!diskSizes.TryGetValue(fullPath, out fileSize))
+                        {
+                            if (!File.Exists(fullPath)) continue;
+                            fileSize = entry.FileSizeBytes;
+                        }
+                    }
+                    else
+                    {
+                        if (!File.Exists(fullPath)) continue;
+                        fileSize = entry.FileSizeBytes;
+                    }
+
                     AddToCategory(ToMediaItem(entry, fullPath), music, movies, tvShows);
-                    if (entry.Category == AppleDeviceMediaCategory.Music) audioBytes += entry.FileSizeBytes;
-                    else if (entry.Category is AppleDeviceMediaCategory.Movie or AppleDeviceMediaCategory.TvShow) videoBytes += entry.FileSizeBytes;
+                    if (entry.Category == AppleDeviceMediaCategory.Music) audioBytes += fileSize;
+                    else if (entry.Category is AppleDeviceMediaCategory.Movie or AppleDeviceMediaCategory.TvShow) videoBytes += fileSize;
                 }
             }
             catch (OperationCanceledException) { throw; }
             catch { }
         }
+
+        if (totalMusicDirBytes > 0)
+            audioBytes = Math.Max(audioBytes, Math.Max(0L, totalMusicDirBytes - videoBytes));
 
         if (string.IsNullOrWhiteSpace(deviceName))
         {
@@ -148,6 +183,30 @@ internal static class AppleDeviceLibraryService
             photoBytes = SumDirectorySize(Path.Combine(rootPath, "iPod_Control", "Photos"), cancellationToken);
 
         return new AppleDeviceLibrarySnapshot(deviceName, hardware, music, movies, tvShows, photos, audioBytes, videoBytes, photoBytes, 0);
+    }
+
+    private static Dictionary<string, long> BuildDirectoryFileSizeMap(string dir, CancellationToken cancellationToken)
+    {
+        var map = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(dir)) return map;
+
+        try
+        {
+            foreach (var fi in new DirectoryInfo(dir).EnumerateFiles("*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = 0,
+            }))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                map[fi.FullName] = fi.Length;
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { }
+
+        return map;
     }
 
     private static long SumFileSizes(IReadOnlyList<AppleDevicePhotoItem> items)
@@ -258,7 +317,32 @@ internal static class AppleDeviceLibraryService
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch { }
 
-        return new AppleDeviceLibrarySnapshot(deviceName, hardware, music, movies, tvShows, photos);
+        AppleIosTelemetry? telemetry = null;
+        try
+        {
+            telemetry = await Task.Run(() => LibimobiledeviceBridge.QueryTelemetry(hardware.Udid), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { }
+
+        var disk = telemetry?.DiskUsage;
+        return new AppleDeviceLibrarySnapshot(
+            deviceName,
+            hardware,
+            music,
+            movies,
+            tvShows,
+            photos,
+            AudioBytes: disk?.AudioBytes ?? 0,
+            VideoBytes: disk?.VideoBytes ?? 0,
+            PhotoBytes: disk?.PhotoBytes ?? 0,
+            AppBytes: disk?.AppBytes ?? 0,
+            DocumentsBytes: disk?.DocumentsBytes ?? 0,
+            OtherBytes: disk?.OtherBytes ?? 0,
+            TotalBytesOverride: disk?.TotalBytes,
+            FreeBytesOverride: disk?.FreeBytes,
+            Battery: telemetry?.Battery,
+            Apps: telemetry?.Apps);
     }
 
     private static async Task ScanPortableFolderAsync(
