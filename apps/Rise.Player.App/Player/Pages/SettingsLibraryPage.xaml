@@ -75,6 +75,36 @@
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
         </StackPanel>
+        <!-- Devices -->
+        <StackPanel x:Name="DevicesSection" Spacing="2">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionDevices" />
+
+            <controls:SettingsExpander x:Name="CdRippingExpander" x:FieldModifier="internal" x:Uid="Settings_CdRipping">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE958;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Uid="Settings_CdRipFormat">
+                        <ComboBox x:Name="CdRipFormatCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnCdRipFormatSelectionChanged">
+                            <ComboBoxItem x:Uid="Settings_CdRipFormat_AAC" Tag="AAC" />
+                            <ComboBoxItem x:Uid="Settings_CdRipFormat_MP3" Tag="MP3" />
+                            <ComboBoxItem x:Uid="Settings_CdRipFormat_WMA" Tag="WMA" />
+                            <ComboBoxItem x:Uid="Settings_CdRipFormat_FLAC" Tag="FLAC" />
+                            <ComboBoxItem x:Uid="Settings_CdRipFormat_ALAC" Tag="ALAC" />
+                        </ComboBox>
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Name="CdRipBitrateCard" x:Uid="Settings_CdRipBitrate">
+                        <ComboBox x:Name="CdRipBitrateCombo" x:FieldModifier="internal" MinWidth="180" SelectionChanged="OnCdRipBitrateSelectionChanged">
+                            <ComboBoxItem x:Uid="Settings_CdRipBitrate_96" Tag="96" />
+                            <ComboBoxItem x:Uid="Settings_CdRipBitrate_128" Tag="128" />
+                            <ComboBoxItem x:Uid="Settings_CdRipBitrate_192" Tag="192" />
+                            <ComboBoxItem x:Uid="Settings_CdRipBitrate_256" Tag="256" />
+                            <ComboBoxItem x:Uid="Settings_CdRipBitrate_320" Tag="320" />
+                        </ComboBox>
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+        </StackPanel>
         <!-- Privacy -->
         <StackPanel x:Name="PrivacySection" Spacing="2">
             <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" x:Uid="Settings_SectionPrivacy" />

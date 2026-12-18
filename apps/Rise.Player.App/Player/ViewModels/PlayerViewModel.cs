@@ -331,7 +331,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     {
         ResumeOfferMs = 0;
         pendingAutoResumeMs = 0;
-        if (Properties?.IsStream == true) return;
+        if (Properties?.IsStream == true || MediaSource.IsDisc(path)) return;
         var saved = ResumeStore.Get(path);
         if (saved is not { } ms) return;
         if (ResumeStore.AutoResume)
@@ -1179,6 +1179,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     });
 
     public event EventHandler<bool>? WaitForDiscRequested;
+    public event EventHandler<AudioCdDisc>? AudioCdOpened;
+    private bool openingAudioCd;
 
     internal Task PlayDiscDriveAsync(bool dvd, string driveName) =>
         OpenAsync(new[] { DiscHelper.BuildDiscUri(dvd ? DiscHelper.DiscKind.Dvd : DiscHelper.DiscKind.AudioCd, driveName) });
@@ -1186,23 +1188,58 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     internal Task PlayDiscDriveAsync(DiscHelper.DiscKind kind, string driveName) =>
         OpenAsync(new[] { DiscHelper.BuildDiscUri(kind, driveName) });
 
-    private Task OpenDiscAsync(bool dvd)
+    // Reads the audio CD and raises AudioCdOpened so the hub shows its album page.
+    internal Task ShowAudioCdAsync(string driveName) => GuardAsync(async () =>
     {
-        if (IsBusy) return Task.CompletedTask;
+        var disc = await AudioCdService.LoadAsync(driveName);
+        if (disposed) return;
+        AudioCdRegistry.Register(disc);
+        AudioCdOpened?.Invoke(this, disc);
+    }, ex => Error = Strings.Format("Cd_ReadFailed.Text", ex.Message));
+
+    private async Task OpenDiscAsync(bool dvd)
+    {
+        if (dvd)
+        {
+            await OpenVideoDiscAsync();
+            return;
+        }
+        if (disposed || openingAudioCd || IsBusy) return;
+        openingAudioCd = true;
         Error = "";
-        var drive = DiscHelper.FindReadyDrive(dvd);
+        try
+        {
+            var drive = await Task.Run(() => DiscHelper.FindReadyDrive(false));
+            if (drive is not null)
+            {
+                await ShowAudioCdAsync(drive.Name);
+                return;
+            }
+
+            if (DiscHelper.GetOpticalDrives().Count > 0)
+                WaitForDiscRequested?.Invoke(this, false);
+            else
+                Error = Strings.Get("Vm_No_Optical_Drive.Text");
+        }
+        finally { openingAudioCd = false; }
+    }
+
+    private async Task OpenVideoDiscAsync()
+    {
+        if (IsBusy) return;
+        Error = "";
+        var drive = DiscHelper.FindReadyDrive(true);
         if (drive != null)
         {
-            var kind = !dvd ? DiscHelper.DiscKind.AudioCd
-                : DiscHelper.IsBluRay(drive) ? DiscHelper.DiscKind.BluRay : DiscHelper.DiscKind.Dvd;
-            return PlayDiscDriveAsync(kind, drive.Name);
+            var kind = DiscHelper.IsBluRay(drive) ? DiscHelper.DiscKind.BluRay : DiscHelper.DiscKind.Dvd;
+            await GuardAsync(() => PlayDiscDriveAsync(kind, drive.Name));
+            return;
         }
 
         if (DiscHelper.GetOpticalDrives().Count > 0)
-            WaitForDiscRequested?.Invoke(this, dvd);
+            WaitForDiscRequested?.Invoke(this, true);
         else
             Error = Strings.Get("Vm_No_Optical_Drive.Text");
-        return Task.CompletedTask;
     }
 
     // Polls for a ready drive without blocking the UI thread. Returns the drive name, or null if none appeared.
@@ -1343,6 +1380,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
     private void SaveLibraryFolders() =>
         PlayerSettingsStore.Instance.SaveLibraryFolders(LibraryFolders.Select(folder => folder.Path).ToList());
 
+    public Task<string?> PickFolderPathAsync() => folderPicker.PickFolderPathAsync();
+
+    public Task RipAudioCdAsync(AudioCdDisc disc, string destinationFolder, Action<CdRipProgress> onProgress) =>
+        CdRipper.RipAsync(disc, destinationFolder, new CdRipOptions(
+            CdRipper.ParseFormat(PlayerSettingsStore.Instance.CdRipFormat), PlayerSettingsStore.Instance.CdRipBitrate), onProgress);
+
     public async Task OpenAsync(IEnumerable<string> paths, bool scanFolder = true)
     {
         if (disposed) return;
@@ -1379,6 +1422,21 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         {
             await OpenCollectionAsync(selected[0]);
             return;
+        }
+        if (selected.Length == 1 && DiscHelper.TryParseAudioCdUri(selected[0], out var cdDevice, out var cdTrack) && cdTrack is null)
+        {
+            try
+            {
+                var disc = await AudioCdService.LoadAsync(cdDevice, enrichOnline: false);
+                if (disposed) return;
+                AudioCdRegistry.Register(disc);
+                selected = disc.Tracks.Select(track => track.Path).ToArray();
+            }
+            catch (Exception ex)
+            {
+                Error = Strings.Format("Cd_ReadFailed.Text", ex.Message);
+                return;
+            }
         }
 
         var scanFolderTarget = scanFolder
@@ -2133,7 +2191,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
                 state = playback.GetState();
             }
             Duration = Math.Max(1, state.Duration);
-            if (state.IsSeekable && state.Duration > 0) ResumeStore.Update(queue.Current, state.Position, state.Duration);
+            if (state.IsSeekable && state.Duration > 0 && !MediaSource.IsDisc(queue.Current))
+                ResumeStore.Update(queue.Current, state.Position, state.Duration);
             Position = Math.Clamp(state.Position, 0, Duration);
             var hasFiniteLength = state.Duration > 0 && (state.IsSeekable || Properties?.IsStream != true);
             CurrentTimeText = PlaybackTiming.FormatTime(state.Position);

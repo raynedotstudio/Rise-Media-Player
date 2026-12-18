@@ -37,6 +37,18 @@ internal sealed class PlayerSettingsStore : IPlayerSettings
         set => PlayerSettings.SaveAudioDevice(value);
     }
 
+    public string CdRipFormat
+    {
+        get => PlayerSettings.LoadCdRipFormat();
+        set => PlayerSettings.SaveCdRipFormat(value);
+    }
+
+    public int CdRipBitrate
+    {
+        get => PlayerSettings.LoadCdRipBitrate();
+        set => PlayerSettings.SaveCdRipBitrate(value);
+    }
+
     public bool StreamingEnabled
     {
         get => PlayerSettings.LoadStreamingEnabled();

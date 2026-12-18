@@ -116,6 +116,7 @@ public sealed partial class ContentHubView : UserControl
         viewModel.SavedPlaylistsChanged += OnSavedPlaylistsChanged;
         hubMediaBar.Resume();
         SetMediaBarVisible(playerViewModel.HasMedia);
+        _ = playerViewModel.RefreshDiscAvailabilityAsync();
     }
 
     // Unsubscribes from shared services and events. Called by the shell when it closes.
@@ -481,6 +482,9 @@ public sealed partial class ContentHubView : UserControl
                 ShowSettings();
                 settingsView?.ShowLibraryLocations();
                 break;
+            case "cd":
+                viewModel.OpenAudioCdCommand.Execute(null);
+                break;
         }
     }
 
@@ -627,6 +631,30 @@ public sealed partial class ContentHubView : UserControl
         details.TintRequested += (_, color) => SetArtistTint(color);
         details.AppThemeRequested += (_, theme) => OnAdaptiveAppThemeRequested(theme);
         ShowHubContent(details, pushCurrent: true);
+    }
+
+    // Shows a physical audio CD using the same album page as library albums.
+    internal void ShowAudioCd(AudioCdDisc disc)
+    {
+        var (album, tracks) = LibraryHubEntries.FromAudioCd(disc);
+        var details = new AlbumDetailsPage(viewModel, hubSettings, album, tracks, disc);
+        details.TintRequested += (_, color) => SetArtistTint(color);
+        details.AppThemeRequested += (_, theme) => OnAdaptiveAppThemeRequested(theme);
+        details.RipSettingsRequested += (_, _) =>
+        {
+            ShowSettings();
+            settingsView?.ShowCdRippingOptions();
+        };
+
+        var cdItem = FindSidebarItem("cd");
+        if (cdItem != null && !ReferenceEquals(HubNav.SelectedItem, cdItem))
+        {
+            rebuildingSidebar = true;
+            try { HubNav.SelectedItem = cdItem; }
+            finally { rebuildingSidebar = false; }
+        }
+        hubBackStack.Clear();
+        ShowHubContent(details);
     }
 
     // A song row's artist link opens that artist. The album link needs the album entry, so it is looked up from the library.

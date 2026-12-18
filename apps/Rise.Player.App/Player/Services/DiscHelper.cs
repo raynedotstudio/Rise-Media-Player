@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 
@@ -9,6 +10,8 @@ namespace Rise.App.Player;
 
 internal static class DiscHelper
 {
+    private const string AudioCdScheme = "cdda://";
+
     internal static IReadOnlyList<DriveInfo> GetOpticalDrives()
     {
         try { return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.CDRom).ToArray(); }
@@ -40,16 +43,57 @@ internal static class DiscHelper
         catch { return null; }
     }
 
+    internal static string NormalizeDriveName(string? driveName)
+    {
+        if (string.IsNullOrWhiteSpace(driveName)) return "";
+        var name = driveName.Trim();
+        if (name.StartsWith(@"\\.\", StringComparison.Ordinal)) name = name[4..];
+        name = name.TrimEnd('\\');
+        if (name.Length == 1 && char.IsLetter(name[0])) name += ":";
+        return name.Length == 2 && char.IsLetter(name[0]) && name[1] == ':'
+            ? char.ToUpperInvariant(name[0]) + ":"
+            : "";
+    }
+
+    internal static bool IsAudioCdUri(string uri) => uri.StartsWith(AudioCdScheme, StringComparison.OrdinalIgnoreCase);
+
+    internal static string BuildAudioCdTrackUri(string driveName, int trackNumber) =>
+        $"{AudioCdScheme}?device={NormalizeDriveName(driveName)}&track={trackNumber.ToString(CultureInfo.InvariantCulture)}";
+
+    // Parses a cdda URI into its drive and optional track number. Track numbers are only present on track URIs.
+    internal static bool TryParseAudioCdUri(string uri, out string device, out int? trackNumber)
+    {
+        if (IsAudioCdUri(uri)) return TryParseDeviceAndTrack(uri, out device, out trackNumber);
+        device = "";
+        trackNumber = null;
+        return false;
+    }
+
+    internal static bool TryParseDeviceAndTrack(string uri, out string device, out int? trackNumber)
+    {
+        device = "";
+        trackNumber = null;
+        foreach (var (key, value) in QueryParts(uri))
+        {
+            if (key.Equals("device", StringComparison.OrdinalIgnoreCase)) device = NormalizeDriveName(value);
+            else if (key.Equals("track", StringComparison.OrdinalIgnoreCase) &&
+                     int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var track) && track is >= 1 and <= 99)
+                trackNumber = track;
+        }
+        return device.Length > 0;
+    }
+
     internal static string BuildDiscUri(bool dvd, string driveName) => BuildDiscUri(dvd ? DiscKind.Dvd : DiscKind.AudioCd, driveName);
 
     internal static string BuildDiscUri(DiscKind kind, string driveName)
     {
-        var clean = driveName.TrimEnd('\\');
+        var clean = NormalizeDriveName(driveName);
+        if (clean.Length == 0) clean = driveName.Trim().TrimEnd('\\');
         return kind switch
         {
             DiscKind.Dvd => $"dvd://?device={clean}",
             DiscKind.BluRay => $"bd://?device={clean}",
-            _ => $"cdda://?device={clean}",
+            _ => $"{AudioCdScheme}?device={clean}",
         };
     }
 
@@ -57,11 +101,29 @@ internal static class DiscHelper
 
     internal static (string MpvUrl, string? Device) ParseDiscUri(string uri)
     {
-        var idx = uri.IndexOf("?device=", StringComparison.OrdinalIgnoreCase);
-        if (idx < 0) return (uri, null);
-        var baseUri = uri[..idx];
-        var device = uri[(idx + "?device=".Length)..];
-        return (baseUri, string.IsNullOrWhiteSpace(device) ? null : device);
+        var index = uri.IndexOf('?', StringComparison.Ordinal);
+        if (index < 0) return (uri, null);
+
+        string? device = null;
+        foreach (var (key, value) in QueryParts(uri))
+        {
+            if (!key.Equals("device", StringComparison.OrdinalIgnoreCase)) continue;
+            var normalized = NormalizeDriveName(value);
+            device = normalized.Length > 0 ? normalized : value.Trim();
+        }
+        return (uri[..index], string.IsNullOrWhiteSpace(device) ? null : device);
+    }
+
+    private static IEnumerable<(string Key, string Value)> QueryParts(string uri)
+    {
+        var query = uri.IndexOf('?', StringComparison.Ordinal);
+        if (query < 0) yield break;
+        foreach (var part in uri[(query + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = part.IndexOf('=');
+            if (separator <= 0) continue;
+            yield return (Uri.UnescapeDataString(part[..separator]), Uri.UnescapeDataString(part[(separator + 1)..]));
+        }
     }
 
     internal static string? TryResolveActivationTarget(string arg)
@@ -103,7 +165,7 @@ internal static class DiscHelper
         {
             var exe = Environment.ProcessPath;
             if (string.IsNullOrEmpty(exe)) return;
-            RegisterVerb("AudioCD", "PlayWithRise", "Play with Rise Player", $"\"{exe}\" \"cdda://?device=%1\"", exe);
+            RegisterVerb("AudioCD", "PlayWithRise", "Play with Rise Player", $"\"{exe}\" \"{AudioCdScheme}?device=%1\"", exe);
             RegisterVerb("DVD", "PlayWithRise", "Play with Rise Player", $"\"{exe}\" \"dvd://?device=%1\"", exe);
             RegisterVerb("BluRay", "PlayWithRise", "Play with Rise Player", $"\"{exe}\" \"bd://?device=%1\"", exe);
         }

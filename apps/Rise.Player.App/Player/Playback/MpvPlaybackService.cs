@@ -338,6 +338,15 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             mpvAlbum = MpvNative.GetProperty(player, "metadata/album");
             tracks = ReadTracks();
         }
+        if (AudioCdRegistry.TryGetTrack(path, out var cd))
+        {
+            return new MediaProperties(path, cd.Title, cd.Artist, cd.Album, 0, tracks)
+            {
+                IsVideo = false,
+                IsStream = false,
+                AlbumArt = cd.Artwork,
+            };
+        }
         var stream = MediaSource.IsStream(path) || MediaSource.IsDisc(path);
         var file = stream ? null : new FileInfo(path);
         var title = FirstNonEmpty(mpvTitle, MediaSource.DisplayName(path));
@@ -496,6 +505,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
         try
         {
             var stream = MediaSource.IsStream(path);
+            var audioCd = DiscHelper.IsAudioCdUri(path);
             var disc = MediaSource.IsDisc(path);
             FileInfo? file = null;
             if (!stream && !disc)
@@ -508,29 +518,43 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             var displayName = MediaSource.DisplayName(fullPath);
             string? referer = null;
             string? discDevice = null;
+            var mediaUrl = fullPath;
             if (stream)
             {
                 var resolved = streaming.ResolveDirectStreamAsync(fullPath).GetAwaiter().GetResult();
                 if (resolved.Error != null) throw new InvalidOperationException(resolved.Error);
-                fullPath = resolved.MediaUrl;
+                mediaUrl = resolved.MediaUrl;
+                fullPath = mediaUrl;
                 referer = resolved.RefererUrl;
+            }
+            else if (audioCd)
+            {
+                if (!DiscHelper.TryParseAudioCdUri(fullPath, out var device, out var trackNumber) || trackNumber is null)
+                    throw new InvalidOperationException("Audio CD track URI is missing its track number.");
+                mediaUrl = CdStreamProtocol.BuildUri(device, trackNumber.Value);
             }
             else if (disc)
             {
-                (fullPath, discDevice) = DiscHelper.ParseDiscUri(fullPath);
+                (mediaUrl, discDevice) = DiscHelper.ParseDiscUri(fullPath);
+                fullPath = mediaUrl;
             }
             else if (Path.GetExtension(fullPath).Equals(".iso", StringComparison.OrdinalIgnoreCase))
             {
                 disc = true;
                 discDevice = fullPath;
                 fullPath = "dvd://";
+                mediaUrl = fullPath;
             }
             RenderDiagnostics.Write($"open begin {displayName}");
             var remote = stream;
             var musicTrack = stream && MediaSource.IsYouTubeMusic(path);
-            var artwork = remote || disc ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(fullPath);
+            AudioCdTrackMetadata? cdMetadata = null;
+            if (audioCd) AudioCdRegistry.TryGetTrack(fullPath, out cdMetadata);
+            var artwork = audioCd
+                ? new EmbeddedArtwork.Result(false, cdMetadata?.Artwork, "")
+                : remote || disc ? new EmbeddedArtwork.Result(null, null, "") : EmbeddedArtwork.Read(fullPath);
             var isVideo = disc
-                ? fullPath.StartsWith("dvd", StringComparison.OrdinalIgnoreCase)
+                ? !audioCd
                 : !remote && (artwork.IsVideo ?? IsVideoPath(fullPath));
             TaskCompletionSource<bool> completion;
 
@@ -556,11 +580,18 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                     MpvNative.mpv_set_property_string(player, "referrer", referer);
                 else
                     MpvNative.mpv_set_property_string(player, "referrer", "");
-                if (disc && !string.IsNullOrEmpty(discDevice))
-                    MpvNative.mpv_set_property_string(player, isVideo ? "dvd-device" : "cdrom-device", discDevice);
+                if (disc && !audioCd && !string.IsNullOrEmpty(discDevice))
+                {
+                    var deviceProperty = mediaUrl.StartsWith("bd", StringComparison.OrdinalIgnoreCase) ? "bluray-device"
+                        : mediaUrl.StartsWith("dvd", StringComparison.OrdinalIgnoreCase) ? "dvd-device" : "";
+                    if (deviceProperty.Length > 0)
+                        MpvNative.mpv_set_property_string(player, deviceProperty, discDevice);
+                }
                 var effect = (stream && !musicTrack) || isVideo ? AudioVisualisation.AlbumArt : visualisation;
                 RenderVisualisation = effect;
                 SetLavfiGraph(effect);
+                // Optical reads can briefly stall on scratched media, so audio CDs get a larger output buffer.
+                MpvNative.mpv_set_property_string(player, "audio-buffer", audioCd ? "0.5" : "0.05");
                 Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "yes" : "no"), "set pause state");
                 completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 loadCompletion = completion;
@@ -577,8 +608,8 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                     MpvNative.mpv_set_property_string(player, "slang", subLangs);
                 }
                 Check(musicTrack
-                    ? MpvNative.Command(player, "loadfile", fullPath, "replace", "-1", "ytdl-format=bestaudio/best")
-                    : MpvNative.Command(player, "loadfile", fullPath, "replace"), "load media");
+                    ? MpvNative.Command(player, "loadfile", mediaUrl, "replace", "-1", "ytdl-format=bestaudio/best")
+                    : MpvNative.Command(player, "loadfile", mediaUrl, "replace"), "load media");
                 RenderDiagnostics.Write("loadfile sent");
                 if (crossfadeSeconds > 0 && !remote && !disc) StartFade(0, 1, crossfadeSeconds * 1000);
             }
@@ -603,10 +634,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
                 if (position > 0 && IsTrue(MpvNative.GetProperty(player, "seekable"))) SetDouble("time-pos", position / 1000d);
                 Check(MpvNative.mpv_set_property_string(player, "pause", paused ? "yes" : "no"), "set pause state");
                 parsedDuration = ToMilliseconds(GetDouble("duration"));
-                var title = FirstNonEmpty(MpvNative.GetProperty(player, "metadata/title"),
-                    remote ? "" : MpvNative.GetProperty(player, "media-title"), displayName);
-                var artist = MpvNative.GetProperty(player, "metadata/artist");
-                var album = MpvNative.GetProperty(player, "metadata/album");
+                var title = cdMetadata is not null
+                    ? cdMetadata.Title
+                    : FirstNonEmpty(MpvNative.GetProperty(player, "metadata/title"),
+                        remote ? "" : MpvNative.GetProperty(player, "media-title"), displayName);
+                var artist = cdMetadata?.Artist ?? MpvNative.GetProperty(player, "metadata/artist");
+                var album = cdMetadata?.Album ?? MpvNative.GetProperty(player, "metadata/album");
                 var tracks = ReadTracks();
                 return new MediaProperties(fullPath, title, artist, album, file?.Length ?? 0, tracks)
                 {
@@ -670,6 +703,9 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             MpvNative.mpv_set_option_string(player, "prefetch-playlist", "yes");
             // Smaller audio output buffer, so the device has less queued audio to drain at a track change.
             MpvNative.mpv_set_option_string(player, "audio-buffer", "0.05");
+            var streamProtocolError = CdStreamProtocol.Register(player);
+            if (streamProtocolError < 0)
+                RenderDiagnostics.Write($"audio cd stream protocol registration failed: {MpvNative.ErrorMessage(streamProtocolError)}");
             Check(MpvNative.mpv_initialize(player), "initialize libmpv");
             foreach (var script in MpvPluginStore.ListPlugins())
             {
@@ -1060,7 +1096,7 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
             EnsurePlayer();
             if (IsTrue(MpvNative.GetProperty(player, "idle-active")) && currentPath.Length > 0)
             {
-                Check(MpvNative.Command(player, "loadfile", currentPath, "replace"), "restart media");
+                Check(MpvNative.Command(player, "loadfile", ToMpvUrl(currentPath), "replace"), "restart media");
                 Check(MpvNative.mpv_set_property_string(player, "pause", "no"), "resume playback");
                 return;
             }
@@ -1126,6 +1162,12 @@ public class MpvPlaybackService : IPlaybackService, IVisualisationPlaybackServic
 
     private static bool IsTrue(string value) => value.Equals("yes", StringComparison.OrdinalIgnoreCase)
         || value.Equals("true", StringComparison.OrdinalIgnoreCase) || value == "1";
+
+    // Maps an app-level audio CD track URI to the custom mpv stream URI used to load it.
+    private static string ToMpvUrl(string path) =>
+        DiscHelper.TryParseAudioCdUri(path, out var device, out var trackNumber) && trackNumber is not null
+            ? CdStreamProtocol.BuildUri(device, trackNumber.Value)
+            : path;
 
     private static bool IsVideoPath(string path) => Path.GetExtension(path).ToLowerInvariant() is
         ".3g2" or ".3gp" or ".asf" or ".avi" or ".avchd" or ".divx" or ".dv" or ".flv" or

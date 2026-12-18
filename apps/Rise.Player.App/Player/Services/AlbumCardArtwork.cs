@@ -28,6 +28,7 @@ internal static class AlbumCardArtwork
     public static Task<Uri?> LoadAsync(LibraryHubEntry album, bool cacheToDisk)
     {
         var key = album.Paths[0];
+        if (MediaSource.IsDisc(key)) key += "|" + AudioCdRegistry.GetCacheKey(key, cacheToDisk);
         lock (Cache)
         {
             if (!Cache.TryGetValue(key, out var task))
@@ -64,7 +65,10 @@ internal static class AlbumCardArtwork
 
     private static async Task<Uri?> GetArtworkUriAsync(string mediaPath, bool cacheToDisk)
     {
-        if (MediaSource.IsStream(mediaPath) || MediaSource.IsDisc(mediaPath) || !File.Exists(mediaPath)) return null;
+        if (MediaSource.IsStream(mediaPath)) return null;
+        if (MediaSource.IsDisc(mediaPath))
+            return await AudioCdRegistry.LoadArtworkUriAsync(mediaPath, cacheToDisk).ConfigureAwait(false);
+        if (!File.Exists(mediaPath)) return null;
 
         try
         {

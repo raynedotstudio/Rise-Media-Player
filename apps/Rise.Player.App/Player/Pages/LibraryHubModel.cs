@@ -73,6 +73,36 @@ public static class LibraryHubEntries
         };
     }
 
+    // Builds the album page rows for a physical audio CD. The album paths are the disc's track URIs.
+    public static (LibraryHubEntry Album, List<LibraryHubEntry> Tracks) FromAudioCd(AudioCdDisc disc)
+    {
+        var tracks = disc.Tracks.Select(track => new LibraryHubEntry
+        {
+            Title = track.Title,
+            Artist = track.Artist,
+            Album = disc.Title,
+            Genre = disc.Genre,
+            Year = disc.Year,
+            TrackNumber = (uint)track.Number,
+            TrackCount = 1,
+            Duration = track.Duration,
+            FileName = track.Number.ToString("00"),
+            Paths = new[] { track.Path },
+        }).ToList();
+        var album = new LibraryHubEntry
+        {
+            Title = disc.Title,
+            Album = disc.Title,
+            Artist = disc.Artist,
+            Genre = disc.Genre,
+            Year = disc.Year,
+            TrackCount = tracks.Count,
+            Duration = TimeSpan.FromTicks(tracks.Sum(track => track.Duration.Ticks)),
+            Paths = tracks.SelectMany(track => track.Paths).ToArray(),
+        };
+        return (album, tracks);
+    }
+
     // One row per playlist track, in playlist order. Tracks missing from the library index still get a row from their file name.
     public static List<LibraryHubEntry> FromPaths(IEnumerable<string> paths, IReadOnlyList<IndexedMediaItem> indexed)
     {

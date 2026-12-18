@@ -18,7 +18,8 @@ internal sealed record MpvConvertRequest(
     string DestinationPath,
     MpvConvertProfile Profile,
     int QualityPercent,
-    bool Deinterlace);
+    bool Deinterlace,
+    int BitrateKbps = 0);
 
 internal sealed class MpvMediaConverter
 {
@@ -37,6 +38,9 @@ internal sealed class MpvMediaConverter
 
         try
         {
+            var protocolError = CdStreamProtocol.Register(handle);
+            if (protocolError < 0)
+                throw new InvalidOperationException($"Unable to register audio CD stream: {MpvNative.ErrorMessage(protocolError)}");
             SetOption(handle, "config", "no");
             SetOption(handle, "terminal", "no");
             SetOption(handle, "vo", "null");
@@ -65,7 +69,7 @@ internal sealed class MpvMediaConverter
             SetOption(handle, "oac", request.Profile.AudioCodec);
             if (!request.Profile.IsLossless)
             {
-                var kbps = (int)Math.Round(96 + request.QualityPercent * 2.24);
+                var kbps = request.BitrateKbps > 0 ? request.BitrateKbps : (int)Math.Round(96 + request.QualityPercent * 2.24);
                 SetOption(handle, "oacopts", $"b={kbps}k");
             }
 
@@ -73,7 +77,10 @@ internal sealed class MpvMediaConverter
             if (init < 0)
                 throw new InvalidOperationException($"Unable to initialize converter: {MpvNative.ErrorMessage(init)}");
 
-            var load = MpvNative.Command(handle, "loadfile", request.SourcePath, "replace");
+            var source = DiscHelper.TryParseAudioCdUri(request.SourcePath, out var device, out var trackNumber) && trackNumber is not null
+                ? CdStreamProtocol.BuildUri(device, trackNumber.Value)
+                : request.SourcePath;
+            var load = MpvNative.Command(handle, "loadfile", source, "replace");
             if (load < 0)
                 throw new InvalidOperationException($"Unable to load source media: {MpvNative.ErrorMessage(load)}");
 

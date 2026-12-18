@@ -76,6 +76,8 @@ internal static class PlayerSettings
     private const string KeyVolumeBoostPercent = "Player.Volume.BoostPercent";
     internal const int MaxVolumeBoostPercent = 100;
     private const string KeyAutoResize = "Player.Video.AutoResize";
+    private const string KeyCdRipFormat = "Cd.Rip.Format";
+    private const string KeyCdRipBitrate = "Cd.Rip.Bitrate";
     private const string KeyWindowGlazeEnabled = "Hub.WindowGlaze.Enabled";
     private const string KeyWindowGlazeOpacity = "Hub.WindowGlaze.Opacity";
     private const string KeyHubMaterial = "Hub.Material";
@@ -194,6 +196,15 @@ internal static class PlayerSettings
     internal static string LoadAudioDevice() => Read(KeyAudioDevice, "");
 
     internal static void SaveAudioDevice(string device) => Write(KeyAudioDevice, device);
+
+    internal static string LoadCdRipFormat() =>
+        Read(KeyCdRipFormat, CdRipper.DefaultFormat, tag => CdRipper.IsSupportedFormat(tag) ? CdRipper.NormaliseFormat(tag) : CdRipper.DefaultFormat);
+
+    internal static void SaveCdRipFormat(string format) => Write(KeyCdRipFormat, CdRipper.NormaliseFormat(format));
+
+    internal static int LoadCdRipBitrate() => Read(KeyCdRipBitrate, CdRipper.DefaultBitrate, CdRipper.NormaliseBitrate);
+
+    internal static void SaveCdRipBitrate(int bitrate) => Write(KeyCdRipBitrate, CdRipper.NormaliseBitrate(bitrate));
 
     // Master switch for link and online stream playback. Off blocks all streaming features.
     internal static bool LoadStreamingEnabled() => ReadFlagDefaultOn(KeyStreamingEnabled);
