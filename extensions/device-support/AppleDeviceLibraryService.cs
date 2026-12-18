@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Windows.Devices.Portable;
+using Windows.Storage;
+
+namespace Rise.DeviceSupport;
+
+internal sealed record AppleDeviceMediaItem(
+    string Title,
+    string Subtitle,
+    string DurationText,
+    string? FilePath,
+    StorageFile? StorageFile,
+    AppleDeviceMediaCategory Category);
+
+internal sealed record AppleDevicePhotoItem(
+    string Name,
+    string? FilePath,
+    StorageFile? StorageFile);
+
+internal sealed record AppleDeviceLibrarySnapshot(
+    string DeviceName,
+    AppleDeviceHardwareInfo Hardware,
+    IReadOnlyList<AppleDeviceMediaItem> Music,
+    IReadOnlyList<AppleDeviceMediaItem> Movies,
+    IReadOnlyList<AppleDeviceMediaItem> TvShows,
+    IReadOnlyList<AppleDevicePhotoItem> Photos);
+
+internal static class AppleDeviceLibraryService
+{
+    private static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp3", ".m4a", ".aac", ".alac", ".wav", ".aiff", ".aif", ".flac", ".ogg",
+    };
+
+    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".m4v", ".mov", ".avi", ".mkv",
+    };
+
+    private static readonly HashSet<string> PhotoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".heic", ".bmp", ".gif", ".tif", ".tiff",
+    };
+
+    public static async Task<AppleDeviceLibrarySnapshot> LoadAsync(
+        string deviceId,
+        string? name,
+        string? model,
+        string? rootPath,
+        AppleDeviceHardwareInfo? cachedHardware = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(rootPath) && Directory.Exists(rootPath))
+        {
+            return await Task.Run(() => LoadFromMassStorage(deviceId, name, model, rootPath, cachedHardware, cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return await LoadFromPortableStorageAsync(deviceId, name, model, cachedHardware, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static AppleDeviceLibrarySnapshot LoadFromMassStorage(
+        string deviceId,
+        string? name,
+        string? model,
+        string rootPath,
+        AppleDeviceHardwareInfo? cachedHardware,
+        CancellationToken cancellationToken)
+    {
+        AppleDeviceHardwareInfo hardware;
+        if (cachedHardware is not null)
+        {
+            hardware = cachedHardware;
+        }
+        else
+        {
+            var sysInfo = SafeReadAllText(Path.Combine(rootPath, "iPod_Control", "Device", "SysInfo"));
+            var sysInfoExtended = SafeReadAllText(Path.Combine(rootPath, "iPod_Control", "Device", "SysInfoExtended"));
+            var (usbPid, diskSerial, firmwareRev) = MediaDeviceService.QueryUsbStorageIdentity(deviceId, rootPath);
+            hardware = AppleDeviceParser.ParseHardwareInfo(sysInfo, sysInfoExtended, name, model, usbPid, diskSerial, firmwareRev);
+        }
+
+        var deviceName = string.Empty;
+        var deviceInfoPath = Path.Combine(rootPath, "iPod_Control", "iTunes", "DeviceInfo");
+        if (File.Exists(deviceInfoPath))
+        {
+            try { deviceName = AppleDeviceParser.ParseDeviceInfoName(File.ReadAllBytes(deviceInfoPath)); }
+            catch { }
+        }
+
+        var music = new List<AppleDeviceMediaItem>();
+        var movies = new List<AppleDeviceMediaItem>();
+        var tvShows = new List<AppleDeviceMediaItem>();
+
+        var dbPath = Path.Combine(rootPath, "iPod_Control", "iTunes", "iTunesDB");
+        if (File.Exists(dbPath))
+        {
+            try
+            {
+                var bytes = File.ReadAllBytes(dbPath);
+                if (string.IsNullOrWhiteSpace(deviceName))
+                    deviceName = AppleDeviceParser.ParseMasterPlaylistName(bytes);
+                foreach (var entry in AppleDeviceParser.Parse(bytes))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var fullPath = AppleDeviceParser.ConvertIpodPath(rootPath, entry.RelativeOrFullPath);
+                    if (string.IsNullOrEmpty(fullPath) || !File.Exists(fullPath)) continue;
+                    AddToCategory(ToMediaItem(entry, fullPath), music, movies, tvShows);
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+        }
+
+        if (string.IsNullOrWhiteSpace(deviceName))
+        {
+            try
+            {
+                var drive = new DriveInfo(rootPath);
+                if (drive.IsReady && !string.IsNullOrWhiteSpace(drive.VolumeLabel))
+                    deviceName = drive.VolumeLabel;
+            }
+            catch { }
+        }
+
+        if (string.IsNullOrWhiteSpace(deviceName))
+            deviceName = string.IsNullOrWhiteSpace(name) ? hardware.DeviceType : name;
+
+        if (music.Count == 0 && movies.Count == 0 && tvShows.Count == 0)
+            ScanMassStorageMediaFolders(rootPath, music, movies, tvShows, cancellationToken);
+
+        var photos = ScanMassStoragePhotos(rootPath, cancellationToken);
+        return new AppleDeviceLibrarySnapshot(deviceName, hardware, music, movies, tvShows, photos);
+    }
+
+    private static void ScanMassStorageMediaFolders(
+        string rootPath,
+        List<AppleDeviceMediaItem> music,
+        List<AppleDeviceMediaItem> movies,
+        List<AppleDeviceMediaItem> tvShows,
+        CancellationToken cancellationToken)
+    {
+        string[] candidateDirs =
+        [
+            Path.Combine(rootPath, "iPod_Control", "Music"),
+            Path.Combine(rootPath, "Music"),
+            Path.Combine(rootPath, "Movies"),
+            Path.Combine(rootPath, "Videos"),
+            Path.Combine(rootPath, "TV Shows"),
+        ];
+
+        foreach (var dir in candidateDirs)
+        {
+            if (!Directory.Exists(dir)) continue;
+            var isTvDir = dir.EndsWith("TV Shows", StringComparison.OrdinalIgnoreCase);
+
+            foreach (var file in EnumerateFilesSafe(dir, cancellationToken))
+            {
+                var ext = Path.GetExtension(file);
+                if (!AudioExtensions.Contains(ext) && !VideoExtensions.Contains(ext)) continue;
+
+                var category = VideoExtensions.Contains(ext)
+                    ? (isTvDir ? AppleDeviceMediaCategory.TvShow : AppleDeviceMediaCategory.Movie)
+                    : AppleDeviceMediaCategory.Music;
+
+                AddToCategory(ReadTagLibItem(file, category), music, movies, tvShows);
+            }
+        }
+    }
+
+    private static List<AppleDevicePhotoItem> ScanMassStoragePhotos(string rootPath, CancellationToken cancellationToken)
+    {
+        var photos = new List<AppleDevicePhotoItem>();
+        string[] photoDirs =
+        [
+            Path.Combine(rootPath, "Photos"),
+            Path.Combine(rootPath, "DCIM"),
+            Path.Combine(rootPath, "Pictures"),
+        ];
+
+        foreach (var dir in photoDirs)
+        {
+            if (!Directory.Exists(dir)) continue;
+            foreach (var file in EnumerateFilesSafe(dir, cancellationToken))
+            {
+                if (file.Contains($"{Path.DirectorySeparatorChar}Thumbs{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!PhotoExtensions.Contains(Path.GetExtension(file)))
+                    continue;
+
+                photos.Add(new AppleDevicePhotoItem(Path.GetFileName(file), file, null));
+            }
+        }
+
+        return photos;
+    }
+
+    private static async Task<AppleDeviceLibrarySnapshot> LoadFromPortableStorageAsync(
+        string deviceId,
+        string? name,
+        string? model,
+        AppleDeviceHardwareInfo? cachedHardware,
+        CancellationToken cancellationToken)
+    {
+        var hardware = cachedHardware ?? AppleDeviceParser.ParseHardwareInfo(null, null, name, model);
+        var deviceName = string.IsNullOrWhiteSpace(name) ? hardware.DeviceType : name;
+        var music = new List<AppleDeviceMediaItem>();
+        var movies = new List<AppleDeviceMediaItem>();
+        var tvShows = new List<AppleDeviceMediaItem>();
+        var photos = new List<AppleDevicePhotoItem>();
+
+        try
+        {
+            var root = await Task.Run(() => StorageDevice.FromId(deviceId), cancellationToken).ConfigureAwait(false);
+            await ScanPortableFolderAsync(root, 0, music, movies, tvShows, photos, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { }
+
+        return new AppleDeviceLibrarySnapshot(deviceName, hardware, music, movies, tvShows, photos);
+    }
+
+    private static async Task ScanPortableFolderAsync(
+        StorageFolder folder,
+        int depth,
+        List<AppleDeviceMediaItem> music,
+        List<AppleDeviceMediaItem> movies,
+        List<AppleDeviceMediaItem> tvShows,
+        List<AppleDevicePhotoItem> photos,
+        CancellationToken cancellationToken)
+    {
+        const int maxPhotos = 200;
+        if (depth > 2 || photos.Count >= maxPhotos || cancellationToken.IsCancellationRequested) return;
+
+        IReadOnlyList<StorageFile> files;
+        try { files = await folder.GetFilesAsync().AsTask(cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { files = Array.Empty<StorageFile>(); }
+
+        foreach (var file in files)
+        {
+            var ext = Path.GetExtension(file.Name);
+            if (AudioExtensions.Contains(ext))
+            {
+                music.Add(new AppleDeviceMediaItem(Path.GetFileNameWithoutExtension(file.Name), folder.Name, string.Empty,
+                    string.IsNullOrWhiteSpace(file.Path) ? null : file.Path, file, AppleDeviceMediaCategory.Music));
+            }
+            else if (VideoExtensions.Contains(ext))
+            {
+                var category = folder.Name.Contains("TV", StringComparison.OrdinalIgnoreCase) ? AppleDeviceMediaCategory.TvShow : AppleDeviceMediaCategory.Movie;
+                AddToCategory(new AppleDeviceMediaItem(Path.GetFileNameWithoutExtension(file.Name), folder.Name, string.Empty,
+                    string.IsNullOrWhiteSpace(file.Path) ? null : file.Path, file, category), music, movies, tvShows);
+            }
+            else if (PhotoExtensions.Contains(ext) && photos.Count < maxPhotos)
+            {
+                photos.Add(new AppleDevicePhotoItem(file.Name, string.IsNullOrWhiteSpace(file.Path) ? null : file.Path, file));
+            }
+        }
+
+        if (depth >= 2 || photos.Count >= maxPhotos) return;
+
+        IReadOnlyList<StorageFolder> subFolders;
+        try { subFolders = await folder.GetFoldersAsync().AsTask(cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { return; }
+
+        foreach (var sub in subFolders)
+        {
+            if (photos.Count >= maxPhotos || cancellationToken.IsCancellationRequested) break;
+            await ScanPortableFolderAsync(sub, depth + 1, music, movies, tvShows, photos, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static AppleDeviceMediaItem ToMediaItem(AppleDeviceMediaEntry entry, string fullPath)
+    {
+        var subtitle = entry.Category switch
+        {
+            AppleDeviceMediaCategory.TvShow => string.Join(" · ", new[] { entry.ShowName, entry.Artist }.Where(s => !string.IsNullOrWhiteSpace(s))),
+            _ => string.Join(" · ", new[] { entry.Artist, entry.Album }.Where(s => !string.IsNullOrWhiteSpace(s))),
+        };
+
+        return new AppleDeviceMediaItem(entry.Title, subtitle, FormatDuration(entry.Duration), fullPath, null, entry.Category);
+    }
+
+    private static AppleDeviceMediaItem ReadTagLibItem(string filePath, AppleDeviceMediaCategory category)
+    {
+        var title = Path.GetFileNameWithoutExtension(filePath);
+        var subtitle = string.Empty;
+        var duration = TimeSpan.Zero;
+
+        try
+        {
+            using var tagFile = TagLib.File.Create(filePath);
+            if (!string.IsNullOrWhiteSpace(tagFile.Tag.Title)) title = tagFile.Tag.Title;
+            var artist = tagFile.Tag.FirstPerformer ?? tagFile.Tag.FirstAlbumArtist ?? string.Empty;
+            var album = tagFile.Tag.Album ?? string.Empty;
+            subtitle = string.Join(" · ", new[] { artist, album }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            duration = tagFile.Properties.Duration;
+        }
+        catch { }
+
+        return new AppleDeviceMediaItem(title, subtitle, FormatDuration(duration), filePath, null, category);
+    }
+
+    private static void AddToCategory(AppleDeviceMediaItem item, List<AppleDeviceMediaItem> music, List<AppleDeviceMediaItem> movies, List<AppleDeviceMediaItem> tvShows)
+    {
+        switch (item.Category)
+        {
+            case AppleDeviceMediaCategory.Movie: movies.Add(item); break;
+            case AppleDeviceMediaCategory.TvShow: tvShows.Add(item); break;
+            default: music.Add(item); break;
+        }
+    }
+
+    private static IEnumerable<string> EnumerateFilesSafe(string root, CancellationToken cancellationToken)
+    {
+        var stack = new Stack<string>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var current = stack.Pop();
+            string[] files;
+            try { files = Directory.GetFiles(current); }
+            catch { continue; }
+            foreach (var f in files) yield return f;
+
+            string[] dirs;
+            try { dirs = Directory.GetDirectories(current); }
+            catch { continue; }
+            foreach (var d in dirs) stack.Push(d);
+        }
+    }
+
+    private static string FormatDuration(TimeSpan duration) =>
+        duration.TotalSeconds < 1 ? string.Empty
+        : duration.TotalHours >= 1 ? duration.ToString(@"h\:mm\:ss")
+        : duration.ToString(@"m\:ss");
+
+    private static string? SafeReadAllText(string path)
+    {
+        try { return File.Exists(path) ? File.ReadAllText(path) : null; }
+        catch { return null; }
+    }
+}

@@ -3043,4 +3043,123 @@ Album by {1}</value>
   </data>
   <data name="Cd_Ripped.Text" xml:space="preserve">
     <value>CD ripped</value>
+  </data>
+  <data name="Devices_Empty.Title" xml:space="preserve">
+    <value>No media devices connected</value>
+  </data>
+  <data name="Devices_Empty.Message" xml:space="preserve">
+    <value>Plug in an iPod, Zune, phone, or portable media player to see it here.</value>
+  </data>
+  <data name="Devices_Refresh.Text" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Devices_OpenInExplorer" xml:space="preserve">
+    <value>Open in File Explorer</value>
+  </data>
+  <data name="Devices_Count_One" xml:space="preserve">
+    <value>1 device connected</value>
+  </data>
+  <data name="Devices_Count_Many" xml:space="preserve">
+    <value>{0} devices connected</value>
+  </data>
+  <data name="Devices_Kind_IPod" xml:space="preserve">
+    <value>iPod</value>
+  </data>
+  <data name="Devices_Kind_Zune" xml:space="preserve">
+    <value>Zune</value>
+  </data>
+  <data name="Devices_Kind_Phone" xml:space="preserve">
+    <value>Phone</value>
+  </data>
+  <data name="Devices_Kind_Camera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="Devices_Kind_AudioRecorder" xml:space="preserve">
+    <value>Audio recorder</value>
+  </data>
+  <data name="Devices_Kind_MediaPlayer" xml:space="preserve">
+    <value>Media player</value>
+  </data>
+  <data name="Ipod_OpenExplorer.Text" xml:space="preserve">
+    <value>Open in File Explorer</value>
+  </data>
+  <data name="Ipod_Tab_Music.Content" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="Ipod_Tab_Movies.Content" xml:space="preserve">
+    <value>Movies</value>
+  </data>
+  <data name="Ipod_Tab_TvShows.Content" xml:space="preserve">
+    <value>TV Shows</value>
+  </data>
+  <data name="Ipod_Tab_Photos.Content" xml:space="preserve">
+    <value>Photos</value>
+  </data>
+  <data name="Ipod_Empty_Music.Title" xml:space="preserve">
+    <value>No music on this iPod</value>
+  </data>
+  <data name="Ipod_Empty_Music.Message" xml:space="preserve">
+    <value>No audio tracks were found on this iPod.</value>
+  </data>
+  <data name="Ipod_Empty_Movies.Title" xml:space="preserve">
+    <value>No movies on this iPod</value>
+  </data>
+  <data name="Ipod_Empty_Movies.Message" xml:space="preserve">
+    <value>No movies were found on this iPod.</value>
+  </data>
+  <data name="Ipod_Empty_TvShows.Title" xml:space="preserve">
+    <value>No TV shows on this iPod</value>
+  </data>
+  <data name="Ipod_Empty_TvShows.Message" xml:space="preserve">
+    <value>No TV shows were found on this iPod.</value>
+  </data>
+  <data name="Ipod_Empty_Photos.Title" xml:space="preserve">
+    <value>No photos on this iPod</value>
+  </data>
+  <data name="Ipod_Empty_Photos.Message" xml:space="preserve">
+    <value>No photos were found on this iPod.</value>
+  </data>
+  <data name="Devices_Eject" xml:space="preserve">
+    <value>Eject</value>
+  </data>
+  <data name="Ipod_Eject.Text" xml:space="preserve">
+    <value>Eject</value>
+  </data>
+  <data name="Ipod_Tab_General.Content" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="Ipod_Empty_Details.Title" xml:space="preserve">
+    <value>No hardware details available</value>
+  </data>
+  <data name="Ipod_Empty_Details.Message" xml:space="preserve">
+    <value>Connect the iPod as a storage device to read hardware and software details.</value>
+  </data>
+  <data name="Ipod_Detail_DeviceName" xml:space="preserve">
+    <value>Device name</value>
+  </data>
+  <data name="Ipod_Detail_DeviceType" xml:space="preserve">
+    <value>Device type</value>
+  </data>
+  <data name="Ipod_Detail_Generation" xml:space="preserve">
+    <value>Generation</value>
+  </data>
+  <data name="Ipod_Detail_Color" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="Ipod_Detail_SoftwareVersion" xml:space="preserve">
+    <value>Software version</value>
+  </data>
+  <data name="Ipod_Detail_ModelNumber" xml:space="preserve">
+    <value>Model number</value>
+  </data>
+  <data name="Ipod_Detail_SerialNumber" xml:space="preserve">
+    <value>Serial number</value>
+  </data>
+  <data name="Ipod_Detail_Storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="Ipod_Detail_Location" xml:space="preserve">
+    <value>Drive location</value>
+  </data>  <data name="Devices_SafeToDisconnect" xml:space="preserve">
+    <value>It is safe to disconnect this device.</value>
   </data></root>

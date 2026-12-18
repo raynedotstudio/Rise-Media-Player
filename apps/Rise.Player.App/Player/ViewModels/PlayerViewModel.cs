@@ -180,6 +180,32 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         ExtensionHost.Services[PlayerEvents.OpenMediaService] = _ => InvokeOnUiAsync(() => OpenFilesCommand.Execute(null));
         ExtensionHost.Services[PlayerEvents.AddMediaFoldersService] = _ => InvokeOnUiAsync(() => OpenFolderCommand.Execute(null));
         ExtensionHost.Services[PlayerEvents.OpenSettingsService] = _ => InvokeOnUiAsync(OpenSettings);
+        ExtensionHost.Services["host.openPaths"] = payload => InvokeOnUiAsync(async () =>
+        {
+            if (PathsOf(payload) is { Length: > 0 } paths) await OpenAsync(paths, scanFolder: false);
+        });
+        ExtensionHost.Services["host.queuePaths"] = payload => InvokeOnUiAsync(async () =>
+        {
+            if (PathsOf(payload) is { Length: > 0 } paths)
+            {
+                var startIndex = payload is { ValueKind: System.Text.Json.JsonValueKind.Object } obj &&
+                                 obj.TryGetProperty("startIndex", out var idx) && idx.TryGetInt32(out var i) ? i : 0;
+                await SetQueuePathsAsync(paths, startIndex);
+            }
+        });
+        ExtensionHost.Services["host.shufflePaths"] = payload => InvokeOnUiAsync(async () =>
+        {
+            if (PathsOf(payload) is { Length: > 0 } paths) await OpenShuffledAsync(paths);
+        });
+        ExtensionHost.Services["host.showNotice"] = payload => InvokeOnUiAsync(() =>
+        {
+            if (payload is { ValueKind: System.Text.Json.JsonValueKind.Object } obj &&
+                obj.TryGetProperty("message", out var msg) && msg.GetString() is { Length: > 0 } message)
+            {
+                var glyph = obj.TryGetProperty("glyph", out var g) ? g.GetString() : null;
+                ShowStatusNotice(message, glyph);
+            }
+        });
         var (savedVis, savedVisMode) = PlayerSettingsStore.Instance.LoadVisualisation();
         restoringSettings = true;
         try
@@ -288,9 +314,20 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
 
     [ObservableProperty] public partial string Error { get; set; } = "";
     [ObservableProperty] public partial string StatusMessage { get; set; } = "";
+    public string? StatusNoticeGlyph { get; private set; }
+
+    public void ShowStatusNotice(string message, string? glyph = null)
+    {
+        StatusNoticeGlyph = glyph;
+        StatusMessage = message;
+    }
 
     // Plain status messages are not extension notices, so they keep the default icon.
-    partial void OnStatusMessageChanged(string value) => IsExtensionNotice = false;
+    partial void OnStatusMessageChanged(string value)
+    {
+        IsExtensionNotice = false;
+        if (string.IsNullOrEmpty(value)) StatusNoticeGlyph = null;
+    }
 
     [ObservableProperty] public partial bool RestartPending { get; set; }
 
@@ -1555,6 +1592,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
 
     private static string PathOf(JsonElement? payload) =>
         payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("path", out var path) ? path.GetString() ?? "" : "";
+
+    private static string[]? PathsOf(JsonElement? payload) =>
+        payload is { ValueKind: JsonValueKind.Object } p &&
+        p.TryGetProperty("paths", out var arr) && arr.ValueKind == JsonValueKind.Array
+            ? arr.EnumerateArray().Select(e => e.GetString()).Where(s => !string.IsNullOrWhiteSpace(s)).Cast<string>().ToArray()
+            : null;
 
     private static JsonElement? Success() => JsonSerializer.SerializeToElement(new { success = true });
 

@@ -75,6 +75,7 @@ public interface IContentHubHost : INotifyPropertyChanged
     Task RemovePlaylistEntryAsync(SavedPlaylist playlist, int index);
     Task ExportQueueAsync(string playlistPath);
     Task RefreshDiscAvailabilityAsync();
+    void ShowStatusNotice(string message, string? glyph = null);
     void Run(Func<Task> action);
 }
 

@@ -56,6 +56,9 @@ internal sealed class ExtensionHost : IExtensionHost
 
     private readonly Dictionary<string, Microsoft.UI.Xaml.UIElement> views = new(StringComparer.Ordinal);
 
+    internal Microsoft.UI.Xaml.UIElement? ViewOf(string slot) =>
+        views.TryGetValue(slot, out var element) ? element : null;
+
     // Raised when an extension attaches a view. The latest view for a slot is replayed to late subscribers.
     internal event Action<string, Microsoft.UI.Xaml.UIElement>? ViewAttached
     {

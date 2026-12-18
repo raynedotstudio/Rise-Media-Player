@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Rise.DeviceSupport</RootNamespace>
+    <AssemblyName>risems_ex_device_support</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rise.Player.Core.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\extensibility\Rise.Player.Extensions\Rise.Player.Extensions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Strings\en-US\Resources.resw" LogicalName="risems_ex_device_support.Strings.en-US.Resources.resw" />
+    <EmbeddedResource Include="Assets\DeviceManager\appleinc\icons\**\*.png" />
+    <Compile Include="..\shared\EmbeddedResw.cs" Link="Shared\EmbeddedResw.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="TagLibSharp" Private="true" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <RmpxPackageName>risems-ex-device-support</RmpxPackageName>
+    <RmpxAssemblies>risems_ex_device_support</RmpxAssemblies>
+    <RmpxExtras></RmpxExtras>
+  </PropertyGroup>
+
+  <Import Project="..\tools\Rmpx.targets" />
+</Project>

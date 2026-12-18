@@ -352,7 +352,7 @@ public sealed partial class ShellWindow : Window
             noticeStatus = new NoticeItem(
                 Strings.Get("Ui_Notice.Text"),
                 ViewModel.StatusMessage,
-                extension ? ViewModel.ExtensionNoticeGlyph : "\uE946",
+                extension ? ViewModel.ExtensionNoticeGlyph : (ViewModel.StatusNoticeGlyph ?? "\uE946"),
                 brushPrimary,
                 extension ? NoticeAction.OpenExtensions : NoticeAction.None,
                 showTitle: false,

@@ -37,7 +37,7 @@ public static class SidebarLayout
     };
 
     // Items that start hidden; the user can turn them back on in the sidebar settings.
-    private static readonly HashSet<string> DefaultHiddenItems = new() { "devices", "network", "genres" };
+    private static readonly HashSet<string> DefaultHiddenItems = new() { "network", "genres" };
 
     public static List<SidebarSection> Default()
     {

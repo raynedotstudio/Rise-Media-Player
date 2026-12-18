@@ -14,6 +14,7 @@ internal static class ExtensionRegistry
     internal const string FeedbackUriRequest = "github.feedbackUri";
     internal const string FeedbackMenuRequest = "github.feedbackMenu";
     internal const string SaveRequest = "amm.saveRequest";
+    internal const string DevicesExtensionId = "risems-ex-device-support";
 
     private static readonly object Sync = new();
     private static readonly Dictionary<string, LoadedExtension> loaded = new(StringComparer.Ordinal);
@@ -31,6 +32,11 @@ internal static class ExtensionRegistry
     {
         lock (Sync) return loaded.ContainsKey(extensionId);
     }
+
+    internal static bool HasDevices => IsLoaded(DevicesExtensionId);
+
+    internal static Microsoft.UI.Xaml.UIElement? ViewOf(string extensionId, string slot) =>
+        HostOf(extensionId)?.ViewOf(slot);
 
     // The host of a loaded extension, used to attach its views. Null when the extension is not loaded.
     internal static ExtensionHost? HostOf(string extensionId)

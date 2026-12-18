@@ -149,6 +149,7 @@ public sealed partial class SettingsPersonalisePage : UserControl
             (SidebarNetworkToggle, SidebarNetworkCard, "network"),
             (SidebarAudioCdToggle, SidebarAudioCdCard, "cd"),
             (SidebarSearchToggle, SidebarSearchCard, "search"));
+        SidebarDevicesCard.Visibility = ExtensionRegistry.HasDevices.ToVisibility();
         SetSidebarSection(layout, SidebarLayout.SectionMusic, SidebarMusicToggle, SidebarMusicExpander, SidebarMusicHeaderToggle,
             (SidebarSongsToggle, SidebarSongsCard, "songs"),
             (SidebarAlbumsToggle, SidebarAlbumsCard, "albums"),

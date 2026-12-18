@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Devices_Empty_Title" xml:space="preserve">
+    <value>No media devices connected</value>
+  </data>
+  <data name="Devices_Empty_Message" xml:space="preserve">
+    <value>Plug in an iPod, iPhone, iPad, Zune, phone, or portable media player to see it here.</value>
+  </data>
+  <data name="Devices_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Devices_OpenInExplorer" xml:space="preserve">
+    <value>Open in File Explorer</value>
+  </data>
+  <data name="Devices_Eject" xml:space="preserve">
+    <value>Eject</value>
+  </data>
+  <data name="Devices_SafeToDisconnect" xml:space="preserve">
+    <value>It is safe to disconnect this device.</value>
+  </data>
+  <data name="Devices_Count_One" xml:space="preserve">
+    <value>1 device connected</value>
+  </data>
+  <data name="Devices_Count_Many" xml:space="preserve">
+    <value>{0} devices connected</value>
+  </data>
+  <data name="Devices_Kind_AppleDevice" xml:space="preserve">
+    <value>Apple device</value>
+  </data>
+  <data name="Devices_Kind_Zune" xml:space="preserve">
+    <value>Zune</value>
+  </data>
+  <data name="Devices_Kind_Phone" xml:space="preserve">
+    <value>Phone</value>
+  </data>
+  <data name="Devices_Kind_Camera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="Devices_Kind_AudioRecorder" xml:space="preserve">
+    <value>Audio recorder</value>
+  </data>
+  <data name="Devices_Kind_MediaPlayer" xml:space="preserve">
+    <value>Media player</value>
+  </data>
+  <data name="AppleDevice_Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="AppleDevice_Shuffle" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="AppleDevice_Tab_General" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="AppleDevice_Tab_Music" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="AppleDevice_Tab_Movies" xml:space="preserve">
+    <value>Movies</value>
+  </data>
+  <data name="AppleDevice_Tab_TvShows" xml:space="preserve">
+    <value>TV Shows</value>
+  </data>
+  <data name="AppleDevice_Tab_Photos" xml:space="preserve">
+    <value>Photos</value>
+  </data>
+  <data name="AppleDevice_Empty_Music_Title" xml:space="preserve">
+    <value>No music on this device</value>
+  </data>
+  <data name="AppleDevice_Empty_Music_Message" xml:space="preserve">
+    <value>No audio tracks were found on this device.</value>
+  </data>
+  <data name="AppleDevice_Empty_Movies_Title" xml:space="preserve">
+    <value>No movies on this device</value>
+  </data>
+  <data name="AppleDevice_Empty_Movies_Message" xml:space="preserve">
+    <value>No movies were found on this device.</value>
+  </data>
+  <data name="AppleDevice_Empty_TvShows_Title" xml:space="preserve">
+    <value>No TV shows on this device</value>
+  </data>
+  <data name="AppleDevice_Empty_TvShows_Message" xml:space="preserve">
+    <value>No TV shows were found on this device.</value>
+  </data>
+  <data name="AppleDevice_Empty_Photos_Title" xml:space="preserve">
+    <value>No photos on this device</value>
+  </data>
+  <data name="AppleDevice_Empty_Photos_Message" xml:space="preserve">
+    <value>No photos were found on this device.</value>
+  </data>
+  <data name="AppleDevice_Empty_Details_Title" xml:space="preserve">
+    <value>No hardware details available</value>
+  </data>
+  <data name="AppleDevice_Empty_Details_Message" xml:space="preserve">
+    <value>Connect the device and unlock it if needed to read hardware and software details.</value>
+  </data>
+  <data name="AppleDevice_Detail_DeviceName" xml:space="preserve">
+    <value>Device name</value>
+  </data>
+  <data name="AppleDevice_Detail_DeviceType" xml:space="preserve">
+    <value>Device type</value>
+  </data>
+  <data name="AppleDevice_Detail_Generation" xml:space="preserve">
+    <value>Generation</value>
+  </data>
+  <data name="AppleDevice_Detail_Color" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="AppleDevice_Detail_SoftwareVersion" xml:space="preserve">
+    <value>Software version</value>
+  </data>
+  <data name="AppleDevice_Detail_ModelNumber" xml:space="preserve">
+    <value>Model number</value>
+  </data>
+  <data name="AppleDevice_Detail_SerialNumber" xml:space="preserve">
+    <value>Serial number</value>
+  </data>
+  <data name="AppleDevice_Detail_Storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="AppleDevice_Detail_Location" xml:space="preserve">
+    <value>Drive location</value>
+  </data>
+</root>

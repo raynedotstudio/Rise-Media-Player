@@ -5,7 +5,9 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Rise.Library;
+using Rise.App.Player.Extensions;
 using Rise.App.Player.Hub;
 using Rise.App.Player.Services;
 using Rise.App.Player.ViewModels;
@@ -42,6 +44,8 @@ public sealed partial class ContentHubView : UserControl
     private HubVideosPage? hubVideosPage;
     private HubPlaylistsPage? hubPlaylistsPage;
     private List<SidebarSection> layout = new();
+    private sealed record SidebarDeviceSummary(string Id, string Name, string Glyph, string? IconPath);
+    private List<SidebarDeviceSummary> cachedSidebarDevices = new();
 
     internal Window? TitleBarWindow
     {
@@ -75,6 +79,9 @@ public sealed partial class ContentHubView : UserControl
         ApplyDisplayMode(HubNav.DisplayMode);
         HubSidebarStore.LayoutChanged += OnSidebarLayoutChanged;
         viewModel.SavedPlaylistsChanged += OnSavedPlaylistsChanged;
+        playerViewModel.ExtensionsReloaded += OnExtensionsReloaded;
+        ExtensionRegistry.EventRaised += OnExtensionEventRaised;
+        _ = RefreshDevicesSidebarAsync();
         SongRowControl.ArtistRequested += OnSongRowArtistRequested;
         SongRowControl.AlbumRequested += OnSongRowAlbumRequested;
         RebuildSidebar();
@@ -134,6 +141,8 @@ public sealed partial class ContentHubView : UserControl
         SongRowControl.AlbumRequested -= OnSongRowAlbumRequested;
         HubNav.DisplayModeChanged -= OnDisplayModeChanged;
         HubNav.SizeChanged -= OnHubNavSizeChanged;
+        playerViewModel.ExtensionsReloaded -= OnExtensionsReloaded;
+        ExtensionRegistry.EventRaised -= OnExtensionEventRaised;
         SavePaneWidth();
     }
 
@@ -176,6 +185,55 @@ public sealed partial class ContentHubView : UserControl
     private void OnSidebarLayoutChanged() => RebuildSidebar();
 
     private void OnSavedPlaylistsChanged() => DispatcherQueue.TryEnqueue(RebuildSidebar);
+
+    private void OnExtensionsReloaded() => DispatcherQueue.TryEnqueue(() => _ = RefreshDevicesSidebarAsync());
+
+    private void OnExtensionEventRaised(string eventName, JsonElement? payload)
+    {
+        switch (eventName)
+        {
+            case "devices.changed":
+                DispatcherQueue.TryEnqueue(() => _ = RefreshDevicesSidebarAsync());
+                break;
+            case "devices.navigateDetails":
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (ExtensionRegistry.ViewOf(ExtensionRegistry.DevicesExtensionId, "devices.details") is UserControl view)
+                        ShowHubContent(view, pushCurrent: true, hideHubTitle: true);
+                });
+                break;
+            case "devices.navigateBack":
+                DispatcherQueue.TryEnqueue(GoBack);
+                break;
+        }
+    }
+
+    private async System.Threading.Tasks.Task RefreshDevicesSidebarAsync()
+    {
+        if (!ExtensionRegistry.HasDevices)
+        {
+            cachedSidebarDevices = new();
+            RebuildSidebar();
+            return;
+        }
+
+        var json = await ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.list");
+        var list = new List<SidebarDeviceSummary>();
+        if (json is { ValueKind: JsonValueKind.Array } arr)
+        {
+            foreach (var el in arr.EnumerateArray())
+            {
+                var id = el.TryGetProperty("id", out var i) ? i.GetString() : null;
+                var name = el.TryGetProperty("name", out var n) ? n.GetString() : null;
+                var glyph = el.TryGetProperty("glyph", out var g) ? g.GetString() : null;
+                var iconPath = el.TryGetProperty("iconPath", out var ip) ? ip.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name))
+                    list.Add(new SidebarDeviceSummary(id, name, glyph ?? "\uE88E", iconPath));
+            }
+        }
+        cachedSidebarDevices = list;
+        RebuildSidebar();
+    }
 
     private void OnAppThemeChanged(ElementTheme theme)
     {
@@ -249,7 +307,7 @@ public sealed partial class ContentHubView : UserControl
         foreach (var section in layout)
         {
             if (!section.Visible) continue;
-            var visibleItems = section.Items.Where(i => i.Visible && (i.Id != "cd" || viewModel.HasAudioCd)).ToList();
+            var visibleItems = section.Items.Where(i => i.Visible && (i.Id != "cd" || viewModel.HasAudioCd) && (i.Id != "devices" || ExtensionRegistry.HasDevices)).ToList();
             if (visibleItems.Count == 0) continue;
 
             if (section.Id == SidebarLayout.SectionGeneral)
@@ -285,6 +343,8 @@ public sealed partial class ContentHubView : UserControl
     // Saved playlists appear as children of the Playlists item. Keyed by sidebar tag so selection can find them.
     private readonly Dictionary<string, SavedPlaylist> sidebarPlaylists = new();
     private const string PlaylistTagPrefix = "playlist:";
+    private readonly Dictionary<string, SidebarDeviceSummary> sidebarDevices = new();
+    private const string DeviceTagPrefix = "device:";
 
     private void AddPlaylistChildren(NavigationViewItem playlistsItem)
     {
@@ -315,7 +375,61 @@ public sealed partial class ContentHubView : UserControl
             ContextFlyout = BuildItemMenu(sectionId, itemId),
         };
         if (itemId == "playlists") AddPlaylistChildren(item);
+        else if (itemId == "devices") AddDeviceChildren(item);
         return item;
+    }
+
+    private void AddDeviceChildren(NavigationViewItem devicesItem)
+    {
+        sidebarDevices.Clear();
+        foreach (var device in cachedSidebarDevices)
+        {
+            var tag = DeviceTagPrefix + device.Id;
+            sidebarDevices[tag] = device;
+
+            var row = new Grid { ColumnSpacing = 4 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var label = new TextBlock
+            {
+                Text = device.Name,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+
+            var ejectBtn = new Button
+            {
+                Width = 26,
+                Height = 26,
+                Padding = new Thickness(0),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Content = new FontIcon { Glyph = "\uF847", FontSize = 12 },
+            };
+            ToolTipService.SetToolTip(ejectBtn, Strings.Get("Devices_Eject"));
+            ejectBtn.Click += async (_, _) =>
+                await ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.eject", JsonSerializer.SerializeToElement(new { id = device.Id }));
+
+            Grid.SetColumn(label, 0);
+            Grid.SetColumn(ejectBtn, 1);
+            row.Children.Add(label);
+            row.Children.Add(ejectBtn);
+
+            IconElement icon = !string.IsNullOrWhiteSpace(device.IconPath) && System.IO.File.Exists(device.IconPath)
+                ? new ImageIcon { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(device.IconPath)) }
+                : new FontIcon { Glyph = device.Glyph };
+
+            devicesItem.MenuItems.Add(new NavigationViewItem
+            {
+                Content = row,
+                Tag = tag,
+                Icon = icon,
+            });
+        }
+        devicesItem.IsExpanded = devicesItem.MenuItems.Count > 0;
     }
 
     private MenuFlyout BuildItemMenu(string sectionId, string itemId)
@@ -427,6 +541,12 @@ public sealed partial class ContentHubView : UserControl
             return;
         }
 
+        if (sidebarDevices.TryGetValue(tag, out var device))
+        {
+            _ = ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.openDevice", JsonSerializer.SerializeToElement(new { id = device.Id }));
+            return;
+        }
+
         switch (tag)
         {
             case "home":
@@ -457,6 +577,8 @@ public sealed partial class ContentHubView : UserControl
                 ShowHubPage(ref hubPlaylistsPage, CreatePlaylistsPage);
                 break;
             case "devices":
+                _ = OpenDevicesPageAsync();
+                break;
             case "network":
                 ShowComingSoon();
                 break;
@@ -603,6 +725,14 @@ public sealed partial class ContentHubView : UserControl
         return page;
     }
 
+    private async System.Threading.Tasks.Task OpenDevicesPageAsync()
+    {
+        if (!ExtensionRegistry.HasDevices) return;
+        await ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.openPage");
+        if (ExtensionRegistry.ViewOf(ExtensionRegistry.DevicesExtensionId, "devices.page") is UserControl view)
+            ShowHubContent(view);
+    }
+
     private HubPlaylistsPage CreatePlaylistsPage()
     {
         var page = new HubPlaylistsPage(viewModel);
@@ -683,7 +813,7 @@ public sealed partial class ContentHubView : UserControl
         ShowHubContent(page);
     }
 
-    private void ShowHubContent(UserControl content, bool pushCurrent = false, bool forward = true)
+    private void ShowHubContent(UserControl content, bool pushCurrent = false, bool forward = true, bool hideHubTitle = false)
     {
         if (pushCurrent && HubFrame.Content is UserControl current && !ReferenceEquals(current, content))
             hubBackStack.Push(current);
@@ -691,7 +821,7 @@ public sealed partial class ContentHubView : UserControl
         if (content is not HubArtistDetailsPage) ClearArtistTint();
         if (content is not (HubArtistDetailsPage or AlbumDetailsPage)) ClearAdaptiveTheme();
         SetEmptyAwareContent(content);
-        hubTitleAllowed = content is not (HubArtistDetailsPage or AlbumDetailsPage or HubPlaylistDetailsPage or HubSearchPage);
+        hubTitleAllowed = !hideHubTitle && content is not (HubArtistDetailsPage or AlbumDetailsPage or HubPlaylistDetailsPage or HubSearchPage);
         ShowChrome(homeVisible: false, showHubTitle: hubTitleAllowed);
         UpdateHubTitleVisibility();
         UpdateBackButton();
