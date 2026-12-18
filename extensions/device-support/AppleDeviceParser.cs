@@ -23,7 +23,8 @@ public sealed record AppleDeviceMediaEntry(
     string RelativeOrFullPath,
     TimeSpan Duration,
     uint TrackNumber,
-    AppleDeviceMediaCategory Category);
+    AppleDeviceMediaCategory Category,
+    long FileSizeBytes = 0);
 
 public sealed record AppleDeviceHardwareInfo(
     string DeviceType,
@@ -32,7 +33,8 @@ public sealed record AppleDeviceHardwareInfo(
     string SoftwareVersion,
     string ModelNumber,
     string SerialNumber,
-    string BoardName);
+    string BoardName,
+    string Udid = "");
 
 /// <summary>
 /// Parses Apple device databases (iTunesDB, DeviceInfo, SysInfo, SysInfoExtended) and hardware identifiers without external Apple libraries.
@@ -182,7 +184,8 @@ public static class AppleDeviceParser
             SoftwareVersion: softwareVersion,
             ModelNumber: modelNumber,
             SerialNumber: serialNumber,
-            BoardName: boardName);
+            BoardName: boardName,
+            Udid: FirstNonEmpty(usbUdid));
     }
 
     public static string ResolveIconRelativePath(AppleDeviceHardwareInfo hardware)
@@ -1090,6 +1093,7 @@ public static class AppleDeviceParser
     private static AppleDeviceMediaEntry? ParseTrackItem(ReadOnlySpan<byte> item, int headerSize)
     {
         var mhodCount = BinaryPrimitives.ReadUInt32LittleEndian(item.Slice(12, 4));
+        var fileSizeBytes = headerSize >= 0x28 ? BinaryPrimitives.ReadUInt32LittleEndian(item.Slice(0x24, 4)) : 0u;
         var lengthMs = headerSize >= 0x2C ? BinaryPrimitives.ReadUInt32LittleEndian(item.Slice(0x28, 4)) : 0;
         var trackNumber = headerSize >= 0x30 ? BinaryPrimitives.ReadUInt32LittleEndian(item.Slice(0x2C, 4)) : 0;
         var mediaType = headerSize >= 0xD4 ? BinaryPrimitives.ReadUInt32LittleEndian(item.Slice(0xD0, 4)) : 0;
@@ -1139,7 +1143,8 @@ public static class AppleDeviceParser
             RelativeOrFullPath: location,
             Duration: TimeSpan.FromMilliseconds(lengthMs),
             TrackNumber: trackNumber,
-            Category: category);
+            Category: category,
+            FileSizeBytes: fileSizeBytes);
     }
 
     private static AppleDeviceMediaCategory ClassifyMediaType(uint mediaType, string location, string showName)

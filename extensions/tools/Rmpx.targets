@@ -27,6 +27,15 @@
     <Copy SourceFiles="$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\$(RmpxAssemblies).dll;$(MSBuildProjectDirectory)\bin\ARM64\Release\$(TargetFramework)\win-arm64\Rise.Player.Extensions.dll" DestinationFolder="$(RmpxStaging)arch\win-arm64" SkipUnchangedFiles="true" />
 
     <ItemGroup>
+      <RmpxNativeX64 Include="$(MSBuildProjectDirectory)\Native\win-x64\**" Condition="Exists('$(MSBuildProjectDirectory)\Native\win-x64')" />
+      <RmpxNativeArm64 Include="$(MSBuildProjectDirectory)\Native\win-arm64\**" Condition="Exists('$(MSBuildProjectDirectory)\Native\win-arm64')" />
+      <RmpxWinUsb Include="$(MSBuildProjectDirectory)\Native\winusb\**" Condition="Exists('$(MSBuildProjectDirectory)\Native\winusb')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RmpxNativeX64)" DestinationFolder="$(RmpxStaging)arch\win-x64" SkipUnchangedFiles="true" Condition="'@(RmpxNativeX64)' != ''" />
+    <Copy SourceFiles="@(RmpxNativeArm64)" DestinationFolder="$(RmpxStaging)arch\win-arm64" SkipUnchangedFiles="true" Condition="'@(RmpxNativeArm64)' != ''" />
+    <Copy SourceFiles="@(RmpxWinUsb)" DestinationFolder="$(RmpxStaging)winusb" SkipUnchangedFiles="true" Condition="'@(RmpxWinUsb)' != ''" />
+
+    <ItemGroup>
       <RmpxExtraFile Include="$(RmpxExtras)" Condition="'$(RmpxExtras)' != ''" />
       <RmpxIconFile Include="Assets\*.ico" />
       <RmpxIconFile Include="Assets\icon.png" Condition="Exists('Assets\icon.png')" />

@@ -343,24 +343,38 @@ public sealed partial class ContentHubView : UserControl
     // Saved playlists appear as children of the Playlists item. Keyed by sidebar tag so selection can find them.
     private readonly Dictionary<string, SavedPlaylist> sidebarPlaylists = new();
     private const string PlaylistTagPrefix = "playlist:";
+    private const string AddPlaylistTag = "action:addPlaylist";
     private readonly Dictionary<string, SidebarDeviceSummary> sidebarDevices = new();
     private const string DeviceTagPrefix = "device:";
 
     private void AddPlaylistChildren(NavigationViewItem playlistsItem)
     {
         sidebarPlaylists.Clear();
-        foreach (var playlist in viewModel.SavedPlaylists)
+        playlistsItem.MenuItems.Add(new NavigationViewItem
         {
-            var tag = PlaylistTagPrefix + playlist.FilePath;
-            sidebarPlaylists[tag] = playlist;
-            playlistsItem.MenuItems.Add(new NavigationViewItem
+            Content = Strings.Get("Playlists_NewTitle.Text"),
+            Tag = AddPlaylistTag,
+            SelectsOnInvoked = false,
+            Icon = new FontIcon { Glyph = "\uE710" },
+        });
+
+        if (viewModel.SavedPlaylists.Count > 0)
+        {
+            playlistsItem.MenuItems.Add(new NavigationViewItemSeparator());
+            foreach (var playlist in viewModel.SavedPlaylists)
             {
-                Content = playlist.Name,
-                Tag = tag,
-                Icon = new FontIcon { Glyph = Icons.Playlist, FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MediaPlayerIcons"] },
-            });
+                var tag = PlaylistTagPrefix + playlist.FilePath;
+                sidebarPlaylists[tag] = playlist;
+                playlistsItem.MenuItems.Add(new NavigationViewItem
+                {
+                    Content = playlist.Name,
+                    Tag = tag,
+                    Icon = new FontIcon { Glyph = Icons.Playlist, FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MediaPlayerIcons"] },
+                });
+            }
         }
-        playlistsItem.IsExpanded = playlistsItem.MenuItems.Count > 0;
+
+        playlistsItem.IsExpanded = true;
     }
 
     private NavigationViewItem CreateItem(string sectionId, string itemId)
@@ -369,6 +383,7 @@ public sealed partial class ContentHubView : UserControl
         {
             Content = ItemTitle(itemId),
             Tag = itemId,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Icon = UsesMediaPlayerIcons(itemId)
                 ? new FontIcon { Glyph = Glyph(itemId), FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MediaPlayerIcons"] }
                 : new FontIcon { Glyph = Glyph(itemId) },
@@ -387,36 +402,11 @@ public sealed partial class ContentHubView : UserControl
             var tag = DeviceTagPrefix + device.Id;
             sidebarDevices[tag] = device;
 
-            var row = new Grid { ColumnSpacing = 4 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var label = new TextBlock
-            {
-                Text = device.Name,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                TextWrapping = TextWrapping.NoWrap,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-
-            var ejectBtn = new Button
-            {
-                Width = 26,
-                Height = 26,
-                Padding = new Thickness(0),
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Content = new FontIcon { Glyph = "\uF847", FontSize = 12 },
-            };
-            ToolTipService.SetToolTip(ejectBtn, Strings.Get("Devices_Eject"));
-            ejectBtn.Click += async (_, _) =>
-                await ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.eject", JsonSerializer.SerializeToElement(new { id = device.Id }));
-
-            Grid.SetColumn(label, 0);
-            Grid.SetColumn(ejectBtn, 1);
-            row.Children.Add(label);
-            row.Children.Add(ejectBtn);
+            var row = CreateSidebarActionRow(
+                device.Name,
+                "\uF847",
+                Strings.Get("Devices_Eject"),
+                async () => await ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.eject", JsonSerializer.SerializeToElement(new { id = device.Id })));
 
             IconElement icon = !string.IsNullOrWhiteSpace(device.IconPath) && System.IO.File.Exists(device.IconPath)
                 ? new ImageIcon { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(device.IconPath)) }
@@ -426,10 +416,49 @@ public sealed partial class ContentHubView : UserControl
             {
                 Content = row,
                 Tag = tag,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Icon = icon,
             });
         }
         devicesItem.IsExpanded = devicesItem.MenuItems.Count > 0;
+    }
+
+    private static Grid CreateSidebarActionRow(string title, string glyph, string tooltip, Action onClick)
+    {
+        var row = new Grid
+        {
+            ColumnSpacing = 4,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var label = new TextBlock
+        {
+            Text = title,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var actionBtn = new Button
+        {
+            Width = 26,
+            Height = 26,
+            Padding = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = new FontIcon { Glyph = glyph, FontSize = 12 },
+        };
+        ToolTipService.SetToolTip(actionBtn, tooltip);
+        actionBtn.Click += (_, _) => onClick();
+
+        Grid.SetColumn(label, 0);
+        Grid.SetColumn(actionBtn, 1);
+        row.Children.Add(label);
+        row.Children.Add(actionBtn);
+        return row;
     }
 
     private MenuFlyout BuildItemMenu(string sectionId, string itemId)
@@ -585,6 +614,13 @@ public sealed partial class ContentHubView : UserControl
             case "cd":
                 viewModel.OpenAudioCdCommand.Execute(null);
                 break;
+            case AddPlaylistTag:
+                viewModel.Run(async () =>
+                {
+                    var name = await PlaylistNameDialog.ShowAsync(XamlRoot, Strings.Get("Playlists_NewTitle.Text"), Strings.Get("Playlists_NewCreate.Text"));
+                    if (name is not null) await viewModel.CreatePlaylistAsync(name, []);
+                });
+                break;
         }
     }
 
@@ -606,6 +642,13 @@ public sealed partial class ContentHubView : UserControl
                 break;
             case "cd":
                 viewModel.OpenAudioCdCommand.Execute(null);
+                break;
+            case AddPlaylistTag:
+                viewModel.Run(async () =>
+                {
+                    var name = await PlaylistNameDialog.ShowAsync(XamlRoot, Strings.Get("Playlists_NewTitle.Text"), Strings.Get("Playlists_NewCreate.Text"));
+                    if (name is not null) await viewModel.CreatePlaylistAsync(name, []);
+                });
                 break;
         }
     }

@@ -60,6 +60,24 @@
   <data name="AppleDevice_Shuffle" xml:space="preserve">
     <value>Shuffle</value>
   </data>
+  <data name="AppleDevice_CheckForUpdates" xml:space="preserve">
+    <value>Check for update</value>
+  </data>
+  <data name="AppleDevice_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="AppleDevice_RestoreFormat" xml:space="preserve">
+    <value>Restore {0}...</value>
+  </data>
+  <data name="AppleDevice_More" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="AppleDevice_ShowInExplorer" xml:space="preserve">
+    <value>Show in File Explorer</value>
+  </data>
+  <data name="AppleDevice_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="AppleDevice_Tab_General" xml:space="preserve">
     <value>General</value>
   </data>

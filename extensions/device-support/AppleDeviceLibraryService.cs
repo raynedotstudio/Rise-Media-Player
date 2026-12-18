@@ -28,7 +28,11 @@ internal sealed record AppleDeviceLibrarySnapshot(
     IReadOnlyList<AppleDeviceMediaItem> Music,
     IReadOnlyList<AppleDeviceMediaItem> Movies,
     IReadOnlyList<AppleDeviceMediaItem> TvShows,
-    IReadOnlyList<AppleDevicePhotoItem> Photos);
+    IReadOnlyList<AppleDevicePhotoItem> Photos,
+    long AudioBytes = 0,
+    long VideoBytes = 0,
+    long PhotoBytes = 0,
+    long AppBytes = 0);
 
 internal static class AppleDeviceLibraryService
 {
@@ -96,6 +100,8 @@ internal static class AppleDeviceLibraryService
         var music = new List<AppleDeviceMediaItem>();
         var movies = new List<AppleDeviceMediaItem>();
         var tvShows = new List<AppleDeviceMediaItem>();
+        long audioBytes = 0;
+        long videoBytes = 0;
 
         var dbPath = Path.Combine(rootPath, "iPod_Control", "iTunes", "iTunesDB");
         if (File.Exists(dbPath))
@@ -111,6 +117,8 @@ internal static class AppleDeviceLibraryService
                     var fullPath = AppleDeviceParser.ConvertIpodPath(rootPath, entry.RelativeOrFullPath);
                     if (string.IsNullOrEmpty(fullPath) || !File.Exists(fullPath)) continue;
                     AddToCategory(ToMediaItem(entry, fullPath), music, movies, tvShows);
+                    if (entry.Category == AppleDeviceMediaCategory.Music) audioBytes += entry.FileSizeBytes;
+                    else if (entry.Category is AppleDeviceMediaCategory.Movie or AppleDeviceMediaCategory.TvShow) videoBytes += entry.FileSizeBytes;
                 }
             }
             catch (OperationCanceledException) { throw; }
@@ -135,7 +143,35 @@ internal static class AppleDeviceLibraryService
             ScanMassStorageMediaFolders(rootPath, music, movies, tvShows, cancellationToken);
 
         var photos = ScanMassStoragePhotos(rootPath, cancellationToken);
-        return new AppleDeviceLibrarySnapshot(deviceName, hardware, music, movies, tvShows, photos);
+        var photoBytes = SumFileSizes(photos);
+        if (photoBytes == 0)
+            photoBytes = SumDirectorySize(Path.Combine(rootPath, "iPod_Control", "Photos"), cancellationToken);
+
+        return new AppleDeviceLibrarySnapshot(deviceName, hardware, music, movies, tvShows, photos, audioBytes, videoBytes, photoBytes, 0);
+    }
+
+    private static long SumFileSizes(IReadOnlyList<AppleDevicePhotoItem> items)
+    {
+        long total = 0;
+        foreach (var item in items)
+            total += SafeFileLength(item.FilePath);
+        return total;
+    }
+
+    private static long SumDirectorySize(string dir, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(dir)) return 0;
+        long total = 0;
+        foreach (var file in EnumerateFilesSafe(dir, cancellationToken))
+            total += SafeFileLength(file);
+        return total;
+    }
+
+    private static long SafeFileLength(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return 0;
+        try { return new FileInfo(path).Length; }
+        catch { return 0; }
     }
 
     private static void ScanMassStorageMediaFolders(

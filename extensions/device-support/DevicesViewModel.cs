@@ -36,6 +36,8 @@ internal sealed class DeviceHostBridge
     private readonly IExtensionHost host;
     private readonly string iconCacheDir;
 
+    public string DataFolder => host.DataFolder;
+
     public DeviceHostBridge(IExtensionHost host)
     {
         this.host = host;
@@ -116,6 +118,8 @@ internal sealed class MediaDeviceItemViewModel
             ? KindLabel
             : $"{info.Manufacturer} · {KindLabel}";
         StorageText = MediaDeviceClassifier.FormatStorageSummary(info.TotalBytes, info.FreeBytes);
+        TotalBytes = info.TotalBytes;
+        FreeBytes = info.FreeBytes;
         HasStorage = StorageText.Length > 0;
         StorageUsedPercent = info.TotalBytes is > 0 && info.FreeBytes is not null && info.FreeBytes <= info.TotalBytes
             ? Math.Clamp(100.0 * (info.TotalBytes.Value - info.FreeBytes.Value) / info.TotalBytes.Value, 0, 100)
@@ -141,6 +145,8 @@ internal sealed class MediaDeviceItemViewModel
     public string Manufacturer { get; }
     public string Model { get; }
     public string? RootPath { get; }
+    public ulong? TotalBytes { get; }
+    public ulong? FreeBytes { get; }
     public MediaDeviceKind Kind { get; }
     public AppleDeviceHardwareInfo? Hardware { get; }
     public string KindLabel { get; }

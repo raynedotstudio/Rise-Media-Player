@@ -2012,6 +2012,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable, ICo
         try
         {
             await playback.StopAsync();
+            CancelQueueTagLoading();
             CancelCollectionResolution();
             queue.Clear();
             remoteArtworkRequested.Clear();

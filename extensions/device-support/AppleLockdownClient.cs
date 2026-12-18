@@ -19,7 +19,8 @@ internal sealed record LockdownDeviceInfo(
     string DeviceEnclosureColor,
     string HardwareModel,
     string SerialNumber,
-    string ModelNumber);
+    string ModelNumber,
+    string UniqueDeviceId);
 
 /// <summary>
 /// Queries unencrypted basic device metadata from Apple's lockdownd over local usbmuxd (127.0.0.1:27015) when available.
@@ -74,7 +75,8 @@ internal static class AppleLockdownClient
                 DeviceEnclosureColor: enclosureColor,
                 HardwareModel: Get(values, "HardwareModel"),
                 SerialNumber: Get(values, "SerialNumber"),
-                ModelNumber: Get(values, "ModelNumber"));
+                ModelNumber: Get(values, "ModelNumber"),
+                UniqueDeviceId: Get(values, "UniqueDeviceID"));
         }
         catch
         {

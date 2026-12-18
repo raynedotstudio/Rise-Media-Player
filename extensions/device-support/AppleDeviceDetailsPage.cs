@@ -1,36 +1,59 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
 using CommunityToolkit.WinUI.Controls;
+using Microsoft.UI;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using Windows.Storage.Pickers;
+using Windows.System;
+using Windows.UI.Core;
+using WinRT.Interop;
 
 namespace Rise.DeviceSupport;
 
 internal sealed class AppleDeviceDetailsPage : UserControl
 {
+    private sealed class TabViewState(Grid container, ListViewBase list, Grid empty, ProgressRing ring, Func<object> sourceProvider, Func<int> countProvider)
+    {
+        public Grid Container { get; } = container;
+        public ListViewBase List { get; } = list;
+        public Grid Empty { get; } = empty;
+        public ProgressRing Ring { get; } = ring;
+        public Func<object> SourceProvider { get; } = sourceProvider;
+        public Func<int> CountProvider { get; } = countProvider;
+        public bool IsPopulated { get; set; }
+        public bool IsBinding { get; set; }
+    }
+
     private readonly AppleDeviceDetailsViewModel viewModel;
     private readonly ProgressRing loadingRing;
-    private readonly ScrollViewer pageScroll;
+    private readonly Grid contentRoot;
     private readonly Image heroImage;
     private readonly FontIcon heroGlyph;
+    private readonly Border artFrame;
+    private readonly Brush? cardBackgroundBrush;
+    private readonly Brush? cardBorderBrush;
     private readonly TextBlock titleText;
     private readonly TextBlock typeText;
-    private readonly Button playBtn;
-    private readonly Button shuffleBtn;
+    private readonly StackPanel storagePanel;
+    private readonly TextBlock storageTextBlock;
+    private readonly Grid storageSegmentsGrid;
+    private readonly Button checkUpdatesBtn;
+    private readonly Button restoreBtn;
+    private readonly Button ejectBtn;
+    private readonly MenuFlyoutItem playMenuItem;
+    private readonly MenuFlyoutItem shuffleMenuItem;
+    private readonly StackPanel firmwarePanel;
+    private readonly TextBlock firmwareStatusText;
+    private readonly ProgressBar firmwareProgressBar;
     private readonly Segmented categorySwitch;
-
-    private readonly Grid generalTab;
-    private readonly Grid musicTab;
-    private readonly Grid moviesTab;
-    private readonly Grid tvShowsTab;
-    private readonly Grid photosTab;
-
-    private readonly Grid generalEmpty;
-    private readonly Grid musicEmpty;
-    private readonly Grid moviesEmpty;
-    private readonly Grid tvShowsEmpty;
-    private readonly Grid photosEmpty;
+    private readonly TabViewState[] tabs;
 
     public AppleDeviceDetailsPage(AppleDeviceDetailsViewModel viewModel)
     {
@@ -50,8 +73,11 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         };
         root.Children.Add(loadingRing);
 
-        pageScroll = new ScrollViewer { Visibility = Visibility.Collapsed };
-        var pageStack = new StackPanel { Spacing = 16 };
+        contentRoot = new Grid { Visibility = Visibility.Collapsed };
+        contentRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        contentRoot.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var headerStack = new StackPanel { Spacing = 16 };
 
         // Hero header matching AlbumDetailsPage
         var hero = new Grid { MinHeight = 240 };
@@ -66,15 +92,17 @@ internal sealed class AppleDeviceDetailsPage : UserControl
 
         heroImage = new Image { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         heroGlyph = new FontIcon { FontSize = 64, Opacity = 0.75, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var artFrame = new Border
+        cardBackgroundBrush = Application.Current.Resources["SolidBackgroundFillColorSecondaryBrush"] as Brush;
+        cardBorderBrush = Application.Current.Resources["ControlStrokeColorSecondaryBrush"] as Brush;
+        artFrame = new Border
         {
             Width = 180,
             Height = 180,
             Padding = new Thickness(16),
             VerticalAlignment = VerticalAlignment.Bottom,
             CornerRadius = new CornerRadius(8),
-            Background = Application.Current.Resources["SolidBackgroundFillColorSecondaryBrush"] as Brush,
-            BorderBrush = Application.Current.Resources["ControlStrokeColorSecondaryBrush"] as Brush,
+            Background = cardBackgroundBrush,
+            BorderBrush = cardBorderBrush,
             BorderThickness = new Thickness(1),
             Child = new Grid { Children = { heroGlyph, heroImage } },
         };
@@ -97,63 +125,127 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         };
         infoStack.Children.Add(typeText);
 
-        if (viewModel.HasStorage)
+        storageTextBlock = new TextBlock
         {
-            var storagePanel = new StackPanel { Spacing = 4, MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left };
-            storagePanel.Children.Add(new TextBlock
-            {
-                Text = viewModel.StorageText,
-                Style = Application.Current.Resources["BodyTextBlockStyle"] as Style,
-                Foreground = Application.Current.Resources["TextFillColorSecondaryBrush"] as Brush,
-            });
-            storagePanel.Children.Add(new ProgressBar { Height = 4, Minimum = 0, Maximum = 100, Value = viewModel.StorageUsedPercent });
-            infoStack.Children.Add(storagePanel);
-        }
+            Text = viewModel.StorageText,
+            Style = Application.Current.Resources["CaptionTextBlockStyle"] as Style,
+            Foreground = Application.Current.Resources["TextFillColorSecondaryBrush"] as Brush,
+        };
+        storageSegmentsGrid = new Grid
+        {
+            ColumnSpacing = 2,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        storagePanel = new StackPanel
+        {
+            Spacing = 4,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Visibility = viewModel.HasStorage ? Visibility.Visible : Visibility.Collapsed,
+            Children = { storageTextBlock, storageSegmentsGrid },
+        };
+        infoStack.Children.Add(storagePanel);
 
-        playBtn = CreateActionButton("\uE768", ResourceStrings.Get("AppleDevice_Play"), viewModel.PlayAllMusicCommand, accent: true);
-        shuffleBtn = CreateActionButton("\uE8B1", ResourceStrings.Get("AppleDevice_Shuffle"), viewModel.ShuffleMusicCommand, accent: false);
-        var explorerBtn = CreateActionButton("\uE8E5", ResourceStrings.Get("Devices_OpenInExplorer"), viewModel.OpenInExplorerCommand, accent: false);
-        var ejectBtn = CreateActionButton("\uF847", ResourceStrings.Get("Devices_Eject"), viewModel.EjectCommand, accent: false);
+        checkUpdatesBtn = CreateTextActionButton(ResourceStrings.Get("AppleDevice_CheckForUpdates"), accent: true);
+        restoreBtn = CreateTextActionButton(viewModel.RestoreButtonLabel, accent: false);
+        checkUpdatesBtn.Click += async (_, _) => await OnCheckUpdatesClickAsync();
+        restoreBtn.Click += async (_, _) => await OnRestoreClickAsync();
+
+        ejectBtn = CreateIconActionButton("\uF847", ResourceStrings.Get("Devices_Eject"), viewModel.EjectCommand, subtle: false);
+
+        var showInExplorerItem = CreateMenuFlyoutItem(ResourceStrings.Get("AppleDevice_ShowInExplorer"), "\uE8E5", viewModel.OpenInExplorerCommand);
+        playMenuItem = CreateMenuFlyoutItem(ResourceStrings.Get("AppleDevice_Play"), "\uE768", viewModel.PlayAllMusicCommand);
+        shuffleMenuItem = CreateMenuFlyoutItem(ResourceStrings.Get("AppleDevice_Shuffle"), "\uE8B1", viewModel.ShuffleMusicCommand);
+
+        var moreFlyout = new MenuFlyout
+        {
+            Items = { showInExplorerItem, playMenuItem, shuffleMenuItem },
+        };
+        var moreBtn = CreateIconActionButton("\uE712", ResourceStrings.Get("AppleDevice_More"), command: null, subtle: true);
+        moreBtn.Flyout = moreFlyout;
 
         var actionsBar = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
             Margin = new Thickness(0, 4, 0, 0),
-            Children = { playBtn, shuffleBtn, explorerBtn, ejectBtn },
+            Children = { checkUpdatesBtn, restoreBtn, ejectBtn, moreBtn },
         };
         infoStack.Children.Add(actionsBar);
+
+        firmwareStatusText = new TextBlock
+        {
+            Style = Application.Current.Resources["CaptionTextBlockStyle"] as Style,
+            Foreground = Application.Current.Resources["TextFillColorSecondaryBrush"] as Brush,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        firmwareProgressBar = new ProgressBar { Height = 4, Minimum = 0, Maximum = 100 };
+        var cancelFirmwareBtn = new Button
+        {
+            Content = ResourceStrings.Get("AppleDevice_Cancel"),
+            Command = viewModel.CancelFirmwareOperationCommand,
+            Padding = new Thickness(10, 4, 10, 4),
+        };
+        firmwarePanel = new StackPanel
+        {
+            Visibility = Visibility.Collapsed,
+            Spacing = 4,
+            MaxWidth = 420,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Children =
+            {
+                new Grid
+                {
+                    ColumnSpacing = 12,
+                    ColumnDefinitions =
+                    {
+                        new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                        new ColumnDefinition { Width = GridLength.Auto },
+                    },
+                    Children = { firmwareStatusText, SetColumn(cancelFirmwareBtn, 1) },
+                },
+                firmwareProgressBar,
+            },
+        };
+        infoStack.Children.Add(firmwarePanel);
         Grid.SetColumn(infoStack, 1);
         heroGrid.Children.Add(infoStack);
         hero.Children.Add(heroGrid);
-        pageStack.Children.Add(hero);
+        headerStack.Children.Add(hero);
 
         // Content & Segmented tabs
-        var bodyStack = new StackPanel { Margin = new Thickness(56, 16, 56, 24), Spacing = 16 };
-        categorySwitch = new Segmented { SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Left };
+        categorySwitch = new Segmented
+        {
+            SelectedIndex = 0,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(56, 0, 56, 12),
+        };
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_General"), Tag = "General" });
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_Music"), Tag = "Music" });
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_Movies"), Tag = "Movies" });
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_TvShows"), Tag = "TvShows" });
         categorySwitch.Items.Add(new SegmentedItem { Content = ResourceStrings.Get("AppleDevice_Tab_Photos"), Tag = "Photos" });
         categorySwitch.SelectionChanged += (_, _) => UpdateTabVisibility();
-        bodyStack.Children.Add(categorySwitch);
+        headerStack.Children.Add(categorySwitch);
 
-        (generalTab, generalEmpty) = BuildListTab(viewModel.DetailItems, CreateDetailRowTemplate(), "\uE946", ResourceStrings.Get("AppleDevice_Empty_Details_Title"), ResourceStrings.Get("AppleDevice_Empty_Details_Message"), null);
-        (musicTab, musicEmpty) = BuildListTab(viewModel.MusicItems, CreateMediaRowTemplate(), "\uEC4F", ResourceStrings.Get("AppleDevice_Empty_Music_Title"), ResourceStrings.Get("AppleDevice_Empty_Music_Message"), OnMediaItemClick);
-        (moviesTab, moviesEmpty) = BuildListTab(viewModel.MovieItems, CreateMediaRowTemplate(), "\uE8B2", ResourceStrings.Get("AppleDevice_Empty_Movies_Title"), ResourceStrings.Get("AppleDevice_Empty_Movies_Message"), OnMediaItemClick);
-        (tvShowsTab, tvShowsEmpty) = BuildListTab(viewModel.TvShowItems, CreateMediaRowTemplate(), "\uE7F4", ResourceStrings.Get("AppleDevice_Empty_TvShows_Title"), ResourceStrings.Get("AppleDevice_Empty_TvShows_Message"), OnMediaItemClick);
-        (photosTab, photosEmpty) = BuildPhotosTab();
+        Grid.SetRow(headerStack, 0);
+        contentRoot.Children.Add(headerStack);
 
-        bodyStack.Children.Add(generalTab);
-        bodyStack.Children.Add(musicTab);
-        bodyStack.Children.Add(moviesTab);
-        bodyStack.Children.Add(tvShowsTab);
-        bodyStack.Children.Add(photosTab);
+        tabs =
+        [
+            BuildListTab(() => viewModel.DetailItems, () => viewModel.DetailItems.Count, CreateDetailRowTemplate(), "\uE946", ResourceStrings.Get("AppleDevice_Empty_Details_Title"), ResourceStrings.Get("AppleDevice_Empty_Details_Message"), null),
+            BuildListTab(() => viewModel.MusicItems, () => viewModel.MusicItems.Count, CreateMediaRowTemplate(), "\uEC4F", ResourceStrings.Get("AppleDevice_Empty_Music_Title"), ResourceStrings.Get("AppleDevice_Empty_Music_Message"), OnMediaItemClick),
+            BuildListTab(() => viewModel.MovieItems, () => viewModel.MovieItems.Count, CreateMediaRowTemplate(), "\uE8B2", ResourceStrings.Get("AppleDevice_Empty_Movies_Title"), ResourceStrings.Get("AppleDevice_Empty_Movies_Message"), OnMediaItemClick),
+            BuildListTab(() => viewModel.TvShowItems, () => viewModel.TvShowItems.Count, CreateMediaRowTemplate(), "\uE7F4", ResourceStrings.Get("AppleDevice_Empty_TvShows_Title"), ResourceStrings.Get("AppleDevice_Empty_TvShows_Message"), OnMediaItemClick),
+            BuildPhotosTab(),
+        ];
 
-        pageStack.Children.Add(bodyStack);
-        pageScroll.Content = pageStack;
-        root.Children.Add(pageScroll);
+        var tabHost = new Grid { Margin = new Thickness(56, 0, 56, 24) };
+        foreach (var tab in tabs)
+            tabHost.Children.Add(tab.Container);
+        Grid.SetRow(tabHost, 1);
+        contentRoot.Children.Add(tabHost);
+
+        root.Children.Add(contentRoot);
         Content = root;
 
         viewModel.StateChanged += (_, _) => SyncState();
@@ -165,35 +257,121 @@ internal sealed class AppleDeviceDetailsPage : UserControl
     {
         loadingRing.IsActive = viewModel.IsLoading;
         loadingRing.Visibility = viewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
-        pageScroll.Visibility = viewModel.IsLoading ? Visibility.Collapsed : Visibility.Visible;
+        contentRoot.Visibility = viewModel.IsLoading ? Visibility.Collapsed : Visibility.Visible;
 
         titleText.Text = viewModel.DeviceName;
         typeText.Text = viewModel.DeviceType;
+
+        storagePanel.Visibility = viewModel.HasStorage ? Visibility.Visible : Visibility.Collapsed;
+        storageTextBlock.Text = viewModel.StorageText;
+        RebuildStorageBar(viewModel.StorageSegments);
+
+        var hasImage = viewModel.DeviceIconBitmap is not null;
         heroImage.Source = viewModel.DeviceIconBitmap;
-        heroImage.Visibility = viewModel.DeviceIconBitmap is not null ? Visibility.Visible : Visibility.Collapsed;
+        heroImage.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
         heroGlyph.Glyph = viewModel.FallbackGlyph;
-        heroGlyph.Visibility = viewModel.DeviceIconBitmap is null ? Visibility.Visible : Visibility.Collapsed;
+        heroGlyph.Visibility = hasImage ? Visibility.Collapsed : Visibility.Visible;
 
-        playBtn.IsEnabled = viewModel.HasMusic;
-        shuffleBtn.IsEnabled = viewModel.HasMusic;
+        artFrame.Background = hasImage ? null : cardBackgroundBrush;
+        artFrame.BorderBrush = hasImage ? null : cardBorderBrush;
+        artFrame.BorderThickness = hasImage ? new Thickness(0) : new Thickness(1);
+        artFrame.Padding = hasImage ? new Thickness(0) : new Thickness(16);
 
-        generalEmpty.Visibility = viewModel.DetailItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        musicEmpty.Visibility = viewModel.MusicItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        moviesEmpty.Visibility = viewModel.MovieItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        tvShowsEmpty.Visibility = viewModel.TvShowItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        photosEmpty.Visibility = viewModel.PhotoItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        restoreBtn.Content = viewModel.RestoreButtonLabel;
+        checkUpdatesBtn.IsEnabled = !viewModel.IsFirmwareBusy;
+        restoreBtn.IsEnabled = !viewModel.IsFirmwareBusy;
+        playMenuItem.IsEnabled = viewModel.HasMusic;
+        shuffleMenuItem.IsEnabled = viewModel.HasMusic;
+
+        firmwarePanel.Visibility = viewModel.IsFirmwareBusy ? Visibility.Visible : Visibility.Collapsed;
+        firmwareStatusText.Text = viewModel.FirmwareStatusText;
+        firmwareProgressBar.IsIndeterminate = viewModel.IsFirmwareProgressIndeterminate;
+        firmwareProgressBar.Value = viewModel.FirmwareProgressPercent;
+
+        if (!viewModel.IsLoading)
+        {
+            foreach (var tab in tabs)
+            {
+                tab.IsPopulated = false;
+                tab.List.ItemsSource = null;
+            }
+        }
 
         UpdateTabVisibility();
+    }
+
+    private void RebuildStorageBar(IReadOnlyList<AppleDeviceStorageSegment> segments)
+    {
+        storageSegmentsGrid.Children.Clear();
+        storageSegmentsGrid.ColumnDefinitions.Clear();
+
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var seg = segments[i];
+            storageSegmentsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(seg.Weight, GridUnitType.Star) });
+
+            var bar = new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = 100,
+                Value = seg.IsFree ? 0 : 100,
+                MinWidth = 0,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            if (!seg.IsFree)
+                bar.Foreground = new SolidColorBrush(seg.FillColor);
+            ToolTipService.SetToolTip(bar, seg.Tooltip);
+            Grid.SetColumn(bar, i);
+            storageSegmentsGrid.Children.Add(bar);
+        }
     }
 
     private void UpdateTabVisibility()
     {
         var idx = categorySwitch.SelectedIndex;
-        generalTab.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
-        musicTab.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
-        moviesTab.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
-        tvShowsTab.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
-        photosTab.Visibility = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
+        for (var i = 0; i < tabs.Length; i++)
+        {
+            var isSelected = i == idx;
+            tabs[i].Container.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
+            if (isSelected && !viewModel.IsLoading)
+                EnsureTabPopulated(tabs[i]);
+        }
+    }
+
+    private void EnsureTabPopulated(TabViewState tab)
+    {
+        if (tab.IsPopulated || tab.IsBinding) return;
+
+        if (tab.CountProvider() == 0)
+        {
+            tab.IsPopulated = true;
+            tab.Ring.IsActive = false;
+            tab.Ring.Visibility = Visibility.Collapsed;
+            tab.Empty.Visibility = Visibility.Visible;
+            return;
+        }
+
+        tab.IsBinding = true;
+        tab.Empty.Visibility = Visibility.Collapsed;
+        tab.Ring.IsActive = true;
+        tab.Ring.Visibility = Visibility.Visible;
+
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            try
+            {
+                tab.List.ItemsSource = tab.SourceProvider();
+                tab.IsPopulated = true;
+                tab.Empty.Visibility = tab.CountProvider() == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            finally
+            {
+                tab.IsBinding = false;
+                tab.Ring.IsActive = false;
+                tab.Ring.Visibility = Visibility.Collapsed;
+            }
+        });
     }
 
     private void OnMediaItemClick(object sender, ItemClickEventArgs e)
@@ -202,12 +380,20 @@ internal sealed class AppleDeviceDetailsPage : UserControl
             viewModel.OpenMediaItemCommand.Execute(item);
     }
 
-    private (Grid Tab, Grid Empty) BuildListTab(object itemsSource, DataTemplate template, string emptyGlyph, string emptyTitle, string emptyMsg, ItemClickEventHandler? onClick)
+    private TabViewState BuildListTab(Func<object> sourceProvider, Func<int> countProvider, DataTemplate template, string emptyGlyph, string emptyTitle, string emptyMsg, ItemClickEventHandler? onClick)
     {
         var empty = BuildEmptyState(emptyGlyph, emptyTitle, emptyMsg);
+        empty.Visibility = Visibility.Collapsed;
+        var ring = new ProgressRing
+        {
+            Width = 36,
+            Height = 36,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+        };
         var list = new ListView
         {
-            ItemsSource = itemsSource,
             ItemTemplate = template,
             SelectionMode = ListViewSelectionMode.None,
             IsItemClickEnabled = onClick is not null,
@@ -218,7 +404,8 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         if (onClick is not null)
             list.ItemClick += onClick;
 
-        return (new Grid { Visibility = Visibility.Collapsed, Children = { empty, list } }, empty);
+        var container = new Grid { Visibility = Visibility.Collapsed, Children = { empty, list, ring } };
+        return new TabViewState(container, list, empty, ring, sourceProvider, countProvider);
     }
 
     private static void OnAlternatingListContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -240,12 +427,20 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         }
     }
 
-    private (Grid Tab, Grid Empty) BuildPhotosTab()
+    private TabViewState BuildPhotosTab()
     {
         var empty = BuildEmptyState("\uEB9F", ResourceStrings.Get("AppleDevice_Empty_Photos_Title"), ResourceStrings.Get("AppleDevice_Empty_Photos_Message"));
+        empty.Visibility = Visibility.Collapsed;
+        var ring = new ProgressRing
+        {
+            Width = 36,
+            Height = 36,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+        };
         var grid = new GridView
         {
-            ItemsSource = viewModel.PhotoItems,
             ItemTemplate = CreatePhotoCardTemplate(),
             IsItemClickEnabled = true,
             SelectionMode = ListViewSelectionMode.None,
@@ -258,29 +453,167 @@ internal sealed class AppleDeviceDetailsPage : UserControl
                 viewModel.OpenPhotoCommand.Execute(photo);
         };
 
-        return (new Grid { Visibility = Visibility.Collapsed, Children = { empty, grid } }, empty);
+        var container = new Grid { Visibility = Visibility.Collapsed, Children = { empty, grid, ring } };
+        return new TabViewState(container, grid, empty, ring, () => viewModel.PhotoItems, () => viewModel.PhotoItems.Count);
     }
 
-    private static Button CreateActionButton(string glyph, string label, System.Windows.Input.ICommand command, bool accent)
+    private async Task OnCheckUpdatesClickAsync()
     {
-        var btn = new Button
+        if (IsShiftPressed())
         {
-            Command = command,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children =
-                {
-                    new FontIcon { Glyph = glyph, FontSize = 16 },
-                    new TextBlock { Text = label },
-                },
-            },
+            var ipsw = await PickIpswFileAsync();
+            if (ipsw is null) return;
+
+            var ok = await ConfirmAsync(
+                "Update Device",
+                $"Update {viewModel.DeviceName} using \"{Path.GetFileName(ipsw)}\"? Your data and settings will be preserved.",
+                "Update");
+            if (ok)
+                await viewModel.RunFirmwareAsync(ipsw, eraseRestore: false);
+            return;
+        }
+
+        if (!viewModel.IsIosDevice)
+        {
+            var versionSuffix = string.IsNullOrWhiteSpace(viewModel.CurrentSoftwareVersion)
+                ? string.Empty
+                : $" ({viewModel.CurrentSoftwareVersion})";
+            await ShowMessageAsync(
+                "Software is Up to Date",
+                $"{viewModel.DeviceName} is running the latest software version{versionSuffix}.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(viewModel.ProductType))
+        {
+            await ShowMessageAsync("Check for Updates", "Could not read the device's model identifier (ProductType).");
+            return;
+        }
+
+        var info = await viewModel.CheckForUpdatesAsync();
+        if (info is null) return;
+
+        if (!info.IsUpdateAvailable)
+        {
+            var current = string.IsNullOrWhiteSpace(viewModel.CurrentSoftwareVersion) ? info.LatestVersion : viewModel.CurrentSoftwareVersion;
+            await ShowMessageAsync("Software is Up to Date", $"{viewModel.DeviceName} is running the latest signed version ({current}).");
+            return;
+        }
+
+        var sizeText = info.FileSizeBytes > 0 ? $" ({info.FileSizeBytes / (1024.0 * 1024.0 * 1024.0):F2} GB)" : string.Empty;
+        var download = await ConfirmAsync(
+            "Software Update Available",
+            $"Version {info.LatestVersion} (build {info.BuildId}){sizeText} is available for {viewModel.DeviceName}. Download and update now?",
+            "Download and Update");
+        if (download)
+            await viewModel.DownloadAndUpdateAsync(info);
+    }
+
+    private async Task OnRestoreClickAsync()
+    {
+        if (IsShiftPressed())
+        {
+            var ipsw = await PickIpswFileAsync();
+            if (ipsw is null) return;
+
+            var ok = await ConfirmAsync(
+                "Restore Device",
+                $"Restore {viewModel.DeviceName} using \"{Path.GetFileName(ipsw)}\"? All media and data on this device will be erased.",
+                "Restore");
+            if (ok)
+                await viewModel.RunFirmwareAsync(ipsw, eraseRestore: true);
+            return;
+        }
+
+        var confirmed = await ConfirmAsync(
+            "Restore Device",
+            $"Are you sure you want to restore {viewModel.DeviceName} to the latest signed firmware? All media and data will be erased.",
+            "Restore");
+        if (confirmed)
+            await viewModel.RunFirmwareAsync(ipswPath: null, eraseRestore: true);
+    }
+
+    private static bool IsShiftPressed() =>
+        InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
+
+    private async Task<string?> PickIpswFileAsync()
+    {
+        if (XamlRoot?.ContentIslandEnvironment is null)
+            return null;
+
+        var hwnd = Win32Interop.GetWindowFromWindowId(XamlRoot.ContentIslandEnvironment.AppWindowId);
+        var picker = new FileOpenPicker
+        {
+            SuggestedStartLocation = PickerLocationId.Downloads,
+            FileTypeFilter = { ".ipsw" },
         };
+        InitializeWithWindow.Initialize(picker, hwnd);
+        var file = await picker.PickSingleFileAsync();
+        return file?.Path;
+    }
+
+    private async Task<bool> ConfirmAsync(string title, string message, string primaryButtonText)
+    {
+        if (XamlRoot is null) return false;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = message,
+            PrimaryButtonText = primaryButtonText,
+            CloseButtonText = ResourceStrings.Get("AppleDevice_Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private async Task ShowMessageAsync(string title, string message)
+    {
+        if (XamlRoot is null) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = message,
+            CloseButtonText = "OK",
+        };
+        await dialog.ShowAsync();
+    }
+
+    private static T SetColumn<T>(T element, int column) where T : FrameworkElement
+    {
+        Grid.SetColumn(element, column);
+        return element;
+    }
+
+    private static Button CreateTextActionButton(string label, bool accent)
+    {
+        var btn = new Button { Content = label };
         if (accent && Application.Current.Resources.TryGetValue("AccentButtonStyle", out var styleObj) && styleObj is Style style)
             btn.Style = style;
         return btn;
     }
+
+    private static Button CreateIconActionButton(string glyph, string tooltip, System.Windows.Input.ICommand? command, bool subtle)
+    {
+        var btn = new Button
+        {
+            Command = command,
+            Content = new FontIcon { Glyph = glyph, FontSize = 16 },
+        };
+        ToolTipService.SetToolTip(btn, tooltip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, tooltip);
+        if (subtle && Application.Current.Resources.TryGetValue("SubtleButtonStyle", out var styleObj) && styleObj is Style style)
+            btn.Style = style;
+        return btn;
+    }
+
+    private static MenuFlyoutItem CreateMenuFlyoutItem(string text, string glyph, System.Windows.Input.ICommand command) => new()
+    {
+        Text = text,
+        Icon = new FontIcon { Glyph = glyph },
+        Command = command,
+    };
 
     private static Grid BuildEmptyState(string glyph, string title, string message) => new()
     {
@@ -311,7 +644,10 @@ internal sealed class AppleDeviceDetailsPage : UserControl
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Label}" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{ThemeResource BodyStrongTextBlockStyle}" IsTextSelectionEnabled="True" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Value}" Style="{ThemeResource BodyStrongTextBlockStyle}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding ProgressValue}" Visibility="{Binding ProgressVisibility}" MaxWidth="320" HorizontalAlignment="Left" />
+                </StackPanel>
             </Grid>
         </DataTemplate>
         """);

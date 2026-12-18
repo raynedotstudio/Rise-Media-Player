@@ -273,7 +273,7 @@ internal sealed class MediaDeviceService : IMediaDeviceService
                 firmwareRev,
                 wpdFirmware,
                 wpdModel,
-                usbSerialOrUdid,
+                FirstNonEmpty(lockdown?.UniqueDeviceId, usbSerialOrUdid),
                 FirstNonEmpty(lockdown?.DeviceEnclosureColor, lockdown?.DeviceColor),
                 lockdown?.HardwareModel);
             iconRelativePath = AppleDeviceParser.ResolveIconRelativePath(hardware);

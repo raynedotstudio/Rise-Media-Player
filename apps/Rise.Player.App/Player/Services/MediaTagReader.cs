@@ -20,6 +20,7 @@ internal static class MediaTagReader
     internal static MediaTags Read(string path)
     {
         if (Cache.TryGetValue(path, out var cached)) return cached;
+        if (!File.Exists(path)) return new MediaTags(MediaSource.DisplayName(path), string.Empty, string.Empty, null);
         var tags = ReadCore(path);
         if (Cache.Count >= MaxEntries) Cache.Clear();
         Cache[path] = tags;
@@ -41,7 +42,8 @@ internal static class MediaTagReader
             album = tag.Album?.Trim() ?? string.Empty;
             artwork = tag.Pictures.Length > 0 ? tag.Pictures[0].Data.Data : null;
         }
-        catch (Exception ex) when (ex is TagLib.UnsupportedFormatException or TagLib.CorruptFileException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is TagLib.UnsupportedFormatException or TagLib.CorruptFileException or IOException or UnauthorizedAccessException ||
+                                   (ex is System.Reflection.TargetInvocationException tie && tie.InnerException is IOException or UnauthorizedAccessException))
         {
         }
         return new MediaTags(title, artist, album, artwork);

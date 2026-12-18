@@ -11,6 +11,14 @@ namespace Rise.App.Player;
 public sealed partial class PlayerViewModel
 {
     private readonly HashSet<string> remoteArtworkRequested = new(StringComparer.Ordinal);
+    private CancellationTokenSource? queueTagsCts;
+
+    private void CancelQueueTagLoading()
+    {
+        queueTagsCts?.Cancel();
+        queueTagsCts?.Dispose();
+        queueTagsCts = null;
+    }
 
     private void SyncCurrentQueueItem()
     {
@@ -40,6 +48,7 @@ public sealed partial class PlayerViewModel
 
     private void RebuildQueueItems()
     {
+        CancelQueueTagLoading();
         QueueItems.Clear();
         var pendingTags = new List<(QueueItem Item, string Path)>();
         foreach (var i in queue.PlaybackOrder(IsShuffling))
@@ -51,7 +60,11 @@ public sealed partial class PlayerViewModel
         }
         RebuildQueueAlbumItems();
         QueueChanged?.Invoke(this, EventArgs.Empty);
-        if (pendingTags.Count > 0) _ = LoadQueueTagsAsync(pendingTags);
+        if (pendingTags.Count > 0)
+        {
+            queueTagsCts = new CancellationTokenSource();
+            _ = LoadQueueTagsAsync(pendingTags, queueTagsCts.Token);
+        }
     }
 
     private QueueItem CreateQueueItem(int index, string path, bool isCurrent, out bool needsTags)
@@ -106,15 +119,28 @@ public sealed partial class PlayerViewModel
     }
 
     // Reads missing tags in parallel off the UI thread, then fills the matching rows on the UI thread.
-    private async Task LoadQueueTagsAsync(IReadOnlyList<(QueueItem Item, string Path)> pending)
+    private async Task LoadQueueTagsAsync(IReadOnlyList<(QueueItem Item, string Path)> pending, CancellationToken cancellationToken = default)
     {
-        var loaded = await Task.Run(() => pending
-            .Select(entry => (entry.Item, entry.Path, Tags: MediaTagReader.Read(entry.Path)))
-            .ToArray());
-        if (disposed) return;
+        List<(QueueItem Item, string Path, MediaTags Tags)> loaded;
+        try
+        {
+            loaded = await Task.Run(() =>
+            {
+                var results = new List<(QueueItem, string, MediaTags)>(pending.Count);
+                foreach (var entry in pending)
+                {
+                    if (cancellationToken.IsCancellationRequested) break;
+                    results.Add((entry.Item, entry.Path, MediaTagReader.Read(entry.Path)));
+                }
+                return results;
+            }, cancellationToken);
+        }
+        catch (OperationCanceledException) { return; }
+
+        if (disposed || cancellationToken.IsCancellationRequested) return;
         dispatcher.Enqueue(() =>
         {
-            if (disposed) return;
+            if (disposed || cancellationToken.IsCancellationRequested) return;
             foreach (var (item, _, tags) in loaded)
             {
                 if (!QueueItems.Contains(item)) continue;
