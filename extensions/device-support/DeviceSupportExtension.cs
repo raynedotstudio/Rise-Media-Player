@@ -37,13 +37,13 @@ public sealed class DeviceSupportExtension : IRiseExtension
         {
             var items = service.GetDevices().Select(d =>
             {
-                var vm = new MediaDeviceItemViewModel(d, bridge);
+                var (glyph, iconPath) = MediaDeviceItemViewModel.ResolveGlyphAndIconPath(d, bridge);
                 return new
                 {
                     id = d.Id,
                     name = d.Name,
-                    glyph = vm.Glyph,
-                    iconPath = vm.IconPath,
+                    glyph,
+                    iconPath,
                     isAppleDevice = d.Kind == MediaDeviceKind.AppleDevice,
                     rootPath = d.RootPath,
                 };
@@ -94,8 +94,15 @@ public sealed class DeviceSupportExtension : IRiseExtension
     private void OpenAppleDeviceDetails(MediaDeviceItemViewModel device)
     {
         if (service is null || bridge is null) return;
+        if (service.GetDevice(device.Id) is null)
+        {
+            bridge.Raise("devices.navigateBack");
+            return;
+        }
+
         var detailsVm = new AppleDeviceDetailsViewModel(service, bridge, device);
         detailsVm.Ejected += (_, _) => bridge.Raise("devices.navigateBack");
+        detailsVm.Disconnected += (_, _) => bridge.Raise("devices.navigateBack");
         var page = new AppleDeviceDetailsPage(detailsVm);
         bridge.AttachView(DetailsSlot, page);
         bridge.Raise("devices.navigateDetails");

@@ -19,6 +19,10 @@ internal interface IMediaDeviceService : IDisposable
     Func<string, Task>? BeforeEjectAsync { get; set; }
     IReadOnlyList<MediaDeviceInfo> GetDevices();
     MediaDeviceInfo? GetDevice(string id);
+    AppleDeviceLibrarySnapshot? TryGetCachedSnapshot(string deviceId);
+    void CacheSnapshot(string deviceId, AppleDeviceLibrarySnapshot snapshot);
+    void InvalidateSnapshot(string deviceId);
+    Task<bool> RenameDeviceAsync(string deviceId, string newName, CancellationToken cancellationToken = default);
     void Start();
     Task RefreshAsync(CancellationToken cancellationToken = default);
     Task<bool> EjectDeviceAsync(string deviceId, string? rootPath, CancellationToken cancellationToken = default);
@@ -50,6 +54,7 @@ internal sealed class MediaDeviceService : IMediaDeviceService
     ];
 
     private readonly ConcurrentDictionary<string, MediaDeviceInfo> devices = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, AppleDeviceLibrarySnapshot> snapshotCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly object watcherGate = new();
     private DeviceWatcher? watcher;
     private CancellationTokenSource? lifetimeCts;
@@ -65,6 +70,44 @@ internal sealed class MediaDeviceService : IMediaDeviceService
 
     public MediaDeviceInfo? GetDevice(string id) =>
         devices.TryGetValue(id, out var info) ? info : null;
+
+    public AppleDeviceLibrarySnapshot? TryGetCachedSnapshot(string deviceId) =>
+        snapshotCache.TryGetValue(deviceId, out var snapshot) ? snapshot : null;
+
+    public void CacheSnapshot(string deviceId, AppleDeviceLibrarySnapshot snapshot)
+    {
+        if (!string.IsNullOrWhiteSpace(deviceId))
+            snapshotCache[deviceId] = snapshot;
+    }
+
+    public void InvalidateSnapshot(string deviceId)
+    {
+        if (!string.IsNullOrWhiteSpace(deviceId))
+            snapshotCache.TryRemove(deviceId, out _);
+    }
+
+    public async Task<bool> RenameDeviceAsync(string deviceId, string newName, CancellationToken cancellationToken = default)
+    {
+        var trimmed = newName?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed) || !devices.TryGetValue(deviceId, out var info))
+            return false;
+
+        bool ok;
+        if (!string.IsNullOrWhiteSpace(info.RootPath))
+            ok = await Task.Run(() => AppleDeviceLibraryService.RenameMassStorageDevice(info.RootPath, trimmed), cancellationToken).ConfigureAwait(false);
+        else if (info.Kind == MediaDeviceKind.AppleDevice)
+            ok = await Task.Run(() => LibimobiledeviceBridge.RenameDevice(info.Hardware?.Udid, trimmed), cancellationToken).ConfigureAwait(false);
+        else
+            return false;
+
+        if (!ok) return false;
+
+        devices[deviceId] = info with { Name = trimmed };
+        if (snapshotCache.TryGetValue(deviceId, out var cached))
+            snapshotCache[deviceId] = cached with { DeviceName = trimmed };
+        DevicesChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
 
     public void Start()
     {
@@ -82,6 +125,7 @@ internal sealed class MediaDeviceService : IMediaDeviceService
             if (disposed) return Task.CompletedTask;
             StopWatcherLocked();
             devices.Clear();
+            snapshotCache.Clear();
             StartWatcherLocked();
         }
 
@@ -102,6 +146,7 @@ internal sealed class MediaDeviceService : IMediaDeviceService
         if (ejected)
         {
             devices.TryRemove(deviceId, out _);
+            snapshotCache.TryRemove(deviceId, out _);
             DevicesChanged?.Invoke(this, EventArgs.Empty);
         }
         return ejected;
@@ -115,6 +160,7 @@ internal sealed class MediaDeviceService : IMediaDeviceService
             disposed = true;
             StopWatcherLocked();
             devices.Clear();
+            snapshotCache.Clear();
         }
     }
 
@@ -156,6 +202,7 @@ internal sealed class MediaDeviceService : IMediaDeviceService
 
     private void OnDeviceRemoved(DeviceWatcher sender, DeviceInformationUpdate update)
     {
+        snapshotCache.TryRemove(update.Id, out _);
         if (devices.TryRemove(update.Id, out var removed))
         {
             DeviceRemoved?.Invoke(this, removed);
@@ -172,6 +219,7 @@ internal sealed class MediaDeviceService : IMediaDeviceService
 
     private async Task RefreshSingleAsync(string id, CancellationToken cancellationToken)
     {
+        if (devices.ContainsKey(id)) return;
         try
         {
             var info = await DeviceInformation.CreateFromIdAsync(id, RequestedProperties).AsTask(cancellationToken).ConfigureAwait(false);
@@ -220,7 +268,9 @@ internal sealed class MediaDeviceService : IMediaDeviceService
         }
 
         var kind = MediaDeviceClassifier.Classify(probe);
-        var (totalBytes, freeBytes) = await ReadStorageCapacityAsync(rootFolder, rootPath, cancellationToken).ConfigureAwait(false);
+        var (totalBytes, freeBytes) = (!isUsbStor && kind == MediaDeviceKind.AppleDevice)
+            ? ((ulong?)null, (ulong?)null)
+            : await ReadStorageCapacityAsync(rootFolder, rootPath, cancellationToken).ConfigureAwait(false);
 
         AppleDeviceHardwareInfo? hardware = null;
         string? iconRelativePath = null;
@@ -277,6 +327,15 @@ internal sealed class MediaDeviceService : IMediaDeviceService
                 FirstNonEmpty(lockdown?.DeviceEnclosureColor, lockdown?.DeviceColor),
                 lockdown?.HardwareModel);
             iconRelativePath = AppleDeviceParser.ResolveIconRelativePath(hardware);
+
+            if (rootPath is null)
+            {
+                var (iosTotal, iosFree) = await Task.Run(() => LibimobiledeviceBridge.TryQueryDiskCapacity(hardware.Udid), cancellationToken).ConfigureAwait(false);
+                if (iosTotal is > 0)
+                    totalBytes = iosTotal;
+                if (iosFree is not null)
+                    freeBytes = iosFree;
+            }
         }
 
         devices[info.Id] = new MediaDeviceInfo(

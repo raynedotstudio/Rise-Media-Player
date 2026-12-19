@@ -52,6 +52,9 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
     public partial BitmapImage? DeviceIconBitmap { get; set; }
 
     [ObservableProperty]
+    public partial BitmapImage? WallpaperBitmap { get; set; }
+
+    [ObservableProperty]
     public partial int SelectedTabIndex { get; set; }
 
     [ObservableProperty]
@@ -78,6 +81,7 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
         var rel = AppleDeviceParser.ResolveIconRelativePath(
             device.Hardware ?? new AppleDeviceHardwareInfo(DeviceType, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
         DeviceIconBitmap = device.IconBitmap ?? (string.IsNullOrEmpty(rel) ? null : bridge.LoadIconBitmap(rel));
+        service.DeviceRemoved += OnServiceDeviceRemoved;
     }
 
     public string FallbackGlyph => DeviceType.Contains("iPad", StringComparison.OrdinalIgnoreCase) ? "\uE70A"
@@ -97,6 +101,7 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
     public string BatteryGlyph { get; private set; } = "\uEBB5";
     public bool HasBattery => BatteryText.Length > 0;
 
+    public bool HasWallpaper => WallpaperBitmap is not null;
     public bool HasMusic => MusicItems.Count > 0;
     public bool IsIosDevice =>
         DeviceType.Contains("iPhone", StringComparison.OrdinalIgnoreCase) ||
@@ -128,9 +133,27 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
 
     public event EventHandler? StateChanged;
     public event EventHandler? Ejected;
+    public event EventHandler? Disconnected;
 
-    public async Task LoadAsync()
+    public async Task LoadAsync(bool forceRefresh = false)
     {
+        if (service.GetDevice(device.Id) is null)
+        {
+            IsLoading = false;
+            RaiseStateChanged();
+            RaiseDisconnected();
+            return;
+        }
+
+        if (!forceRefresh && service.TryGetCachedSnapshot(device.Id) is { } cached)
+        {
+            await ApplySnapshotAsync(cached);
+            IsLoading = false;
+            OnPropertyChanged(nameof(HasMusic));
+            RaiseStateChanged();
+            return;
+        }
+
         loadCts?.Cancel();
         loadCts?.Dispose();
         loadCts = new CancellationTokenSource();
@@ -145,23 +168,14 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
         {
             var snapshot = await AppleDeviceLibraryService.LoadAsync(device.Id, device.Name, device.Model, device.RootPath, device.Hardware, token);
             if (loadCts.Token.IsCancellationRequested) return;
+            if (service.GetDevice(device.Id) is null)
+            {
+                RaiseDisconnected();
+                return;
+            }
 
-            DeviceName = snapshot.DeviceName;
-            latestHardware = snapshot.Hardware;
-            DeviceType = FormatSubtitle(snapshot.Hardware, snapshot.DeviceName, device.Model);
-            var rel = AppleDeviceParser.ResolveIconRelativePath(snapshot.Hardware);
-            DeviceIconBitmap = string.IsNullOrEmpty(rel) ? null : bridge.LoadIconBitmap(rel);
-
-            MusicItems = snapshot.Music;
-            MovieItems = snapshot.Movies;
-            TvShowItems = snapshot.TvShows;
-            PhotoItems = snapshot.Photos;
-            AppItems = snapshot.Apps ?? Array.Empty<AppleDeviceAppItem>();
-            StorageSegments = BuildStorageSegments(snapshot);
-            if (snapshot.TotalBytesOverride is > 0 && snapshot.FreeBytesOverride is >= 0)
-                StorageText = MediaDeviceClassifier.FormatStorageSummary((ulong)snapshot.TotalBytesOverride.Value, (ulong)snapshot.FreeBytesOverride.Value);
-            UpdateBattery(snapshot.Battery);
-            BuildDetailRows(snapshot);
+            service.CacheSnapshot(device.Id, snapshot);
+            await ApplySnapshotAsync(snapshot);
         }
         catch (OperationCanceledException)
         {
@@ -180,6 +194,85 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
             OnPropertyChanged(nameof(HasMusic));
             RaiseStateChanged();
         }
+    }
+
+    private async Task ApplySnapshotAsync(AppleDeviceLibrarySnapshot snapshot)
+    {
+        if (!string.IsNullOrWhiteSpace(snapshot.DeviceName))
+            DeviceName = snapshot.DeviceName;
+        latestHardware = snapshot.Hardware;
+        DeviceType = FormatSubtitle(snapshot.Hardware, snapshot.DeviceName, device.Model);
+        var rel = AppleDeviceParser.ResolveIconRelativePath(snapshot.Hardware);
+        DeviceIconBitmap = string.IsNullOrEmpty(rel) ? null : bridge.LoadIconBitmap(rel);
+        WallpaperBitmap = await DecodePngBitmapAsync(snapshot.WallpaperPng);
+
+        MusicItems = snapshot.Music;
+        MovieItems = snapshot.Movies;
+        TvShowItems = snapshot.TvShows;
+        PhotoItems = snapshot.Photos;
+        AppItems = snapshot.Apps ?? Array.Empty<AppleDeviceAppItem>();
+        StorageSegments = BuildStorageSegments(snapshot);
+        if (snapshot.TotalBytesOverride is > 0 && snapshot.FreeBytesOverride is >= 0)
+            StorageText = MediaDeviceClassifier.FormatStorageSummary((ulong)snapshot.TotalBytesOverride.Value, (ulong)snapshot.FreeBytesOverride.Value);
+        UpdateBattery(snapshot.Battery);
+        BuildDetailRows(snapshot);
+    }
+
+    private static async Task<BitmapImage?> DecodePngBitmapAsync(byte[]? pngBytes)
+    {
+        if (pngBytes is null || pngBytes.Length == 0) return null;
+        try
+        {
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            using (var writer = new Windows.Storage.Streams.DataWriter(stream.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(pngBytes);
+                await writer.StoreAsync();
+                await writer.FlushAsync();
+                writer.DetachStream();
+            }
+            stream.Seek(0);
+            var bmp = new BitmapImage();
+            await bmp.SetSourceAsync(stream);
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<bool> RenameDeviceAsync(string newName)
+    {
+        var trimmed = newName?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed) || string.Equals(trimmed, DeviceName, StringComparison.Ordinal))
+            return false;
+
+        var ok = await service.RenameDeviceAsync(device.Id, trimmed);
+        if (ok)
+        {
+            DeviceName = trimmed;
+            RaiseStateChanged();
+            await bridge.ShowNoticeAsync(ResourceStrings.Format("AppleDevice_RenamedFormat", trimmed), "\uE8AC");
+            return true;
+        }
+
+        await bridge.ShowNoticeAsync(ResourceStrings.Get("AppleDevice_RenameFailed"), "\uE783");
+        return false;
+    }
+
+    private void OnServiceDeviceRemoved(object? sender, MediaDeviceInfo removed)
+    {
+        if (string.Equals(removed.Id, device.Id, StringComparison.OrdinalIgnoreCase))
+            RaiseDisconnected();
+    }
+
+    private void RaiseDisconnected()
+    {
+        if (dispatcher is null || dispatcher.HasThreadAccess)
+            Disconnected?.Invoke(this, EventArgs.Empty);
+        else
+            dispatcher.TryEnqueue(() => Disconnected?.Invoke(this, EventArgs.Empty));
     }
 
     private void RaiseStateChanged()
@@ -380,6 +473,7 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
 
     public void Dispose()
     {
+        service.DeviceRemoved -= OnServiceDeviceRemoved;
         loadCts?.Cancel();
         loadCts?.Dispose();
         loadCts = null;
@@ -462,7 +556,7 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
         var apps = Math.Clamp(snapshot.AppBytes, 0, Math.Max(0, used - audio - video - photos));
         var docs = Math.Clamp(snapshot.DocumentsBytes, 0, Math.Max(0, used - audio - video - photos - apps));
         var remaining = Math.Max(0L, used - audio - video - photos - apps - docs);
-        var other = snapshot.OtherBytes > 0 ? Math.Clamp(snapshot.OtherBytes, 0, remaining) : remaining;
+        var other = remaining;
 
         var list = new List<AppleDeviceStorageSegment>(7);
         AddSegment(list, "Audio", audio, total, Color.FromArgb(255, 244, 162, 126), isFree: false);
@@ -480,7 +574,7 @@ internal sealed partial class AppleDeviceDetailsViewModel : ObservableObject, ID
         if (bytes <= 0 || total <= 0) return;
         var pct = bytes * 100.0 / total;
         var tooltip = $"{label}\n{FormatBytes(bytes)} ({pct:F0}%)";
-        list.Add(new AppleDeviceStorageSegment(label, tooltip, bytes, color, isFree));
+        list.Add(new AppleDeviceStorageSegment(label, tooltip, Math.Max(0.1, pct), color, isFree));
     }
 
     private static string FormatBytes(long bytes)

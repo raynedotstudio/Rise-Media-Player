@@ -127,20 +127,32 @@ internal sealed class MediaDeviceItemViewModel
         StorageUsedPercent = info.TotalBytes is > 0 && info.FreeBytes is not null && info.FreeBytes <= info.TotalBytes
             ? Math.Clamp(100.0 * (info.TotalBytes.Value - info.FreeBytes.Value) / info.TotalBytes.Value, 0, 100)
             : 0;
-        Glyph = info.Kind switch
+        (Glyph, IconPath) = ResolveGlyphAndIconPath(info, bridge, KindLabel);
+        IconBitmap = string.IsNullOrEmpty(IconPath) ? null : new BitmapImage(new Uri(IconPath));
+    }
+
+    public static (string Glyph, string IconPath) ResolveGlyphAndIconPath(MediaDeviceInfo info, DeviceHostBridge bridge, string? kindLabel = null)
+    {
+        var label = kindLabel ?? (info.Kind == MediaDeviceKind.AppleDevice && info.Hardware is not null
+            ? (info.Hardware.Generation.StartsWith(info.Hardware.DeviceType, StringComparison.OrdinalIgnoreCase)
+                ? info.Hardware.Generation
+                : info.Hardware.DeviceType)
+            : FormatKind(info.Kind));
+
+        var glyph = info.Kind switch
         {
             MediaDeviceKind.Phone => "\uE8EA",
             MediaDeviceKind.Camera => "\uE722",
             MediaDeviceKind.AudioRecorder => "\uE720",
-            MediaDeviceKind.AppleDevice when KindLabel.Contains("iPad", StringComparison.OrdinalIgnoreCase) => "\uE70A",
-            MediaDeviceKind.AppleDevice when KindLabel.Contains("iPhone", StringComparison.OrdinalIgnoreCase) || KindLabel.Contains("touch", StringComparison.OrdinalIgnoreCase) => "\uE8EA",
+            MediaDeviceKind.AppleDevice when label.Contains("iPad", StringComparison.OrdinalIgnoreCase) => "\uE70A",
+            MediaDeviceKind.AppleDevice when label.Contains("iPhone", StringComparison.OrdinalIgnoreCase) || label.Contains("touch", StringComparison.OrdinalIgnoreCase) => "\uE8EA",
             MediaDeviceKind.AppleDevice or MediaDeviceKind.Zune or MediaDeviceKind.MediaPlayer => "\uEC4F",
             _ => "\uE88E",
         };
-        IconPath = info.Kind == MediaDeviceKind.AppleDevice && !string.IsNullOrEmpty(info.IconRelativePath)
+        var iconPath = info.Kind == MediaDeviceKind.AppleDevice && !string.IsNullOrEmpty(info.IconRelativePath)
             ? bridge.ResolveIconPath(info.IconRelativePath)
             : bridge.ResolveSystemDeviceIconPath(info.Kind);
-        IconBitmap = string.IsNullOrEmpty(IconPath) ? null : new BitmapImage(new Uri(IconPath));
+        return (glyph, iconPath);
     }
 
     public string Id { get; }

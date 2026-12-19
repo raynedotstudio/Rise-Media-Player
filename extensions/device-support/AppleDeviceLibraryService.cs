@@ -43,7 +43,8 @@ internal sealed record AppleDeviceLibrarySnapshot(
     long? TotalBytesOverride = null,
     long? FreeBytesOverride = null,
     AppleIosBatteryInfo? Battery = null,
-    IReadOnlyList<AppleDeviceAppItem>? Apps = null);
+    IReadOnlyList<AppleDeviceAppItem>? Apps = null,
+    byte[]? WallpaperPng = null);
 
 internal static class AppleDeviceLibraryService
 {
@@ -309,21 +310,29 @@ internal static class AppleDeviceLibraryService
         var tvShows = new List<AppleDeviceMediaItem>();
         var photos = new List<AppleDevicePhotoItem>();
 
-        try
-        {
-            var root = await Task.Run(() => StorageDevice.FromId(deviceId), cancellationToken).ConfigureAwait(false);
-            await ScanPortableFolderAsync(root, 0, music, movies, tvShows, photos, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch { }
+        using var portableCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        portableCts.CancelAfter(TimeSpan.FromMilliseconds(1500));
+        var portableToken = portableCts.Token;
 
-        AppleIosTelemetry? telemetry = null;
-        try
+        var portableTask = Task.Run(async () =>
         {
-            telemetry = await Task.Run(() => LibimobiledeviceBridge.QueryTelemetry(hardware.Udid), cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch { }
+            try
+            {
+                var root = StorageDevice.FromId(deviceId);
+                await ScanPortableFolderAsync(root, 0, music, movies, tvShows, photos, portableToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch { }
+        }, portableToken);
+
+        var telemetryTask = Task.Run(() =>
+        {
+            try { return LibimobiledeviceBridge.QueryTelemetry(hardware.Udid); }
+            catch { return (AppleIosTelemetry?)null; }
+        }, cancellationToken);
+
+        await Task.WhenAll(portableTask, telemetryTask).ConfigureAwait(false);
+        var telemetry = await telemetryTask.ConfigureAwait(false);
 
         var disk = telemetry?.DiskUsage;
         return new AppleDeviceLibrarySnapshot(
@@ -342,7 +351,46 @@ internal static class AppleDeviceLibraryService
             TotalBytesOverride: disk?.TotalBytes,
             FreeBytesOverride: disk?.FreeBytes,
             Battery: telemetry?.Battery,
-            Apps: telemetry?.Apps);
+            Apps: telemetry?.Apps,
+            WallpaperPng: telemetry?.WallpaperPng);
+    }
+
+    public static bool RenameMassStorageDevice(string rootPath, string newName)
+    {
+        if (string.IsNullOrWhiteSpace(rootPath) || string.IsNullOrWhiteSpace(newName))
+            return false;
+
+        var trimmed = newName.Trim();
+        var updatedAny = false;
+        try
+        {
+            var iTunesDir = Path.Combine(rootPath, "iPod_Control", "iTunes");
+            if (Directory.Exists(iTunesDir))
+            {
+                var deviceInfoPath = Path.Combine(iTunesDir, "DeviceInfo");
+                var existingLen = File.Exists(deviceInfoPath) ? Math.Max(512, (int)new FileInfo(deviceInfoPath).Length) : 512;
+                var buffer = new byte[existingLen];
+                var nameBytes = System.Text.Encoding.Unicode.GetBytes(trimmed);
+                var copyLen = Math.Min(nameBytes.Length, buffer.Length - 2);
+                Array.Copy(nameBytes, 0, buffer, 0, copyLen);
+                File.WriteAllBytes(deviceInfoPath, buffer);
+                updatedAny = true;
+            }
+        }
+        catch { }
+
+        try
+        {
+            var drive = new DriveInfo(rootPath);
+            if (drive.IsReady && trimmed.Length <= 11)
+            {
+                drive.VolumeLabel = trimmed;
+                updatedAny = true;
+            }
+        }
+        catch { }
+
+        return updatedAny;
     }
 
     private static async Task ScanPortableFolderAsync(
@@ -354,7 +402,7 @@ internal static class AppleDeviceLibraryService
         List<AppleDevicePhotoItem> photos,
         CancellationToken cancellationToken)
     {
-        const int maxPhotos = 200;
+        const int maxPhotos = 60;
         if (depth > 2 || photos.Count >= maxPhotos || cancellationToken.IsCancellationRequested) return;
 
         IReadOnlyList<StorageFile> files;

@@ -439,10 +439,10 @@ public sealed partial class ContentHubView : UserControl
     {
         var row = new Grid
         {
-            ColumnSpacing = 4,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ColumnSpacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var label = new TextBlock
@@ -573,18 +573,20 @@ public sealed partial class ContentHubView : UserControl
         if (rebuildingSidebar) return;
         if (args.SelectedItemContainer is not NavigationViewItem { Tag: string tag } item) return;
 
-        HubTitle.Text = item.Content?.ToString() ?? string.Empty;
+        if (sidebarDevices.TryGetValue(tag, out var device))
+        {
+            HubTitle.Text = device.Name;
+            hubBackStack.Clear();
+            _ = ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.openDevice", JsonSerializer.SerializeToElement(new { id = device.Id }));
+            return;
+        }
+
+        HubTitle.Text = item.Content is Grid ? ItemTitle(tag) : item.Content?.ToString() ?? string.Empty;
         hubBackStack.Clear();
 
         if (sidebarPlaylists.TryGetValue(tag, out var playlist))
         {
             ShowHubContent(new HubPlaylistDetailsPage(viewModel, hubSettings, playlist));
-            return;
-        }
-
-        if (sidebarDevices.TryGetValue(tag, out var device))
-        {
-            _ = ExtensionRegistry.Invoke(ExtensionRegistry.DevicesExtensionId, "devices.openDevice", JsonSerializer.SerializeToElement(new { id = device.Id }));
             return;
         }
 

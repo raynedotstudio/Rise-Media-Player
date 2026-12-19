@@ -35,6 +35,10 @@ internal sealed class AppleDeviceDetailsPage : UserControl
     private readonly AppleDeviceDetailsViewModel viewModel;
     private readonly ProgressRing loadingRing;
     private readonly Grid contentRoot;
+    private readonly Grid heroWallpaperGrid;
+    private readonly Microsoft.UI.Xaml.Shapes.Rectangle heroDefaultBackdrop;
+    private readonly Image heroWallpaperImage;
+    private readonly Microsoft.UI.Xaml.Shapes.Rectangle heroFadeRect;
     private readonly Image heroImage;
     private readonly FontIcon heroGlyph;
     private readonly Border artFrame;
@@ -59,6 +63,7 @@ internal sealed class AppleDeviceDetailsPage : UserControl
     private readonly Segmented categorySwitch;
     private readonly SegmentedItem appsSegmentItem;
     private readonly TabViewState[] tabs;
+    private bool tabsNeedRebind = true;
 
     public AppleDeviceDetailsPage(AppleDeviceDetailsViewModel viewModel)
     {
@@ -81,6 +86,22 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         contentRoot = new Grid { Visibility = Visibility.Collapsed };
         contentRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         contentRoot.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        heroDefaultBackdrop = new Microsoft.UI.Xaml.Shapes.Rectangle { Opacity = 0.35, Visibility = Visibility.Collapsed };
+        heroWallpaperImage = new Image { Opacity = 0.28, Stretch = Stretch.UniformToFill };
+        heroFadeRect = new Microsoft.UI.Xaml.Shapes.Rectangle();
+        UpdateWallpaperFade();
+        heroWallpaperGrid = new Grid
+        {
+            VerticalAlignment = VerticalAlignment.Top,
+            Height = 440,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
+            Children = { heroDefaultBackdrop, heroWallpaperImage, heroFadeRect },
+        };
+        Grid.SetRowSpan(heroWallpaperGrid, 2);
+        contentRoot.Children.Add(heroWallpaperGrid);
+        ActualThemeChanged += (_, _) => UpdateWallpaperFade();
 
         var headerStack = new StackPanel { Spacing = 16 };
 
@@ -120,7 +141,26 @@ internal sealed class AppleDeviceDetailsPage : UserControl
             Style = Application.Current.Resources["TitleLargeTextBlockStyle"] as Style,
             TextWrapping = TextWrapping.NoWrap,
         };
-        infoStack.Children.Add(new Viewbox { HorizontalAlignment = HorizontalAlignment.Left, StretchDirection = StretchDirection.DownOnly, Child = titleText });
+        var renameInlineBtn = new Button
+        {
+            Content = new FontIcon { FontSize = 14, Glyph = "\uE8AC" },
+            Padding = new Thickness(6),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (Application.Current.Resources.TryGetValue("SubtleButtonStyle", out var subtleObj) && subtleObj is Style subtleStyle)
+            renameInlineBtn.Style = subtleStyle;
+        ToolTipService.SetToolTip(renameInlineBtn, ResourceStrings.Get("AppleDevice_Rename"));
+        renameInlineBtn.Click += async (_, _) => await OnRenameClickAsync();
+        infoStack.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Children =
+            {
+                new Viewbox { HorizontalAlignment = HorizontalAlignment.Left, StretchDirection = StretchDirection.DownOnly, Child = titleText },
+                renameInlineBtn,
+            },
+        });
 
         typeText = new TextBlock
         {
@@ -174,13 +214,19 @@ internal sealed class AppleDeviceDetailsPage : UserControl
 
         ejectBtn = CreateIconActionButton("\uF847", ResourceStrings.Get("Devices_Eject"), viewModel.EjectCommand, subtle: false);
 
+        var renameMenuItem = new MenuFlyoutItem
+        {
+            Text = ResourceStrings.Get("AppleDevice_Rename"),
+            Icon = new FontIcon { Glyph = "\uE8AC" },
+        };
+        renameMenuItem.Click += async (_, _) => await OnRenameClickAsync();
         var showInExplorerItem = CreateMenuFlyoutItem(ResourceStrings.Get("AppleDevice_ShowInExplorer"), "\uE8E5", viewModel.OpenInExplorerCommand);
         playMenuItem = CreateMenuFlyoutItem(ResourceStrings.Get("AppleDevice_Play"), "\uE768", viewModel.PlayAllMusicCommand);
         shuffleMenuItem = CreateMenuFlyoutItem(ResourceStrings.Get("AppleDevice_Shuffle"), "\uE8B1", viewModel.ShuffleMusicCommand);
 
         var moreFlyout = new MenuFlyout
         {
-            Items = { showInExplorerItem, playMenuItem, shuffleMenuItem },
+            Items = { renameMenuItem, showInExplorerItem, playMenuItem, shuffleMenuItem },
         };
         var moreBtn = CreateIconActionButton("\uE712", ResourceStrings.Get("AppleDevice_More"), command: null, subtle: true);
         moreBtn.Flyout = moreFlyout;
@@ -284,6 +330,7 @@ internal sealed class AppleDeviceDetailsPage : UserControl
 
         titleText.Text = viewModel.DeviceName;
         typeText.Text = viewModel.DeviceType;
+        UpdateWallpaperBackdrop();
 
         batteryPanel.Visibility = viewModel.HasBattery ? Visibility.Visible : Visibility.Collapsed;
         batteryGlyph.Glyph = viewModel.BatteryGlyph;
@@ -318,8 +365,13 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         firmwareProgressBar.IsIndeterminate = viewModel.IsFirmwareProgressIndeterminate;
         firmwareProgressBar.Value = viewModel.FirmwareProgressPercent;
 
-        if (!viewModel.IsLoading)
+        if (viewModel.IsLoading)
         {
+            tabsNeedRebind = true;
+        }
+        else if (tabsNeedRebind)
+        {
+            tabsNeedRebind = false;
             foreach (var tab in tabs)
             {
                 tab.IsPopulated = false;
@@ -328,6 +380,100 @@ internal sealed class AppleDeviceDetailsPage : UserControl
         }
 
         UpdateTabVisibility();
+    }
+
+    private async Task OnRenameClickAsync()
+    {
+        if (XamlRoot is null) return;
+        var box = new TextBox
+        {
+            Text = viewModel.DeviceName,
+            PlaceholderText = ResourceStrings.Get("AppleDevice_RenamePlaceholder"),
+            SelectionStart = 0,
+            SelectionLength = viewModel.DeviceName.Length,
+        };
+        var dlg = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = ResourceStrings.Get("AppleDevice_RenameTitle"),
+            Content = box,
+            PrimaryButtonText = ResourceStrings.Get("AppleDevice_RenameSave"),
+            CloseButtonText = ResourceStrings.Get("AppleDevice_Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary)
+            await viewModel.RenameDeviceAsync(box.Text);
+    }
+
+    private void UpdateWallpaperBackdrop()
+    {
+        if (viewModel.HasWallpaper)
+        {
+            heroWallpaperImage.Source = viewModel.WallpaperBitmap;
+            heroWallpaperImage.Visibility = Visibility.Visible;
+            heroDefaultBackdrop.Visibility = Visibility.Collapsed;
+            heroWallpaperGrid.Visibility = Visibility.Visible;
+            return;
+        }
+
+        heroWallpaperImage.Source = null;
+        heroWallpaperImage.Visibility = Visibility.Collapsed;
+
+        if (!viewModel.IsIosDevice)
+        {
+            heroDefaultBackdrop.Visibility = Visibility.Collapsed;
+            heroWallpaperGrid.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var major = ParseIosMajor(viewModel.CurrentSoftwareVersion);
+        var (c1, c2, c3) = major switch
+        {
+            16 => (Windows.UI.Color.FromArgb(255, 59, 130, 246), Windows.UI.Color.FromArgb(255, 139, 92, 246), Windows.UI.Color.FromArgb(255, 30, 58, 138)),
+            17 => (Windows.UI.Color.FromArgb(255, 249, 115, 22), Windows.UI.Color.FromArgb(255, 217, 70, 239), Windows.UI.Color.FromArgb(255, 37, 99, 235)),
+            18 => (Windows.UI.Color.FromArgb(255, 20, 184, 166), Windows.UI.Color.FromArgb(255, 99, 102, 241), Windows.UI.Color.FromArgb(255, 168, 85, 247)),
+            >= 26 => (Windows.UI.Color.FromArgb(255, 56, 189, 248), Windows.UI.Color.FromArgb(255, 129, 140, 248), Windows.UI.Color.FromArgb(255, 14, 165, 233)),
+            _ => (Windows.UI.Color.FromArgb(255, 59, 130, 246), Windows.UI.Color.FromArgb(255, 14, 165, 233), Windows.UI.Color.FromArgb(255, 99, 102, 241)),
+        };
+        heroDefaultBackdrop.Fill = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(1, 0.8),
+            GradientStops =
+            {
+                new GradientStop { Color = c1, Offset = 0.0 },
+                new GradientStop { Color = c2, Offset = 0.5 },
+                new GradientStop { Color = c3, Offset = 1.0 },
+            },
+        };
+        heroDefaultBackdrop.Visibility = Visibility.Visible;
+        heroWallpaperGrid.Visibility = Visibility.Visible;
+    }
+
+    private static int ParseIosMajor(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return 0;
+        var dot = version.IndexOf('.');
+        var part = dot > 0 ? version[..dot] : version;
+        return int.TryParse(part, out var m) ? m : 0;
+    }
+
+    private void UpdateWallpaperFade()
+    {
+        var bgColor = Application.Current.Resources["SolidBackgroundFillColorBaseBrush"] is SolidColorBrush scb
+            ? scb.Color
+            : (ActualTheme == ElementTheme.Light ? Colors.White : Windows.UI.Color.FromArgb(255, 32, 32, 32));
+        heroFadeRect.Fill = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(0, 1),
+            GradientStops =
+            {
+                new GradientStop { Color = Windows.UI.Color.FromArgb(0, bgColor.R, bgColor.G, bgColor.B), Offset = 0.0 },
+                new GradientStop { Color = Windows.UI.Color.FromArgb(190, bgColor.R, bgColor.G, bgColor.B), Offset = 0.7 },
+                new GradientStop { Color = bgColor, Offset = 1.0 },
+            },
+        };
     }
 
     private void RebuildStorageBar(IReadOnlyList<AppleDeviceStorageSegment> segments)

@@ -162,4 +162,22 @@
   <data name="AppleDevice_Detail_Location" xml:space="preserve">
     <value>Drive location</value>
   </data>
+  <data name="AppleDevice_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="AppleDevice_RenameTitle" xml:space="preserve">
+    <value>Rename device</value>
+  </data>
+  <data name="AppleDevice_RenamePlaceholder" xml:space="preserve">
+    <value>Device name</value>
+  </data>
+  <data name="AppleDevice_RenameSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="AppleDevice_RenamedFormat" xml:space="preserve">
+    <value>Renamed device to {0}.</value>
+  </data>
+  <data name="AppleDevice_RenameFailed" xml:space="preserve">
+    <value>Could not rename device.</value>
+  </data>
 </root>
